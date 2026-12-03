@@ -1,0 +1,10 @@
+flask
+python-dotenv
+pillow
+pillow-heif
+piexif
+openai
+exifread
+requests
+beautifulsoup4
+geopy

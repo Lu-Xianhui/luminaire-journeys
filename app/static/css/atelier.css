@@ -1,0 +1,175 @@
+/* Luminaire atelier: type, composition and motion on the original illustrations.
+   The original wabi-sabi.css still owns the palette, paper and interface states. */
+body { font-synthesis: none; }
+.brand-main { font-family: var(--font-script); font-size: 42px; font-weight: 400; letter-spacing: .01em; }
+.brand-mark { font-family: var(--font-hand); font-size: 16px; }
+.nav-links a { font-family: var(--font-ui); font-size: 17px; }
+.heading-serif { letter-spacing: .025em; }
+.heading-lg { line-height: 1.5; }
+.btn-wabi { font-size: 16px; letter-spacing: .03em; }
+.input-wabi { font-family: var(--font-body); }
+.form-group label { font-size: 16px; }
+.hero-journal { grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr); gap: clamp(28px, 4vw, 60px); padding-block: 44px 74px; }
+.hero-copy { padding-top: 28px; }
+.hero-title { font-family: var(--font-script); font-size: clamp(116px, 13vw, 184px); font-weight: 400; letter-spacing: -.015em; line-height: .92; }
+.wordmark-art { display: block; width: 100%; height: auto; }
+.hero-title .wordmark-art { width: calc(100% + 52px); max-width: none; margin-left: -22px; }
+.hero-title em { margin: 27px 0 0 12%; font-family: var(--font-hand); font-size: clamp(38px, 4.2vw, 58px); letter-spacing: .13em; line-height: 1.3; }
+.hero-intro { max-width: 28em; margin: 32px 0 26px; font-size: 19px; line-height: 2; letter-spacing: .025em; }
+.hero-storage-note { max-width: 36em; margin: 23px 0 0; color: var(--text-muted); font-size: 14px; line-height: 1.9; }
+.hero-visual { min-height: 555px; }
+.postcard-plane, .botanical-plane { position: absolute; inset: 0; pointer-events: none; }
+.postcard-plane { z-index: 1; transform: translate3d(calc(var(--pointer-x, 0px) * .5), calc(var(--pointer-y, 0px) * .5 + var(--scroll-drift, 0px)), 0); }
+.botanical-plane { z-index: 4; transform: translate3d(calc(var(--pointer-x, 0px) * -1.05), calc(var(--pointer-y, 0px) * -.85 + var(--scroll-drift, 0px) * -.45), 0); }
+.postcard { inset: 8% 3% 7% 5%; border-width: 12px 12px 38px; outline-color: rgba(91,76,58,.2); transform: rotate(-3deg); box-shadow: 9px 22px 42px rgba(58,42,25,.19), -5px 3px 12px rgba(58,42,25,.06); }
+.postcard img { filter: saturate(.63) sepia(.13) contrast(.94); }
+.postcard-caption { right: auto; left: 22px; bottom: 20px; font-family: var(--font-hand); font-size: 18px; letter-spacing: .06em; }
+.botanical { right: -14%; bottom: -10%; width: 94%; --engraved-opacity: .8; }
+.folio-number { top: 1%; right: 2%; width: 74px; height: 74px; font-size: 29px; transform: rotate(11deg); }
+.folio-number::after { font-family: var(--font-display); font-size: 10px; bottom: 9px; }
+.journal-grid { grid-template-columns: 1.2fr .82fr .82fr; gap: 24px; align-items: start; }
+.journal-card { --rest-rotation: 0deg; transform: rotate(var(--rest-rotation)); transform-origin: 50% 70%; transition: transform 380ms var(--ease-paper), box-shadow 380ms var(--ease-paper); }
+.journal-card:first-child { --rest-rotation: -1.1deg; margin-top: 9px; }
+.journal-card:nth-child(2) { --rest-rotation: 1.2deg; margin-top: 60px; }
+.journal-card:nth-child(3) { --rest-rotation: -.7deg; margin-top: 25px; }
+.journal-card:first-child .card-title { color: #fff7e8; }
+.card-wabi.journal-card:is(:hover, :focus-visible) { transform: perspective(1100px) translateY(-5px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) rotateZ(calc(var(--rest-rotation) * .35)); box-shadow: 3px 20px 38px rgba(61,45,27,.16); }
+.journal-card .card-title { font-size: 29px; line-height: 1.45; }
+.journal-card .card-copy { font-size: 17px; line-height: 1.95; }
+.card-number { font-size: 39px; font-weight: 400; }
+.chapter-label { font-family: var(--font-display); font-weight: 400; font-size: 14px; letter-spacing: .12em; }
+.promise { padding-top: 94px; gap: clamp(42px, 7vw, 100px); }
+.promise-note { transform: rotate(-1.65deg); }
+.classic-quote-text { font-size: clamp(22px, 2.3vw, 30px); line-height: 1.95; }
+.classic-quote-meta { align-items: baseline; }
+.classic-quote-source { font-size: 15px; }
+.principle h3 { font-size: 21px; }
+.principle p { font-size: 16px; }
+.cover-photo { filter: blur(2px) saturate(.48) sepia(.2) brightness(.58) contrast(.94); transform: translate3d(calc(var(--pointer-x, 0px) * .45), calc(var(--pointer-y, 0px) * .45), 0) scale(1.045); }
+.cover-title { font-family: var(--font-script); font-size: clamp(118px, 20vw, 275px); font-weight: 400; line-height: .8; letter-spacing: .01em; }
+.cover-cn { margin-top: 38px; font-family: var(--font-hand); font-size: clamp(32px, 4.2vw, 55px); }
+.cover-copy { font-size: 19px; letter-spacing: .15em; }
+.cover-enter { font-size: 17px; }
+.cover-kicker { font-family: var(--font-display); font-weight: 400; font-size: 14px; letter-spacing: .19em; margin-bottom: 40px; }
+.cover-center { width: min(93vw, 1100px); }
+.cover-page { overflow-y: auto; overflow-x: hidden; }
+.cover-center { padding-block: 30px; }
+.cover-title .wordmark-art { width: min(85vw, 880px); margin-inline: auto; filter: brightness(0) invert(.94) sepia(.2) drop-shadow(0 7px 17px rgba(0,0,0,.27)); }
+.cover-kicker { margin-bottom: 20px; }
+.cover-cn { margin-top: 22px; }
+.cover-rule { margin: 24px auto 18px; }
+.cover-copy { margin-bottom: 14px; }
+.cover-folio { font-family: var(--font-display); }
+.cover-light { opacity: .66; }
+.library-head .heading-lg, .scan-head .heading-lg { font-size: clamp(34px, 4vw, 50px); }
+.journey-title { line-height: 1.5; }
+.journey-description { font-size: 17px; }
+.journey-folio { font-family: var(--font-display); font-size: 25px; }
+.stat strong { font-weight: 400; font-size: 36px; }
+.upload-intro .heading-hand, .caption-intro .heading-hand { font-size: clamp(28px, 3.3vw, 42px); }
+.map-title { font-family: var(--font-heading); font-weight: 400; }
+.map-description { line-height: 1.7; }
+.map-region-label, .map-online-label { font-family: var(--font-body); }
+.map-region-art img { transition: filter 700ms ease, opacity 700ms ease, transform 900ms var(--ease-paper); }
+.map-header:hover .map-region-art img { transform: translateY(-2px) rotate(-.5deg); }
+.nav-local::before { animation-duration: 4.6s; }
+[data-atmosphere].motion-paused *, [data-atmosphere].motion-paused::before, [data-atmosphere].motion-paused::after { animation-play-state: paused !important; }
+.quote-turn { animation: quoteInk 460ms var(--ease-paper); }
+.hero-visual .postcard img { animation-duration: 22s; }
+@keyframes quoteInk { 0% { opacity: .18; transform: translateY(7px); filter: blur(1px); } 100% { opacity: 1; transform: none; filter: none; } }
+@keyframes postcardFloat { 0%,100% { transform: rotate(-3deg) translateY(0); } 50% { transform: rotate(-2.25deg) translateY(-5px); } }
+@keyframes botanicalDrift { 0%,100% { transform: rotate(.3deg); } 50% { transform: rotate(-.65deg) translateY(-3px); } }
+@media (min-width: 981px) {
+  .container-wabi { width: min(calc(100% - 84px), 1240px); }
+  .hero-journal { width: min(calc(100% - 100px), 1260px); }
+}
+@media (max-width: 1100px) and (min-width: 721px) {
+  .nav-local { display: none; }
+  .nav-links { gap: 18px; }
+  .brand-mark { display: none; }
+  .hero-title { font-size: 135px; }
+  .hero-intro { font-size: 18px; }
+}
+@media (max-width: 980px) {
+  .hero-journal { grid-template-columns: 1fr; gap: 20px; }
+  .hero-copy { padding-top: 0; }
+  .hero-visual { min-height: 540px; width: min(100%, 620px); margin-inline: auto; }
+  .hero-intro { max-width: 32em; }
+  .hero-storage-note { max-width: 48em; }
+  .journal-grid { grid-template-columns: 1fr 1fr; gap: 20px; }
+  .journal-card:first-child { grid-column: 1 / -1; min-height: 290px; }
+  .journal-card:nth-child(2) { margin-top: 12px; }
+  .journal-card:nth-child(3) { margin-top: 36px; }
+}
+@media (max-width: 900px) {
+  .btn-wabi.map-back, .btn-wabi.map-edit { font-size: 0; }
+  .map-back::before { display: none; }
+  .map-title-wrap::before { font-size: 11px; color: var(--text-muted); letter-spacing: .1em; }
+}
+@media (max-width: 720px) {
+  .nav-wabi { padding: 10px 20px; min-height: 72px; }
+  .brand-main { font-size: 39px; }
+  .nav-links a { font-size: 18px; padding-block: 14px; }
+  .container-wabi { width: calc(100% - 40px); }
+  .hero-journal { padding-top: 32px; padding-bottom: 42px; gap: 12px; }
+  .hero-title { font-size: clamp(94px, 26vw, 164px) !important; line-height: .95; letter-spacing: -.025em; }
+  .hero-title .wordmark-art { width: calc(100% + 12px); margin-left: -5px; }
+  .hero-title em { margin: 19px 0 0 14px; font-size: 36px; letter-spacing: .12em; }
+  .hero-intro { font-size: 18px; line-height: 1.95; margin-block: 23px 21px; }
+  .hero-actions { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .hero-actions .btn-wabi { width: 100%; min-height: 50px; font-size: 17px; }
+  .hero-storage-note { margin-top: 17px; font-size: 14px; }
+  .hero-visual { min-height: 355px; width: calc(100% - 12px); }
+  .postcard-plane { transform: translate3d(0, calc(var(--scroll-drift, 0px) * .45), 0); }
+  .botanical-plane { transform: translate3d(0, calc(var(--scroll-drift, 0px) * -.2), 0); }
+  .postcard { inset: 8% 2% 10%; border-width: 7px 7px 22px; animation-name: postcardFloatMobile; animation-duration: 10s; }
+  .postcard-caption { right: auto; left: 12px; bottom: 15px; font-size: 15px; letter-spacing: .025em; }
+  .botanical { width: 91%; right: -14%; bottom: -4%; }
+  .folio-number { width: 57px; height: 57px; font-size: 23px; }
+  .folio-number::after { font-size: 8px; bottom: 7px; }
+  .journal-grid { grid-template-columns: 1fr; gap: 22px; padding-inline: 3px; }
+  .journal-card, .journal-card:first-child { grid-column: auto; min-height: 0; margin-top: 0; padding: 30px 26px; }
+  .journal-card:first-child { --rest-rotation: -.5deg; }
+  .journal-card:nth-child(2) { --rest-rotation: .55deg; }
+  .journal-card:nth-child(3) { --rest-rotation: -.35deg; }
+  .journal-card .card-title { font-size: 28px; }
+  .journal-card .card-copy { font-size: 17px; }
+  .promise { padding-top: 54px; grid-template-columns: 1fr; gap: 42px; }
+  .promise-note { padding: 36px 25px 28px 38px; margin-inline: 4px; transform: rotate(-.75deg); }
+  .classic-quote-text { font-size: 23px; }
+  .classic-quote-meta { flex-wrap: wrap; gap: 12px; }
+  .cover-page { overflow: auto; }
+  .cover { min-height: 100svh; }
+  .cover-kicker { font-size: 12px; letter-spacing: .07em; white-space: normal; max-width: 26em; margin: 0 auto 35px; line-height: 1.7; }
+  .cover-title { font-size: clamp(100px, 25vw, 170px); line-height: .92; }
+  .cover-title .wordmark-art { width: 100%; }
+  .cover-cn { font-size: 35px; margin-top: 32px; }
+  .cover-copy { font-size: 17px; max-width: 15em; line-height: 1.9; }
+  .cover-enter { font-size: 17px; }
+  .library-head { padding: 20px 14px; }
+  .library-stats { gap: 20px; }
+  .stat { min-width: 70px; padding: 10px 14px; }
+  .shelf-switch { display: flex; flex-wrap: wrap; }
+  .shelf-switch select { flex: 1; width: 100%; min-width: 0; }
+  .shelf-switch a { flex-basis: 100%; }
+  .journey-card { grid-template-columns: 44px minmax(0, 1fr); padding: 20px 15px; }
+  .journey-folio { width: 42px; height: 42px; }
+  .journey-title { overflow-wrap: anywhere; font-size: 24px; }
+  .journey-actions { flex-wrap: wrap; }
+  .dialog-actions { flex-wrap: wrap; }
+  .path-row { grid-template-columns: 1fr 1fr; }
+  .path-row input { grid-column: 1 / -1; }
+  .path-row .btn-wabi { padding: 10px 12px; font-size: 16px; line-height: 1.5; }
+  .path-fallback-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .scan-head { grid-template-columns: 1fr; gap: 24px; }
+  .upload-layout, .caption-layout { gap: 28px; }
+  .upload-intro { padding-block: 14px 10px; }
+  .upload-intro .heading-hand, .caption-intro .heading-hand { font-size: 27px; margin-block: 10px 20px; }
+  .map-title { font-size: 25px; }
+}
+@keyframes postcardFloatMobile { 0%,100% { transform: rotate(-2deg); } 50% { transform: rotate(-1.6deg) translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) {
+  .postcard-plane, .botanical-plane, .cover-photo, .journal-card,
+  .card-wabi.journal-card:is(:hover, :focus-visible) { transform: none; }
+  .quote-turn { animation: none; }
+}

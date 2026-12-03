@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}途中发现 · 杂游旅记{% endblock %}
+{% block head %}
+<style>
+  .discover-head { display:grid; grid-template-columns:1fr .72fr; gap:clamp(34px,7vw,88px); align-items:end; margin-bottom:35px; }
+  .discover-note { padding:18px 20px; border-left:2px solid var(--indigo); color:var(--text-light); background:rgba(255,255,255,.35); font-size:13px; }
+  .location-card { padding:clamp(24px,4vw,42px); }
+  .coords { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .or { display:flex; align-items:center; gap:13px; margin:19px 0; color:var(--text-muted); font:10px/1 var(--font-ui); letter-spacing:.16em; }
+  .or::before,.or::after{content:"";height:1px;flex:1;background:var(--border)}
+  .ranges { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .discover-status { min-height:22px; margin:12px 0 0; color:var(--danger); font-size:12px; }
+  .results { display:none; margin-top:34px; }
+  .result-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .result-column { padding:clamp(20px,3vw,31px); }
+  .result-column h2 { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0 0 19px; font-size:23px; font-weight:500; }
+  .result-column h2 span { color:var(--vermillion); font:italic 500 18px/1 var(--font-display); }
+  .place-list { display:grid; gap:8px; }
+  .place { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:11px; align-items:center; padding:11px 0; border-bottom:1px solid rgba(91,76,58,.13); text-decoration:none; transition:transform var(--transition-fast); }
+  .place:hover { transform:translateX(4px); }
+  .place-index { width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--border);border-radius:50%;color:var(--vermillion);font:italic 500 13px/1 var(--font-display); }
+  .place strong { display:block; overflow:hidden; font-weight:500; white-space:nowrap; text-overflow:ellipsis; }
+  .place small { display:block; overflow:hidden; margin-top:2px; color:var(--text-light);font:11px/1.5 var(--font-ui);white-space:nowrap;text-overflow:ellipsis; }
+  .place-distance { color:var(--pine);font:11px/1 var(--font-ui);white-space:nowrap; }
+  .empty-list { padding:30px 10px;color:var(--text-light);text-align:center;font-size:13px; }
+  @media(max-width:760px){.discover-head,.result-grid{grid-template-columns:1fr}.coords,.ranges{grid-template-columns:1fr}}
+</style>
+{% endblock %}
+{% block content %}
+<div class="container-wabi narrow-wabi">
+  <header class="discover-head fade-in-up"><div><div class="eyebrow-wabi">Small discoveries nearby</div><h1 class="heading-lg heading-serif">途中发现</h1><p class="lead-wabi">用当前位置寻找附近的咖啡馆、餐厅、博物馆与散步地点。查询结果来自 OpenStreetMap 数据。</p></div><div class="discover-note">“使用我的当前位置”只会先把坐标填入本页，不会立即联网查询；浏览器仍会先请求你的定位许可。</div></header>
+  <section class="card-wabi location-card fade-in-up stagger-2">
+    <button class="btn-wabi primary" id="locate" type="button" style="width:100%" aria-describedby="location-data-notice">使用我的当前位置（仅填入）</button>
+    <div class="or">或手动输入</div>
+    <div class="coords"><div class="form-group"><label for="latitude">纬度</label><input id="latitude" class="input-wabi" type="number" step="any" placeholder="31.2304"></div><div class="form-group"><label for="longitude">经度</label><input id="longitude" class="input-wabi" type="number" step="any" placeholder="121.4737"></div></div>
+    <div class="ranges"><div class="form-group"><label for="food-radius">餐饮范围</label><select id="food-radius" class="input-wabi"><option value="1000">1 公里</option><option value="2500" selected>2.5 公里</option><option value="5000">5 公里</option><option value="10000">10 公里</option></select></div><div class="form-group"><label for="attraction-radius">散步与景点范围</label><select id="attraction-radius" class="input-wabi"><option value="5000">5 公里</option><option value="10000" selected>10 公里</option><option value="20000">20 公里</option><option value="50000">50 公里</option></select></div></div>
+    <div class="data-notice" id="location-data-notice"><strong>查询时坐标会离开本机。</strong>点击下方按钮后，本机会把约五位小数的经纬度与查询半径发送到 OpenStreetMap Overpass 服务（<code>overpass-api.de</code>）。位置不会写入旅程索引或磁盘；当前本地进程最多缓存最近 32 组查询结果。打开结果链接时会前往 <code>openstreetmap.org</code>。</div>
+    <button class="btn-wabi" id="search-nearby" type="button" style="width:100%" aria-describedby="location-data-notice">向 OpenStreetMap 查询附近</button><p class="discover-status" id="discover-status" role="status"></p>
+  </section>
+  <section class="results" id="results"><div class="result-grid"><article class="card-wabi result-column"><h2 class="heading-serif">可以坐一会儿 <span id="food-count">0</span></h2><div class="place-list" id="food-list"></div></article><article class="card-wabi result-column"><h2 class="heading-serif">值得绕一点路 <span id="attraction-count">0</span></h2><div class="place-list" id="attraction-list"></div></article></div></section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const byId=id=>document.getElementById(id);const locate=byId('locate');const search=byId('search-nearby');const status=byId('discover-status');
+  locate.addEventListener('click',()=>{if(!navigator.geolocation){status.textContent='当前浏览器不支持自动定位，请手动输入。';return}locate.disabled=true;locate.innerHTML='<span class="spinner"></span> 正在定位';navigator.geolocation.getCurrentPosition(position=>{byId('latitude').value=position.coords.latitude.toFixed(6);byId('longitude').value=position.coords.longitude.toFixed(6);status.textContent='位置只填入了本页，尚未发送；点击查询按钮才会联网。';locate.disabled=false;locate.textContent='重新获取当前位置（仅填入）'},error=>{status.textContent='没有取得位置：'+error.message+'。可以手动输入经纬度。';locate.disabled=false;locate.textContent='使用我的当前位置（仅填入）'},{timeout:10000,enableHighAccuracy:true})});
+  search.addEventListener('click',async()=>{const lat=byId('latitude').value,lng=byId('longitude').value;if(!lat||!lng){status.textContent='请先输入经纬度。';return}search.disabled=true;search.innerHTML='<span class="spinner"></span> 正在发送坐标';status.textContent='正在向 OpenStreetMap Overpass 服务发送坐标与查询半径……';
+    const query=new URLSearchParams({lat,lng,food_radius:byId('food-radius').value,attraction_radius:byId('attraction-radius').value});
+    try{const response=await fetch('{{ url_for("recommend.nearby") }}?'+query);const data=await response.json();if(!response.ok)throw new Error(data.error||'查询失败');renderList('food',data.food);renderList('attraction',data.attractions);byId('results').style.display='block';status.textContent='找到 '+(data.food.length+data.attractions.length)+' 个途中去处。';byId('results').scrollIntoView({behavior:'smooth',block:'start'})}catch(error){status.textContent=error.message}finally{search.disabled=false;search.textContent='再次向 OpenStreetMap 查询'}});
+  function renderList(kind,items){const list=byId(kind+'-list');list.replaceChildren();byId(kind+'-count').textContent=items.length;if(!items.length){const empty=document.createElement('div');empty.className='empty-list';empty.textContent='这个范围里暂时没有找到合适地点。';list.appendChild(empty);return}items.forEach((item,index)=>{const link=document.createElement('a');link.className='place';link.href=item.osm_url;link.target='_blank';link.rel='noopener';const number=document.createElement('span');number.className='place-index';number.textContent=String(index+1).padStart(2,'0');const copy=document.createElement('span');const name=document.createElement('strong');name.textContent=item.name;const details=document.createElement('small');details.textContent=item.category+(item.address?' · '+item.address:'');copy.append(name,details);const distance=document.createElement('span');distance.className='place-distance';distance.textContent=item.distance<1000?item.distance+' m':(item.distance/1000).toFixed(1)+' km';link.append(number,copy,distance);list.appendChild(link)})}
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f3eee3">
+  <meta name="description" content="只属于你的本地旅行日志，把照片、足迹与当时的话收在一起。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%23f3eee3'/%3E%3Ccircle cx='32' cy='32' r='21' fill='none' stroke='%239e443b' stroke-width='3'/%3E%3Cpath d='M25 18v28h18' fill='none' stroke='%239e443b' stroke-width='4' stroke-linecap='square'/%3E%3C/svg%3E">
+  <title>{% block title %}杂游旅记 · Luminaire Journeys{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/wabi-sabi.css') }}">
+  <noscript>
+    <style>
+      .page-turn-sheet { display: none !important; }
+      .fade-in, .fade-in-up, [data-reveal] {
+        opacity: 1 !important;
+        transform: none !important;
+        filter: none !important;
+        clip-path: none !important;
+        animation: none !important;
+      }
+      @media (max-width: 720px) {
+        .nav-wabi { flex-wrap: wrap !important; }
+        .nav-toggle { display: none !important; }
+        .nav-links {
+          position: static !important;
+          width: 100% !important;
+          display: grid !important;
+          grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+          transform: none !important;
+          opacity: 1 !important;
+          visibility: visible !important;
+        }
+      }
+    </style>
+  </noscript>
+  {% block head %}{% endblock %}
+  <link rel="preload" href="{{ url_for('static', filename='fonts/pinyon-script.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/typography.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/atelier.css') }}">
+</head>
+<body class="{% block body_class %}journal-paper{% endblock %}">
+  <div class="page-turn-sheet" aria-hidden="true">
+    <span class="page-turn-sheet__leaf"></span>
+    <span class="page-turn-sheet__crease"></span>
+  </div>
+  {% block navigation %}
+  <nav class="nav-wabi">
+    <a href="{{ url_for('main.index') }}" class="brand" aria-label="杂游旅记首页">
+      <span class="brand-main">Luminaire</span>
+      <span class="brand-mark">杂游旅记</span>
+    </a>
+    <button class="nav-toggle" type="button" aria-label="展开导航" aria-expanded="false" aria-controls="primary-navigation"><span></span></button>
+    <div class="nav-links" id="primary-navigation">
+      <a href="{{ url_for('scrapbook.home') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('scrapbook.') else '' }}" {% if request.endpoint and request.endpoint.startswith('scrapbook.') %}aria-current="page"{% endif %}>旅行手账</a>
+      <a href="{{ url_for('journal.journal_home') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('journal.journal_home') else '' }}" {% if request.endpoint and request.endpoint.startswith('journal.journal_home') %}aria-current="page"{% endif %}>旅程册</a>
+      <a href="{{ url_for('journal.upload_page') }}" class="{{ 'active' if request.endpoint == 'journal.upload_page' else '' }}" {% if request.endpoint == 'journal.upload_page' %}aria-current="page"{% endif %}>收进照片</a>
+      <a href="{{ url_for('journal.scan_page') }}" class="{{ 'active' if request.endpoint == 'journal.scan_page' else '' }}" {% if request.endpoint == 'journal.scan_page' %}aria-current="page"{% endif %}>翻阅文件夹</a>
+      <a href="{{ url_for('caption.caption_page') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('caption.') else '' }}" {% if request.endpoint and request.endpoint.startswith('caption.') %}aria-current="page"{% endif %}>照片文案</a>
+      <a href="{{ url_for('recommend.recommend_page') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('recommend.') else '' }}" {% if request.endpoint and request.endpoint.startswith('recommend.') %}aria-current="page"{% endif %}>途中发现</a>
+    </div>
+    <span class="nav-local" title="旅程索引与日志保存在本机；地图和可选智能功能需要联网">日志本地保存</span>
+  </nav>
+  {% endblock %}
+
+  <main class="page-transition">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="{{ url_for('static', filename='js/transitions.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/atelier.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}旅途手账 · 杂游旅记{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static',filename='css/scrapbook.css') }}">{% endblock %}
+{% block content %}
+<div class="container-wabi scrapbook-shelf">
+  <header class="scrapbook-shelf-head">
+    <div><div class="eyebrow-wabi">The scrapbook atelier</div><h1 class="heading-lg heading-serif">旅途手账</h1><p class="lead-wabi">沿着时间，把照片、路上的小物与当时的话，贴进同一本手账。</p></div>
+    <a class="btn-wabi" href="{{ url_for('journal.upload_page') }}">收进新照片</a>
+  </header>
+  {% if recent_sources %}<form class="scrapbook-library" method="get"><label for="scrapbook-source">照片资料库</label><select id="scrapbook-source" name="source" class="input-wabi">{% for source in recent_sources %}<option value="{{ source }}" {{ 'selected' if source==source_root else '' }}>{{ source }}</option>{% endfor %}</select><button class="btn-wabi" type="submit">切换</button></form>{% endif %}
+  {% if cards %}<div class="scrapbook-books">
+    {% for card in cards %}{% set j=card.journey %}
+    <a class="scrapbook-book" href="{{ url_for('scrapbook.editor',journey_id=j.id,source=source_root) }}">
+      <div class="scrapbook-book-image">{% if card.cover %}<img src="{{ url_for('journal.journey_photo',journey_id=j.id,entry_id=card.cover.id,source=source_root,variant='thumb') }}" alt="" loading="lazy">{% else %}<span class="scrapbook-empty-cover" aria-hidden="true">旅</span>{% endif %}<span class="scrapbook-book-number">{{ '%02d'|format(loop.index) }}</span></div>
+      <div class="scrapbook-book-copy"><span class="eyebrow-wabi">{{ 'Continue this journal' if card.saved else 'A new chapter' }}</span><h2 class="heading-serif">{{ j.name }}</h2><p>{{ j.photos|length }} 张照片与手记{% if j.date_range %} · {{ j.date_range.start[:10] }}{% endif %}</p><span class="scrapbook-open">{{ '继续手账' if card.saved else '打开手账' }} <span aria-hidden="true">↗</span></span></div>
+    </a>{% endfor %}
+  </div>{% else %}<section class="card-wabi scrapbook-no-books"><h2 class="heading-serif">先收进一段旅程</h2><p>已有照片可以直接导入。旅程里的照片、手记与位置，会一起出现在手账的素材栏。</p><a class="btn-wabi primary" href="{{ url_for('journal.upload_page') }}">收进照片</a> <a class="btn-wabi" href="{{ url_for('journal.scan_page') }}">翻阅文件夹</a></section>{% endif %}
+  <p class="scrapbook-shelf-note">每本手账都在本机保存。原始照片保持不变，翻页与横向长卷可以随时切换。</p>
+</div>
+{% endblock %}

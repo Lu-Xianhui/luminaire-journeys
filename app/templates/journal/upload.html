@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}收进一段新旅程 · 杂游旅记{% endblock %}
+{% block head %}
+<style>
+  .upload-layout { display: grid; grid-template-columns: minmax(0, .72fr) minmax(440px, 1.28fr); gap: clamp(38px, 7vw, 100px); align-items: start; }
+  .upload-intro { position:sticky; top:112px; padding:22px 0 28px; }
+  .upload-intro::before { content:""; position:absolute; top:0; left:0; width:min(82%,310px); height:1px; background:linear-gradient(90deg,var(--vermillion),rgba(49,89,79,.34),transparent); opacity:.55; }
+  .upload-intro .heading-hand { display: block; margin: 7px 0 22px; font-size: clamp(38px, 5vw, 62px); }
+  .upload-note { margin-top:30px; padding:18px 20px; border:1px solid rgba(91,76,58,.14); border-left:2px solid var(--pine); color:var(--text-light); background:linear-gradient(120deg,rgba(255,255,255,.54),rgba(247,241,230,.32)); box-shadow:inset 0 0 0 5px rgba(105,87,65,.018); font-size:14px; }
+  .upload-note strong { color: var(--pine); }
+  .upload-book { overflow:hidden; padding:clamp(25px,4vw,46px); }
+  .upload-book > form { position:relative; z-index:1; }
+  .upload-book::after { content:"拾"; position:absolute; z-index:0; right:clamp(14px,2vw,25px); bottom:clamp(13px,2vw,24px); width:47px; height:47px; display:grid; place-items:center; border:2px double rgba(158,68,59,.26); border-radius:48% 52% 46% 54%; color:rgba(158,68,59,.24); font:400 19px/1 var(--font-hand); transform:rotate(-7deg); pointer-events:none; }
+  .upload-area {
+    position: relative; min-height: 260px; display: grid; place-items: center; overflow: hidden;
+    padding: 32px; border: 1px dashed rgba(158,68,59,.45); border-radius: 3px; cursor: pointer;
+    background:radial-gradient(ellipse at 50% 45%,rgba(158,68,59,.035),transparent 36%),linear-gradient(135deg,rgba(255,255,255,.58),rgba(232,222,205,.25));
+    transition: transform var(--transition-normal), border-color var(--transition-normal), background var(--transition-normal);
+  }
+  .upload-area::before { content:""; position:absolute; width:150px; height:150px; border:1px solid rgba(158,68,59,.13); border-radius:48% 52% 46% 54%; box-shadow:3px -2px 0 rgba(49,89,79,.035); transition:transform var(--transition-slow),border-color var(--transition-normal); }
+  .upload-area:hover,.upload-area.drag-over { transform:rotateZ(-.04deg); border-color:var(--vermillion); background:rgba(255,255,255,.7); }
+  .upload-area:hover::before,.upload-area.drag-over::before { transform:scale(1.14) skewX(-2deg) rotate(5deg); border-color:rgba(158,68,59,.22); }
+  .upload-center { position: relative; z-index: 2; text-align: center; }
+  .upload-glyph { width:64px; height:78px; display:grid; place-items:center; margin:0 auto 16px; border:1px solid var(--border); background:linear-gradient(140deg,#fbf8f0,#eee5d6); box-shadow:inset 0 0 0 5px rgba(105,87,65,.035),4px 4px 0 rgba(158,68,59,.055),-2px -1px 0 rgba(49,89,79,.025); color:var(--vermillion); font:400 24px/1 var(--font-hand); transform:rotate(-1.2deg); }
+  .upload-center strong { display:block; margin-bottom:5px; font-size:19px; font-weight:500; }
+  .upload-center span { color: var(--text-light); font: 12px/1.7 var(--font-ui); }
+  .file-list { display: grid; gap: 7px; margin: 14px 0 0; }
+  .file-item { display: grid; grid-template-columns: 28px minmax(0,1fr) auto; gap: 9px; align-items: center; padding: 9px 10px; border-bottom: 1px solid rgba(91,76,58,.12); color: var(--text-light); font: 12px/1.4 var(--font-ui); }
+  .file-item strong { overflow: hidden; color: var(--ink); font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+  .file-item em { font-style: normal; color: var(--text-muted); }
+  .progress-wrap { display: none; margin-top: 20px; padding: 17px; border: 1px solid var(--border); background: rgba(255,255,255,.35); }
+  .progress-copy { display: flex; justify-content: space-between; gap: 15px; margin-top: 8px; color: var(--text-light); font: 11px/1.5 var(--font-ui); }
+  .upload-result { display: none; margin-top: 16px; padding: 17px; border-left: 2px solid var(--pine); background: rgba(49,89,79,.06); color: var(--pine); font-size: 13px; }
+  @media (max-width:920px) { .upload-layout { grid-template-columns:1fr; } .upload-intro { position:relative; top:auto; } }
+  @media (max-width: 560px) { .upload-book { padding: 21px 16px; } .upload-area { min-height: 220px; padding: 22px 14px; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="container-wabi upload-layout">
+  <header class="upload-intro fade-in-up">
+    <div class="eyebrow-wabi">New chapter</div>
+    <h1 class="heading-lg heading-serif">收进一段新旅程</h1>
+    <span class="heading-hand">照片是旅记的底稿</span>
+    <p class="lead-wabi">选择零散照片，或一次放入多个 ZIP。它们会复制到应用自己的本地资料库里，因此关掉网页再回来，旅程和预览都还在。</p>
+    <div class="upload-note"><strong>原文件不会被修改。</strong><br>浏览器不认识的 HEIC 会在本地生成 JPEG 预览；地图上仍能继续补位置和文字。</div>
+  </header>
+
+  <section class="card-wabi upload-book fade-in-up stagger-2">
+    <form id="upload-form">
+      <div class="form-group"><label for="group-name">旅程名称</label><input id="group-name" type="text" name="group_name" class="input-wabi" maxlength="120" placeholder="例如：二月 · 京都与海"></div>
+      <div class="form-group"><label for="journey-desc">扉页上的一句话</label><textarea id="journey-desc" name="journey_desc" class="input-wabi" maxlength="10000" placeholder="整段旅程最想留下的那句话……"></textarea></div>
+      <div class="upload-area" id="drop-zone" role="button" tabindex="0" aria-controls="file-input">
+        <div class="upload-center"><span class="upload-glyph">拾光</span><strong>把照片轻放在这里</strong><span>或点击翻阅文件 · JPG / PNG / HEIC / HEIF / WEBP / ZIP</span></div>
+        <input class="visually-hidden" type="file" id="file-input" name="files" multiple accept=".jpg,.jpeg,.png,.heic,.heif,.webp,.zip">
+      </div>
+      <div class="file-list" id="file-list" aria-live="polite"></div>
+      <div class="progress-wrap" id="progress-wrap"><div class="progress-bar" id="progress-bar"><div class="fill" id="progress-fill"></div></div><div class="progress-copy"><span id="progress-text">正在上传……</span><span id="progress-percent">0%</span></div></div>
+      <div class="upload-result" id="upload-result" role="status"></div>
+      <button type="submit" class="btn-wabi primary" style="width:100%;margin-top:22px" id="submit-btn">收进旅程册</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const dropZone = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('file-input');
+  const fileList = document.getElementById('file-list');
+  const form = document.getElementById('upload-form');
+  const progressWrap = document.getElementById('progress-wrap');
+  const progressBar = document.getElementById('progress-bar');
+  const progressFill = document.getElementById('progress-fill');
+  const progressText = document.getElementById('progress-text');
+  const progressPercent = document.getElementById('progress-percent');
+  const result = document.getElementById('upload-result');
+  const submitButton = document.getElementById('submit-btn');
+  const choose = () => fileInput.click();
+  dropZone.addEventListener('click', choose);
+  dropZone.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(); } });
+  ['dragenter','dragover'].forEach(name => dropZone.addEventListener(name, event => { event.preventDefault(); dropZone.classList.add('drag-over'); }));
+  ['dragleave','drop'].forEach(name => dropZone.addEventListener(name, event => { event.preventDefault(); dropZone.classList.remove('drag-over'); }));
+  dropZone.addEventListener('drop', event => { fileInput.files = event.dataTransfer.files; renderFiles(); });
+  fileInput.addEventListener('change', renderFiles);
+  function sizeLabel(size) { if (size < 1024*1024) return Math.max(1, Math.round(size/1024)) + ' KB'; return (size/1024/1024).toFixed(1) + ' MB'; }
+  function renderFiles() {
+    fileList.replaceChildren();
+    Array.from(fileInput.files).slice(0, 12).forEach((file, index) => {
+      const row = document.createElement('div'); row.className = 'file-item';
+      const number = document.createElement('span'); number.textContent = String(index + 1).padStart(2,'0');
+      const name = document.createElement('strong'); name.textContent = file.name;
+      const size = document.createElement('em'); size.textContent = sizeLabel(file.size);
+      row.append(number,name,size); fileList.appendChild(row);
+    });
+    if (fileInput.files.length > 12) { const more = document.createElement('div'); more.className='file-item'; more.textContent='另有 ' + (fileInput.files.length-12) + ' 个文件'; fileList.appendChild(more); }
+  }
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!fileInput.files.length) { result.style.display='block'; result.textContent='请先选择照片或 ZIP。'; return; }
+    const xhr = new XMLHttpRequest();
+    submitButton.disabled = true; result.style.display='none'; progressWrap.style.display='block'; progressBar.classList.remove('indeterminate');
+    xhr.open('POST', '{{ url_for("journal.api_upload") }}');
+    xhr.upload.addEventListener('progress', uploadEvent => {
+      if (!uploadEvent.lengthComputable) return;
+      const percent = Math.round(uploadEvent.loaded / uploadEvent.total * 100);
+      progressFill.style.width = percent + '%'; progressPercent.textContent = percent + '%'; progressText.textContent = '正在把照片收进本地资料库……';
+      if (percent === 100) { progressBar.classList.add('indeterminate'); progressText.textContent = '正在读取照片时间与位置……'; progressPercent.textContent = '整理中'; }
+    });
+    xhr.addEventListener('load', () => {
+      progressBar.classList.remove('indeterminate'); progressFill.style.width='100%';
+      let data={}; try { data=JSON.parse(xhr.responseText); } catch (_) {}
+      if (xhr.status < 200 || xhr.status >= 300) { submitButton.disabled=false; result.style.display='block'; result.textContent=data.error || '导入失败，请稍后重试。'; return; }
+      progressText.textContent='已收好'; progressPercent.textContent='100%'; result.style.display='block';
+      const missing = data.photo_count - data.located_count;
+      result.textContent='已保存 ' + data.photo_count + ' 张照片，其中 ' + data.located_count + ' 张有位置' + (missing > 0 ? '；其余可在地图上手动补点。' : '。');
+      window.setTimeout(() => { window.location.href = data.redirect; }, 850);
+    });
+    xhr.addEventListener('error', () => { submitButton.disabled=false; progressBar.classList.remove('indeterminate'); result.style.display='block'; result.textContent='网络连接中断，照片尚未导入。'; });
+    xhr.send(new FormData(form));
+  });
+})();
+</script>
+{% endblock %}

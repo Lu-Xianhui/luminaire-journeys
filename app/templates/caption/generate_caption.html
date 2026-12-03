@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>照片摘要文字生成</title>
+    <style>
+        :root {
+            --primary-color: #4285f4;
+            --primary-hover: #3367d6;
+            --border-color: #ddd;
+            --text-color: #333;
+            --light-text: #666;
+            --success-color: #34a853;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            line-height: 1.6;
+            color: var(--text-color);
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f9f9f9;
+        }
+
+        h2 {
+            color: var(--primary-color);
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        #captionForm {
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            resize: vertical;
+            min-height: 100px;
+            font-family: inherit;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            border-color: var(--primary-color);
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(66, 133, 244, 0.2);
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px dashed var(--border-color);
+            border-radius: 4px;
+            background: #f8f8f8;
+            transition: all 0.3s;
+        }
+
+        input[type="file"]:hover {
+            border-color: var(--primary-color);
+            background: #f0f7ff;
+        }
+
+        button[type="submit"] {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: background-color 0.3s;
+            display: block;
+            margin: 20px auto 0;
+            width: 200px;
+        }
+
+        button[type="submit"]:hover {
+            background-color: var(--primary-hover);
+        }
+
+        button[type="submit"]:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+
+        #caption_result {
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            margin-top: 30px;
+            border-left: 4px solid var(--primary-color);
+        }
+
+        #caption_result h3 {
+            color: var(--primary-color);
+            margin-top: 0;
+        }
+
+        #previewContainer {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 15px 0;
+        }
+
+        .preview-item {
+            position: relative;
+            width: 100px;
+            height: 100px;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .preview-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .preview-item .remove-btn {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            border: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 6px;
+            background: #eee;
+            border-radius: 3px;
+            margin: 15px 0;
+            overflow: hidden;
+            display: none;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0;
+            background-color: var(--primary-color);
+            transition: width 0.3s ease;
+        }
+
+        .status-message {
+            text-align: center;
+            color: var(--light-text);
+            font-style: italic;
+            margin: 10px 0;
+        }
+
+        .success-message {
+            color: var(--success-color);
+            font-weight: 600;
+        }
+
+        .error-message {
+            color: #ea4335;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <h2>照片摘要文字生成</h2>
+    <form id="captionForm" enctype="multipart/form-data">
+        <label for="prompt">文字辅助描述（可选）：</label>
+        <textarea id="prompt" name="prompt" rows="3" placeholder="例如：这是我在云南的旅行照片，拍摄于2023年夏天，主要景点包括丽江古城、玉龙雪山等..."></textarea>
+
+        <label for="images">选择照片（可多选）：</label>
+        <input type="file" id="images" name="images" accept="image/*" multiple>
+
+        <div id="previewContainer"></div>
+
+        <div class="progress-container" id="progressContainer">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+
+        <p class="status-message" id="statusMessage"></p>
+
+        <button type="submit" id="submitBtn">提交生成摘要</button>
+    </form>
+
+    <div id="caption_result" style="margin-top: 30px;"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.getElementById('captionForm');
+            const previewContainer = document.getElementById('previewContainer');
+            const imagesInput = document.getElementById('images');
+            const submitBtn = document.getElementById('submitBtn');
+            const progressContainer = document.getElementById('progressContainer');
+            const progressBar = document.getElementById('progressBar');
+            const statusMessage = document.getElementById('statusMessage');
+            const resultDiv = document.getElementById('caption_result');
+
+            // 图片预览功能
+            imagesInput.addEventListener('change', function(e) {
+                previewContainer.innerHTML = '';
+                const files = e.target.files;
+
+                if (files.length > 10) {
+                    statusMessage.textContent = '最多只能选择10张照片';
+                    statusMessage.classList.add('error-message');
+                    imagesInput.value = '';
+                    return;
+                }
+
+                if (files.length > 0) {
+                    statusMessage.textContent = `已选择 ${files.length} 张照片`;
+                    statusMessage.classList.remove('error-message');
+                } else {
+                    statusMessage.textContent = '';
+                }
+
+                for (let i = 0; i < files.length; i++) {
+                    const file = files[i];
+                    if (!file.type.startsWith('image/')) continue;
+
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        const previewItem = document.createElement('div');
+                        previewItem.className = 'preview-item';
+
+                        const img = document.createElement('img');
+                        img.src = e.target.result;
+                        img.alt = '预览图 ' + (i + 1);
+
+                        const removeBtn = document.createElement('button');
+                        removeBtn.className = 'remove-btn';
+                        removeBtn.innerHTML = '&times;';
+                        removeBtn.addEventListener('click', function() {
+                            previewItem.remove();
+                            updateFileInput(files, i);
+                        });
+
+                        previewItem.appendChild(img);
+                        previewItem.appendChild(removeBtn);
+                        previewContainer.appendChild(previewItem);
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+
+            // 更新文件输入
+            function updateFileInput(originalFiles, indexToRemove) {
+                const newFiles = new DataTransfer();
+                for (let i = 0; i < originalFiles.length; i++) {
+                    if (i !== indexToRemove) {
+                        newFiles.items.add(originalFiles[i]);
+                    }
+                }
+                imagesInput.files = newFiles.files;
+                statusMessage.textContent = `已选择 ${newFiles.files.length} 张照片`;
+            }
+
+            // 表单提交
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+
+                const files = imagesInput.files;
+                if (files.length === 0) {
+                    statusMessage.textContent = '请至少选择一张照片';
+                    statusMessage.classList.add('error-message');
+                    return;
+                }
+
+                submitBtn.disabled = true;
+                progressContainer.style.display = 'block';
+                statusMessage.textContent = '正在生成摘要，请稍候...';
+                statusMessage.classList.remove('error-message', 'success-message');
+
+                // 模拟进度条动画
+                let progress = 0;
+                const interval = setInterval(() => {
+                    progress += Math.random() * 10;
+                    if (progress >= 90) clearInterval(interval);
+                    progressBar.style.width = `${Math.min(progress, 90)}%`;
+                }, 300);
+
+                const formData = new FormData(form);
+
+                fetch('/analyze_caption', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(res => {
+                    clearInterval(interval);
+                    progressBar.style.width = '100%';
+
+                    if (!res.ok) {
+                        throw new Error('请求失败');
+                    }
+                    return res.json();
+                })
+                .then(data => {
+                    statusMessage.textContent = '摘要生成成功！';
+                    statusMessage.classList.add('success-message');
+
+                    resultDiv.innerHTML = `
+                        <h3>生成的摘要：</h3>
+                        <p>${data.summary}</p>
+                        <p class="light-text">生成时间: ${new Date().toLocaleString()}</p>
+                    `;
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    statusMessage.textContent = '生成摘要失败，请重试';
+                    statusMessage.classList.add('error-message');
+                    progressBar.style.backgroundColor = '#ea4335';
+                })
+                .finally(() => {
+                    submitBtn.disabled = false;
+                    setTimeout(() => {
+                        progressContainer.style.display = 'none';
+                        progressBar.style.width = '0';
+                        progressBar.style.backgroundColor = '';
+                    }, 2000);
+                });
+            });
+        });
+    </script>
+</body>
+</html>

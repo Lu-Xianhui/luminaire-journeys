@@ -1,0 +1,24 @@
+杂游旅记（Luminaire Journeys）使用说明
+
+第一次启动 · Windows
+
+1. 安装 64 位 Python（推荐 3.12）。把 ZIP 完整解压，在能看到 run_app.py 的文件夹打开 PowerShell。
+2. 依次运行以下三条命令。第一次安装依赖需要联网。
+
+   py -3 -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   .\.venv\Scripts\python.exe run_app.py
+
+3. 浏览器打开 http://127.0.0.1:5000/ 。使用期间保留 PowerShell 窗口。按 Ctrl+C 退出，下次在同一文件夹运行第三条命令即可。
+
+做第一本手账
+
+点“收进照片”导入照片或 ZIP，或用“翻阅旧文件夹”选择现有照片目录。在“旅程册”打开旅程，点“写手账”。
+拖动时间尺的红签选日期，也可以点“旅途日历”直接跳到某一天。将照片向下拖到纸上，从素材栏拖入胶带或干花，点纸页空白处写字。手账自动保存，也可按 Ctrl+S。
+带拍摄坐标的照片可在地图上定位。选中照片后点“贴地图”可制作位置贴片，首次获取该处底图需要联网。
+
+保存与备份
+
+导入的照片和手账默认保存在项目内的 user_data 文件夹。使用“翻阅旧文件夹”时，照片留在原处，旅程索引保存在原文件夹的 .travel_log_index.json。迁移时保留 user_data 和外部照片文件夹（含索引），并尽量沿用原路径。
+
+照片导入、手账编辑和本地保存可直接使用。需要 AI 照片文案时，把 .env.example 复制为 .env，填入自己的 LLM_API_KEY 后重新启动。

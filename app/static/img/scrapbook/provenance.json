@@ -1,0 +1,377 @@
+{
+  "tool": "built-in image_gen",
+  "generations": 2,
+  "bitmap_edits": "none; source rectangles are applied by the editor at display time",
+  "assets": [
+    {
+      "file": "botanical-atlas.png",
+      "width": 1448,
+      "height": 1086,
+      "sha256": "ff69e2838ec6c896c06f7ac4f5f94cd287568851e9bd202124ef4513d1151689",
+      "prompt": "Use case: stylized-concept\nAsset type: production transparent sprite atlas for a vintage travel scrapbook app, to be cropped at runtime into 12 independent draggable materials.\nPrimary request: ONE PNG image containing exactly 12 separate decorative objects arranged in a precise 4-column by 3-row grid. Use a 2048 by 1536 canvas, or another exact 4:3 aspect ratio, so all 12 equal cells are SQUARE. Do not draw the grid.\nScene/backdrop: genuine transparent RGBA background everywhere outside the objects. Completely empty transparent gutters, not white, beige, paper, or simulated checkerboard.\nComposition/framing: flat overhead view. Each object is centered inside its own equal square cell. Keep every object fully inside the central 78 percent of its cell, leaving broad transparent gutters on all four sides. Nothing crosses any cell boundary. Exactly one specified material per cell; small flower clusters count as one connected arrangement. All four tape strips are horizontal, with natural torn ends, and fit inside their separate cells.\nRow 1, left to right: (1) horizontal sage washi tape with a tiny botanical print; (2) horizontal ochre washi tape with a light small checked pattern; (3) horizontal burgundy washi tape with a floral print; (4) horizontal pale ink-blue washi tape with fine stripes.\nRow 2, left to right: (5) a pressed fern sprig; (6) a pressed lavender sprig; (7) a small pressed ivory daisy cluster; (8) one pressed golden ginkgo leaf.\nRow 3, left to right: (9) a dried rose sprig; (10) delicate violet wildflowers; (11) a dried russet maple leaf; (12) a small pressed eucalyptus branch.\nStyle/medium: authentic hand-painted Japanese washi and pressed botanical scrapbook aesthetic, rich handcrafted detail, delicate tactile paper fibers, natural dried petals and botanical veins, muted forest green, ochre, dusty rose, burgundy, and ink blue.\nLighting/mood: subtle texture and dimensionality within each object, no broad cast shadows extending outside the objects.\nConstraints: precise evenly divided 4 by 3 atlas; exactly 12 requested objects; true transparency preserved; no visible grid, labels, captions, letters, numbers, text, logo, watermark, border, frame, mockup, checkerboard, paper background, additional ornaments, loose fragments in gutters, or objects touching adjacent cells.\n"
+    },
+    {
+      "file": "paper-atlas.png",
+      "width": 1448,
+      "height": 1086,
+      "sha256": "9b01c1824082dd76f3b831dd6a9f39040bc4f2b86846b96bc823b8b6ff4aa8e1",
+      "prompt": "Use case: stylized-concept\nAsset type: production transparent PNG sprite atlas for draggable materials in a vintage travel scrapbook app.\nPrimary request: ONE image containing exactly 12 distinct isolated scrapbook materials, precisely one in each cell of a 4-column by 3-row grid. Use a 2048 x 1536 canvas, exact 4:3 aspect ratio. The 12 conceptual grid cells are equal 512 x 512 SQUARES. Do not draw the grid. Center every item within its own cell with broad truly transparent margins; nothing may cross cell boundaries or overlap another item.\nBackground: genuine transparent alpha outside each individual item, including between all items. No opaque backdrop, no color matte, no checkerboard.\nStyle/medium: cohesive antique travel-journal aesthetic, painterly realistic paper textures, soft warm parchment, faded cream, ochre kraft, muted ink blue, burgundy wine red. Flat overhead view, crisp visible fibers, handmade irregularities, gentle aged details, no large cast shadows.\nExact cell contents, ordered left to right:\nROW 1:\n1. Torn irregular ivory handmade-paper rectangle, blank.\n2. Torn warm ochre kraft-paper rectangle, blank.\n3. Cream graph-paper rectangle with very faint thin blue-gray grid lines, otherwise blank.\n4. Faded light blue ruled notebook-paper rectangle with faint horizontal lines, otherwise blank.\nThese first-row paper pieces should mostly fill their own square cells while retaining broad transparent ragged margins.\nROW 2:\n5. Blank vintage rail admission ticket, aged cream with a fine ink-blue ornamental border, absolutely no writing.\n6. Blank kraft luggage tag with one hole and a short natural string, all entirely within its cell.\n7. Antique perforated postage stamp with a tiny delicate botanical drawing and no words or numbers.\n8. Faded round red postal ink cancellation ornament, using only abstract concentric circles and simple lines, no words or numbers.\nROW 3:\n9. One oval brass paperclip.\n10. One horizontal ivory lace ribbon strip.\n11. One small burgundy wax seal with an abstract leaf impression.\n12. One loosely tied natural cotton-thread bow.\nComposition constraints: 12 items only, one centered in each square cell; generous separation; consistent overhead scale suitable for clean independent cropping. Transparent holes in the paperclip, tag hole, lace, and spaces between bow strands. No background, no visible grid separators, no labels, no lettering, no numbers, no extra items, no mockup, no UI, no watermark."
+    }
+  ],
+  "references": [
+    {
+      "title": "Goodnotes Elements",
+      "url": "https://www.goodnotes.com/blog/elements-stickers-sticky-notes"
+    },
+    {
+      "title": "Milanote moodboarding",
+      "url": "https://milanote.com/product/moodboarding"
+    },
+    {
+      "title": "TRAVELER’S COMPANY customization",
+      "url": "https://www.travelers-company.com/products/customize"
+    },
+    {
+      "title": "OpenStreetMap tile usage policy",
+      "url": "https://operations.osmfoundation.org/policies/tiles/"
+    }
+  ],
+  "source_crops": [
+    {
+      "id": "tape-sage",
+      "label": "草木胶带",
+      "category": "tape",
+      "crop": [
+        28,
+        89,
+        326,
+        142
+      ],
+      "atlas": "img/scrapbook/botanical-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "tape-ochre",
+      "label": "麦田格纹",
+      "category": "tape",
+      "crop": [
+        382,
+        93,
+        331,
+        135
+      ],
+      "atlas": "img/scrapbook/botanical-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "tape-burgundy",
+      "label": "酒红碎花",
+      "category": "tape",
+      "crop": [
+        735,
+        88,
+        334,
+        142
+      ],
+      "atlas": "img/scrapbook/botanical-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "tape-blue",
+      "label": "海蓝条纹",
+      "category": "tape",
+      "crop": [
+        1107,
+        89,
+        318,
+        145
+      ],
+      "atlas": "img/scrapbook/botanical-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "fern",
+      "label": "压干蕨叶",
+      "category": "flower",
+      "crop": [
+        61,
+        295,
+        273,
+        373
+      ],
+      "atlas": "img/scrapbook/botanical-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "lavender",
+      "label": "薰衣草",
+      "category": "flower",
+      "crop": [
+        463,
+        302,
+        170,
+        372
+      ],
+      "atlas": "img/scrapbook/botanical-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "daisy",
+      "label": "白色小雏菊",
+      "category": "flower",
+      "crop": [
+        789,
+        326,
+        245,
+        339
+      ],
+      "atlas": "img/scrapbook/botanical-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "ginkgo",
+      "label": "金色银杏",
+      "category": "flower",
+      "crop": [
+        1132,
+        341,
+        288,
+        295
+      ],
+      "atlas": "img/scrapbook/botanical-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "rose",
+      "label": "旧玫瑰",
+      "category": "flower",
+      "crop": [
+        53,
+        693,
+        281,
+        332
+      ],
+      "atlas": "img/scrapbook/botanical-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "violet",
+      "label": "紫色野花",
+      "category": "flower",
+      "crop": [
+        409,
+        701,
+        282,
+        321
+      ],
+      "atlas": "img/scrapbook/botanical-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "maple",
+      "label": "秋日枫叶",
+      "category": "flower",
+      "crop": [
+        741,
+        678,
+        333,
+        347
+      ],
+      "atlas": "img/scrapbook/botanical-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "eucalyptus",
+      "label": "尤加利叶",
+      "category": "flower",
+      "crop": [
+        1151,
+        689,
+        259,
+        319
+      ],
+      "atlas": "img/scrapbook/botanical-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "paper-ivory",
+      "label": "手撕象牙纸",
+      "category": "paper",
+      "crop": [
+        16,
+        38,
+        360,
+        353
+      ],
+      "atlas": "img/scrapbook/paper-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "paper-kraft",
+      "label": "旧牛皮纸",
+      "category": "paper",
+      "crop": [
+        393,
+        40,
+        339,
+        354
+      ],
+      "atlas": "img/scrapbook/paper-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "paper-grid",
+      "label": "泛黄方格纸",
+      "category": "paper",
+      "crop": [
+        746,
+        42,
+        333,
+        352
+      ],
+      "atlas": "img/scrapbook/paper-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "paper-blue",
+      "label": "蓝色便笺",
+      "category": "paper",
+      "crop": [
+        1105,
+        47,
+        319,
+        344
+      ],
+      "atlas": "img/scrapbook/paper-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "ticket",
+      "label": "旅行票根",
+      "category": "keepsake",
+      "crop": [
+        21,
+        445,
+        364,
+        234
+      ],
+      "atlas": "img/scrapbook/paper-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "luggage-tag",
+      "label": "行李吊牌",
+      "category": "keepsake",
+      "crop": [
+        388,
+        394,
+        328,
+        366
+      ],
+      "atlas": "img/scrapbook/paper-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "stamp",
+      "label": "植物邮票",
+      "category": "keepsake",
+      "crop": [
+        783,
+        428,
+        258,
+        293
+      ],
+      "atlas": "img/scrapbook/paper-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "postmark",
+      "label": "邮戳印记",
+      "category": "keepsake",
+      "crop": [
+        1120,
+        422,
+        310,
+        298
+      ],
+      "atlas": "img/scrapbook/paper-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "paperclip",
+      "label": "黄铜回形针",
+      "category": "keepsake",
+      "crop": [
+        90,
+        719,
+        199,
+        326
+      ],
+      "atlas": "img/scrapbook/paper-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "lace",
+      "label": "棉质蕾丝",
+      "category": "tape",
+      "crop": [
+        342,
+        801,
+        415,
+        195
+      ],
+      "atlas": "img/scrapbook/paper-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "wax-seal",
+      "label": "叶纹火漆",
+      "category": "keepsake",
+      "crop": [
+        765,
+        733,
+        294,
+        307
+      ],
+      "atlas": "img/scrapbook/paper-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    },
+    {
+      "id": "bow",
+      "label": "棉线蝴蝶结",
+      "category": "keepsake",
+      "crop": [
+        1077,
+        754,
+        345,
+        288
+      ],
+      "atlas": "img/scrapbook/paper-atlas.png",
+      "atlas_width": 1448,
+      "atlas_height": 1086
+    }
+  ]
+}

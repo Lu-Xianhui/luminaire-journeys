@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}{{ journey.name }} · 旅行手账{% endblock %}
+{% block body_class %}scrapbook-editor{% endblock %}
+{% block navigation %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static',filename='css/scrapbook.css') }}">{% endblock %}
+{% block content %}
+<div class="sb-app" id="scrapbook-app">
+  <header class="sb-header">
+    <a class="sb-back" href="{{ url_for('scrapbook.home',source=source_root) }}" aria-label="返回手账书架">← <span>手账书架</span></a>
+    <label class="sb-title-field"><span class="visually-hidden">手账标题</span><input id="book-title" value="{{ bootstrap.document.title }}" maxlength="120" aria-label="手账标题"></label>
+    <a class="sb-map-link" href="{{ url_for('journal.journey_map_view',journey_id=journey.id,source=source_root) }}" target="_blank" rel="noopener">旅程地图 ↗</a>
+    <button type="button" id="save-book" class="sb-save"><span id="save-label" role="status" aria-live="polite">已在本地</span></button>
+  </header>
+  <section class="sb-photo-rail" id="photos-panel" aria-label="旅途照片线">
+    <div class="sb-ribbon-heading"><span class="sb-script">Moments on a string</span><label class="visually-hidden" for="timeline-search">筛选照片与手记</label><input id="timeline-search" class="sb-search" placeholder="找日期、文件名或那句话"><span id="ribbon-selection" class="sb-ribbon-selection">左右滑动挑选，向下拖到纸页</span><div class="sb-ribbon-actions"><button type="button" id="ribbon-place" disabled>贴到纸上</button><button type="button" id="ribbon-note" disabled>原注记</button><button type="button" id="ribbon-map" disabled>贴地图</button></div></div>
+    <div class="sb-time-navigation">
+      <button type="button" id="timeline-open-calendar" class="sb-date-bookmark" aria-haspopup="dialog" aria-controls="timeline-calendar" title="打开日期索引，精确找到某一天"><span class="sb-date-eyebrow">旅途日历</span><span id="timeline-current-date">—</span><span class="sb-date-open" aria-hidden="true">⌄</span></button>
+      <div class="sb-time-overview"><div class="sb-time-caption"><span id="timeline-span"></span><span class="sb-time-instruction">拖动红签，翻到那一天</span></div><div id="timeline-ruler" class="sb-time-ruler" role="slider" tabindex="0" aria-label="按日期浏览照片" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><div id="timeline-ink" class="sb-time-ink" aria-hidden="true"></div><div id="timeline-ticks" class="sb-time-ticks" aria-hidden="true"></div><span id="timeline-marker" class="sb-time-marker" aria-hidden="true"></span></div></div>
+      <span class="visually-hidden" id="timeline-status" role="status" aria-live="polite"></span>
+    </div>
+    <div class="sb-ribbon-window"><button type="button" id="ribbon-previous" class="sb-ribbon-arrow" aria-label="向左翻照片">‹</button><div id="photo-ribbon" class="sb-ribbon-scroll" tabindex="0" aria-label="照片线：左右拖动浏览，向下拖动贴入纸页"><div class="sb-ribbon-track"><div id="timeline-list"></div></div></div><button type="button" id="ribbon-next" class="sb-ribbon-arrow" aria-label="向右翻照片">›</button></div>
+  </section>
+  <div class="sb-toolbar" aria-label="手账工具">
+    <div class="sb-toolbar-group"><button type="button" class="sb-drawer-toggle" id="open-materials" aria-controls="materials-panel" aria-expanded="false">素材</button><div class="sb-view-toggle" role="group" aria-label="浏览方式"><button type="button" data-view="book" aria-pressed="true">翻页</button><button type="button" data-view="scroll" aria-pressed="false">横向长卷</button></div></div>
+    <div class="sb-toolbar-group"><button type="button" id="undo-book" aria-label="撤销" title="撤销 Ctrl+Z">↶</button><button type="button" id="redo-book" aria-label="重做" title="重做 Ctrl+Shift+Z">↷</button><span class="sb-tool-rule"></span><button type="button" id="add-note" aria-pressed="false" title="点纸页直接写字；也可以在照片上加字">点纸写字</button><button type="button" id="auto-layout">按日期铺照片</button></div>
+    <div class="sb-toolbar-group"><label class="sb-zoom-label">缩放 <select id="zoom-book" aria-label="画布缩放"><option value="width" selected>适合宽度</option><option value="fit">整页</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option></select></label><button type="button" id="open-inspector" class="sb-inspector-toggle" aria-controls="inspector-panel" aria-expanded="false">调整</button></div>
+  </div>
+  <div class="sb-workspace">
+    <aside class="sb-materials" id="materials-panel" aria-label="手账素材">
+      <div class="sb-panel-heading"><span class="sb-script">Little treasures</span><button type="button" class="sb-panel-close" data-close-panel="materials" aria-label="关闭素材栏">×</button></div>
+      <div class="sb-tabs" role="tablist" aria-label="素材种类"><button type="button" role="tab" id="decor-tab" aria-controls="decor-panel" aria-selected="true" data-tab="decor">装饰</button><button type="button" role="tab" id="paper-tab" aria-controls="paper-panel" aria-selected="false" data-tab="paper" tabindex="-1">纸张</button></div>
+      <section id="decor-panel" role="tabpanel" aria-labelledby="decor-tab"><label class="visually-hidden" for="decor-category">装饰分类</label><select class="sb-search" id="decor-category"><option value="all">全部装饰 · 24 种</option><option value="tape">胶带与蕾丝</option><option value="flower">干花与叶子</option><option value="paper">手撕纸片</option><option value="keepsake">票根与旅行小物</option></select><p class="sb-panel-hint">取一片，拖到纸上。松手就贴下。</p><div class="sb-material-grid" id="decor-list"></div></section>
+      <section id="paper-panel" role="tabpanel" aria-labelledby="paper-tab" hidden><p class="sb-panel-hint">给当前这一页换一张底纸</p><div id="paper-list" class="sb-paper-list"></div></section>
+      <div class="sb-material-footer">来自「{{ journey.name }}」<br><a href="{{ url_for('journal.upload_page') }}" target="_blank" rel="noopener">收进电脑里的新照片 ↗</a></div>
+    </aside>
+    <section class="sb-desk" aria-label="手账编辑画布">
+      <div class="sb-notice" id="book-notice" role="status" hidden></div>
+      <div class="sb-stage" id="book-stage" tabindex="0" aria-label="手账纸页，选择贴片后可用方向键移动"><div class="sb-track" id="book-track"></div></div>
+      <footer class="sb-pager"><button type="button" id="previous-page" aria-label="上一页">←</button><select id="page-number" aria-label="跳到纸页"><option value="0">第 1 页</option></select><button type="button" id="next-page" aria-label="下一页">→</button><button type="button" id="add-page">＋ 添一页</button><button type="button" id="remove-page" title="可用撤销恢复">移除此页</button><span class="sb-desk-hint" id="desk-hint">点空白处写字 · 拖动摆放 · 圆点旋转</span></footer>
+    </section>
+    <aside class="sb-inspector" id="inspector-panel" aria-label="调整选中的贴片">
+      <div class="sb-panel-heading"><span class="sb-script">Make it yours</span><button type="button" class="sb-panel-close" data-close-panel="inspector" aria-label="关闭调整栏">×</button></div>
+      <div id="selection-empty" class="sb-selection-empty"><span>一张纸，<br>慢慢贴。</span><p>选中照片、花草或文字，<br>在这里调整它的模样。</p></div>
+      <div id="selection-controls" hidden>
+        <h2 id="selection-title">调整贴片</h2>
+        <label>角度 <output id="rotation-value">0°</output><input type="range" id="item-rotation" min="-180" max="180" step="1"></label>
+        <label>透明度 <output id="opacity-value">100%</output><input type="range" id="item-opacity" min="15" max="100" step="1"></label>
+        <div class="sb-size-inputs"><label>宽 <input id="item-width" type="number" min="36" max="1800" step="1"></label><label>高 <input id="item-height" type="number" min="36" max="1800" step="1"></label></div>
+        <div id="photo-controls" hidden><label>相片边框<select id="photo-frame"><option value="paper">纸边</option><option value="polaroid">拍立得</option><option value="plain">无边框</option></select></label><label>照片显示<select id="photo-fit"><option value="contain">完整照片</option><option value="cover">填满相框</option></select></label></div>
+        <div id="caption-controls" hidden><label>贴片题注<input id="item-caption" maxlength="300"></label></div>
+        <div id="note-controls" hidden><label>笔记内容<textarea id="note-text" maxlength="10000" rows="7" placeholder="写下这一刻……"></textarea></label><label>笔迹<select id="note-font"><option value="body">清隽文楷</option><option value="brush">毛笔楷书</option><option value="script">英文圆手体</option></select></label><div class="sb-size-inputs"><label>字号<input id="note-size" type="number" min="16" max="120"></label><label>墨色<input id="note-color" type="color"></label></div><label>文字对齐<select id="note-align"><option value="left">靠左</option><option value="center">居中</option><option value="right">靠右</option></select></label><label>便笺底色<select id="note-background"><option value="none">直接写在纸上</option><option value="cream">奶油纸</option><option value="pink">淡粉纸</option><option value="blue">灰蓝纸</option></select></label></div>
+        <div class="sb-arrange"><button type="button" id="layer-up">向前一层</button><button type="button" id="layer-down">向后一层</button><button type="button" id="duplicate-item">复制一张</button><button type="button" id="lock-item">锁定位置</button></div>
+        <button type="button" id="delete-item" class="sb-delete">从纸上移除</button><p class="sb-panel-hint">移除只影响手账，可撤销；原照片不变。</p>
+      </div>
+    </aside>
+  </div>
+</div>
+<dialog id="map-stamp-dialog" class="sb-map-dialog"><form method="dialog"><header><div><span class="eyebrow-wabi">A place on the page</span><h2 class="heading-serif">把这个地点贴下来</h2></div><button class="sb-dialog-close" aria-label="关闭地图贴片" type="submit">×</button></header></form><p id="map-stamp-name"></p><div class="sb-map-options"><label>地图比例 <select id="map-stamp-zoom"><option value="8">周边区域</option><option value="10">一座城市</option><option value="12" selected>街区与道路</option><option value="15">附近街道</option><option value="17">眼前这一处</option></select></label><button type="button" id="render-map-stamp">生成底图</button></div><div class="sb-map-preview" id="map-stamp-preview"><p>选择合适的比例，图钉会标出原照片或手记的位置。</p></div><p class="sb-panel-hint">生成时会向 OpenStreetMap 请求这个地点附近的底图。仅生成当前这张贴片，保存后留在本机。</p><p id="map-stamp-status" role="status"></p><button type="button" id="insert-map-stamp" disabled>贴到当前纸页</button></dialog>
+<dialog id="timeline-calendar" class="sb-calendar-dialog" aria-labelledby="calendar-title">
+  <header><div><span class="sb-script">Days to remember</span><h2 id="calendar-title">翻到那一天</h2></div><form method="dialog"><button type="submit" class="sb-calendar-close" aria-label="关闭日期索引">×</button></form></header>
+  <div class="sb-calendar-month"><button type="button" id="calendar-previous" aria-label="上一个有记录的月份">←</button><label><span class="visually-hidden">选择年月</span><select id="calendar-month"></select></label><button type="button" id="calendar-next" aria-label="下一个有记录的月份">→</button></div>
+  <p id="calendar-summary" class="sb-calendar-summary"></p><div class="sb-calendar-week" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div><div id="calendar-days" class="sb-calendar-days"></div>
+  <button type="button" id="calendar-undated" class="sb-calendar-undated" hidden>日期未记</button><p class="sb-calendar-footnote">墨点标记有记录的日子，下方数字是照片张数。<br>日期尺按实际天数展开，留白是没有记录的日子。</p>
+</dialog>
+<noscript><div class="sb-noscript">手账编辑需要 JavaScript。请启用后刷新；已有照片和日志仍可从旅程册查看。</div></noscript>
+<dialog id="book-confirm" class="sb-confirm-dialog" aria-labelledby="confirm-heading"><form method="dialog"><h2 id="confirm-heading" class="heading-serif">整理这一册</h2><p id="confirm-message"></p><div class="sb-confirm-actions"><button type="submit" value="cancel">取消</button><button type="submit" value="confirm" id="confirm-accept">确定</button></div></form></dialog>
+<script id="scrapbook-data" type="application/json">{{ bootstrap|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ url_for('static',filename='js/scrapbook.js') }}"></script>{% endblock %}

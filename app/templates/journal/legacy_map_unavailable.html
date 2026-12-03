@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}历史地图暂时无法打开 · 杂游旅记{% endblock %}
+{% block content %}
+<div class="container-wabi narrow-wabi">
+  <section class="card-wabi" style="min-height:420px;display:grid;place-items:center;text-align:center">
+    <div style="max-width:580px">
+      <span class="seal-wabi" style="margin:0 auto 20px">旧页</span>
+      <h1 class="heading-md heading-serif">这张历史地图没有被改动</h1>
+      <p class="muted">{{ legacy_error }}</p>
+      <p class="muted">为避免旧页面内嵌的大量照片占满内存，应用不会直接渲染它。你仍可下载原始 HTML 作为只读备份。</p>
+      <a class="btn-wabi primary" href="{{ url_for('journal.journal_home') }}">返回旅程册</a>
+      <a class="btn-wabi" href="{{ original_url }}">下载原始备份</a>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,76 @@
+# Luminaire Journeys — .gitignore
+# 敏感信息和运行时文件
+
+# 环境变量（含 API 密钥）
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+*.egg
+
+# 运行时数据
+logs/
+user_data/
+tmp/
+.pytest_cache/
+.travel_log_index.json
+map_data.json
+SENSITIVE_INFO.md
+阿里云服务器信息.txt
+服务器开启指南.txt
+instance/
+*.log
+*.bak
+
+# 缓存
+.cache/
+*.thumb_cache/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 上传的图片（测试数据）
+uploads/
+static/uploads/
+static/map_output/*.html
+static/share_mapout/*.html
+app/static/map_output/*.html
+app/static/map_output/_lightweight/
+app/static/share_mapout/*.html
+app/static/uploads/
+
+# SSL 证书
+*.pem
+*.key
+*.crt
+
+# 服务器配置
+uwsgi.ini
+nginx/
+*.conf
+
+# 压缩包
+*.zip
+*.rar
+*.7z
+
+# 旧项目残留
+app.py.bak
+old_*/
+/app.py
+/utils/
+/templates/
+/static/
+/farmer-code (site-enabled)
+/farmer-code (sites-available)

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}杂游旅记 · Luminaire Journeys{% endblock %}
+{% block body_class %}cover-page{% endblock %}
+{% block navigation %}{% endblock %}
+{% block head %}
+<style>
+  .cover-page { overflow: hidden; background: #1f211b; }
+  .cover-page::before { display: none; }
+  .cover-page .page-transition { min-height: 100vh; }
+  .cover {
+    position: relative;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    isolation: isolate;
+    background: #1f211b;
+  }
+  .cover-photo {
+    position: absolute;
+    inset: -3%;
+    z-index: -5;
+    background: url("{{ url_for('static', filename='img/cover-antique-v2.png') }}") center / cover no-repeat;
+    filter: blur(9px) saturate(.48) sepia(.24) brightness(.48) contrast(.94);
+    transform: scale(1.035);
+  }
+  .cover-light {
+    position: absolute;
+    inset: -2%;
+    z-index: -4;
+    pointer-events: none;
+    opacity: .58;
+    background:
+      radial-gradient(circle at 20% 63%, rgba(230,177,96,.21), transparent 9%),
+      radial-gradient(circle at 78% 60%, rgba(238,183,93,.2), transparent 11%),
+      radial-gradient(ellipse at 51% 76%, rgba(218,151,72,.17), transparent 25%);
+    filter: blur(20px);
+    mix-blend-mode: screen;
+    animation: lanternBreath 7.8s ease-in-out infinite alternate;
+  }
+  .cover-shade {
+    position: absolute;
+    inset: 0;
+    z-index: -3;
+    background:
+      radial-gradient(ellipse at 50% 43%, rgba(20,23,20,.12), rgba(17,18,15,.7) 79%),
+      linear-gradient(90deg, rgba(20,21,17,.56), rgba(20,21,17,.12) 28% 72%, rgba(20,21,17,.56));
+  }
+  .cover-grain {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    opacity: .09;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='grain' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.68' numOctaves='3' seed='31' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23grain)' opacity='.32'/%3E%3C/svg%3E");
+    background-size: 180px 180px;
+    mix-blend-mode: soft-light;
+  }
+  .cover-frame {
+    position: absolute;
+    z-index: 2;
+    inset: clamp(14px, 3vw, 38px);
+    border: 1px solid rgba(245,237,222,.32);
+    pointer-events: none;
+  }
+  .cover-frame::before {
+    content: "";
+    position: absolute;
+    inset: clamp(7px, .8vw, 11px);
+    border: 1px solid rgba(245,237,222,.18);
+  }
+  .cover-center { position: relative; z-index: 1; width: min(92vw, 1080px); padding: 54px 24px; text-align: center; }
+  .cover-kicker { margin: 0 0 20px; color: rgba(250,244,232,.78); font: 600 12px/1 var(--font-ui); letter-spacing: .34em; text-transform: uppercase; opacity: 0; animation: coverRise 1.05s .16s var(--ease-paper) forwards; }
+  .cover-title { margin: 0; color: #fbf4e7; font: 400 clamp(70px, 12vw, 170px)/.82 var(--font-display); letter-spacing: -.045em; text-shadow: 0 3px 2px rgba(17,15,11,.34), 0 18px 55px rgba(0,0,0,.46); opacity: 0; animation: coverRise 1.28s .34s var(--ease-paper) forwards; }
+  .cover-cn { display: block; width: max-content; margin: 27px auto 0; color: #eee2d0; font: 400 clamp(29px, 4vw, 50px)/1 var(--font-hand); letter-spacing: .25em; transform: rotate(-1.2deg); text-shadow: 0 3px 20px rgba(0,0,0,.28); opacity: 0; animation: inkReveal 1.42s .66s var(--ease-paper) forwards; }
+  .cover-rule { width: 0; height: 1px; margin: 33px auto 27px; background: linear-gradient(90deg, transparent, rgba(248,242,231,.7), transparent); animation: lineWrite 1.15s .86s var(--ease-paper) forwards; }
+  .cover-copy { margin: 0 auto 27px; color: rgba(249,243,232,.82); font-size: clamp(15px, 1.45vw, 18px); letter-spacing: .14em; text-shadow: 0 2px 15px rgba(0,0,0,.34); opacity: 0; animation: coverRise 1.05s .96s var(--ease-paper) forwards; }
+  .cover-enter { position: relative; min-height: 44px; display: inline-flex; align-items: center; gap: 14px; padding: 12px 10px; color: #fff9ed; text-decoration: none; font: 600 14px/1 var(--font-ui); letter-spacing: .18em; opacity: 0; animation: coverRise 1.05s 1.12s var(--ease-paper) forwards; }
+  .cover-enter::before, .cover-enter::after { content: ""; width: 38px; height: 1px; background: currentColor; transition: width var(--transition-normal); }
+  .cover-enter:is(:hover, :focus-visible)::before, .cover-enter:is(:hover, :focus-visible)::after { width: 58px; }
+  .cover-folio { position: absolute; right: clamp(28px, 5vw, 78px); bottom: clamp(28px, 5vw, 68px); display: flex; align-items: center; gap: 10px; color: rgba(249,243,232,.68); font: italic 500 13px/1 var(--font-display); letter-spacing: .1em; }
+  .cover-folio::before { content: ""; width: 46px; height: 1px; background: currentColor; }
+  @keyframes lanternBreath { from { opacity: .48; transform: scale(.99); } to { opacity: .78; transform: scale(1.018); } }
+  @keyframes coverRise { from { opacity: 0; transform: translateY(11px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes inkReveal { from { opacity: 0; filter: blur(4px); transform: rotate(-1.2deg) scale(.97); } to { opacity: 1; filter: none; transform: rotate(-1.2deg) scale(1); } }
+  @keyframes lineWrite { to { width: min(76vw, 560px); } }
+  @media (max-width: 620px) {
+    .cover-center { width: 94vw; padding: 44px 16px; }
+    .cover-kicker { margin-bottom: 18px; font-size: clamp(8px, 2.35vw, 10px); letter-spacing: .22em; white-space: nowrap; }
+    .cover-title { font-size: clamp(58px, 19.7vw, 82px); letter-spacing: -.055em; }
+    .cover-cn { margin-top: 23px; font-size: 31px; letter-spacing: .18em; }
+    .cover-rule { margin: 29px auto 23px; }
+    .cover-copy { font-size: 15px; letter-spacing: .07em; }
+    .cover-folio { display: none; }
+  }
+</style>
+{% endblock %}
+{% block content %}
+<section class="cover" data-atmosphere>
+  <div class="cover-photo"></div><div class="cover-light"></div><div class="cover-shade"></div><div class="cover-grain"></div><div class="cover-frame"></div>
+  <div class="cover-center">
+    <p class="cover-kicker">A private atlas of the days we keep</p>
+    <h1 class="cover-title"><span class="visually-hidden">Luminaire</span><img class="wordmark-art" src="{{ url_for('static', filename='img/luminaire-wordmark-v1.png') }}" width="2172" height="724" alt="" aria-hidden="true" fetchpriority="high"></h1>
+    <span class="cover-cn">杂游旅记</span>
+    <div class="cover-rule"></div>
+    <p class="cover-copy">让照片有来路，让远方有回声</p>
+    <a href="{{ url_for('main.index') }}" class="cover-enter">翻开旅记</a>
+  </div>
+  <span class="cover-folio">LOCAL EDITION · 01</span>
+</section>
+{% endblock %}

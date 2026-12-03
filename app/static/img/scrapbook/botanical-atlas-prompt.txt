@@ -1,0 +1,11 @@
+Use case: stylized-concept
+Asset type: production transparent sprite atlas for a vintage travel scrapbook app, to be cropped at runtime into 12 independent draggable materials.
+Primary request: ONE PNG image containing exactly 12 separate decorative objects arranged in a precise 4-column by 3-row grid. Use a 2048 by 1536 canvas, or another exact 4:3 aspect ratio, so all 12 equal cells are SQUARE. Do not draw the grid.
+Scene/backdrop: genuine transparent RGBA background everywhere outside the objects. Completely empty transparent gutters, not white, beige, paper, or simulated checkerboard.
+Composition/framing: flat overhead view. Each object is centered inside its own equal square cell. Keep every object fully inside the central 78 percent of its cell, leaving broad transparent gutters on all four sides. Nothing crosses any cell boundary. Exactly one specified material per cell; small flower clusters count as one connected arrangement. All four tape strips are horizontal, with natural torn ends, and fit inside their separate cells.
+Row 1, left to right: (1) horizontal sage washi tape with a tiny botanical print; (2) horizontal ochre washi tape with a light small checked pattern; (3) horizontal burgundy washi tape with a floral print; (4) horizontal pale ink-blue washi tape with fine stripes.
+Row 2, left to right: (5) a pressed fern sprig; (6) a pressed lavender sprig; (7) a small pressed ivory daisy cluster; (8) one pressed golden ginkgo leaf.
+Row 3, left to right: (9) a dried rose sprig; (10) delicate violet wildflowers; (11) a dried russet maple leaf; (12) a small pressed eucalyptus branch.
+Style/medium: authentic hand-painted Japanese washi and pressed botanical scrapbook aesthetic, rich handcrafted detail, delicate tactile paper fibers, natural dried petals and botanical veins, muted forest green, ochre, dusty rose, burgundy, and ink blue.
+Lighting/mood: subtle texture and dimensionality within each object, no broad cast shadows extending outside the objects.
+Constraints: precise evenly divided 4 by 3 atlas; exactly 12 requested objects; true transparency preserved; no visible grid, labels, captions, letters, numbers, text, logo, watermark, border, frame, mockup, checkerboard, paper background, additional ornaments, loose fragments in gutters, or objects touching adjacent cells.

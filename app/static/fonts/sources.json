@@ -1,0 +1,26 @@
+[
+  {
+    "family": "Pinyon Script",
+    "source": "https://fonts.gstatic.com/s/pinyonscript/v24/6xKpdSJbL9-e9LuoeQiDRQR8aOI.ttf",
+    "source_sha256": "3683830e3bb3f1a2138b6098f8663ca5ceb66b1f397a4f30639aae139e344bb8"
+  },
+  {
+    "family": "IM Fell English",
+    "source": "https://fonts.gstatic.com/s/imfellenglish/v14/Ktk1ALSLW8zDe0rthJysWrnLsAz3Fw.ttf",
+    "source_sha256": "725a44824e534dfb26af2bf135dd6fab577ec7f0781c5be17bd89e7ce22f035a"
+  },
+  {
+    "family": "IM Fell English",
+    "source": "https://fonts.gstatic.com/s/imfellenglish/v14/Ktk3ALSLW8zDe0rthJysWrnLsAzHFaOd.ttf",
+    "source_sha256": "ae0d17a0342d6ce0e07f491b9db04cab9e357e6f06859529f503b2303d0065e9"
+  },
+  {
+    "family": "Huiwen Mincho",
+    "author": "Terry Wang",
+    "source": "https://registry.npmjs.org/@fontpkg/huiwen-mincho-gbk/-/huiwen-mincho-gbk-1.0.0.tgz",
+    "source_sha256": "ef29d60717b749ff2ae422ffac1b78ad33df6370e1c5ac2082e8210b16f5736c",
+    "glyph_coverage": 24356,
+    "core_coverage": 1629,
+    "slices": 46
+  }
+]

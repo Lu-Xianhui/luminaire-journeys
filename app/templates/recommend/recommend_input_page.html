@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+    <title>旅游智能推荐</title>
+    <style>
+        body { font-family: 'Arial', sans-serif; }
+        .pulsate { animation: pulsate 1.5s infinite ease-in-out; }
+        @keyframes pulsate {
+            0% { transform: scale(1); box-shadow: 0 0 5px rgba(59, 130, 246, 0.3); }
+            50% { transform: scale(1.05); box-shadow: 0 0 20px rgba(59, 130, 246, 0.7); }
+            100% { transform: scale(1); box-shadow: 0 0 5px rgba(59, 130, 246, 0.3); }
+        }
+        .loader {
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #3498db;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+
+<body class="bg-gray-100">
+    <div class="container mx-auto p-6 md:p-8 max-w-2xl">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-blue-600">
+                <i class="fas fa-map-marked-alt mr-2"></i>旅游智能推荐
+            </h1>
+            <p class="text-gray-600 mt-2">发现您周边的精彩与下一站的目的地</p>
+        </header>
+        <div class="mb-4">
+            <a href="{{ url_for('index') }}" class="btn btn-secondary">← 返回主页</a>
+        </div>
+        <form id="recommendationForm" action="/recommend_v2" method="GET">
+            <section id="locationSection" class="bg-white p-6 rounded-lg shadow-lg mb-6">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-location-dot mr-3 text-red-500"></i>第一步: 获取您的位置
+                </h2>
+                <button id="getLocationButton" type="button"
+                    class="w-full bg-green-500 text-white py-3 px-4 rounded-md hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-green-400 focus:ring-opacity-75 transition duration-150 ease-in-out mb-3 pulsate">
+                    <i class="fas fa-street-view mr-2"></i>自动获取当前位置
+                </button>
+                <div id="locationStatus" class="text-sm text-gray-700 min-h-[20px]"></div>
+                <div id="manualLocation" class="mt-3">
+                    <p class="text-sm text-gray-500 mb-2">或手动输入经纬度:</p>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label for="latitude" class="block text-sm font-medium text-gray-700">纬度 (Lat)</label>
+                            <input type="number" step="any" name="lat" id="latitude" placeholder="例如: 31.2304"
+                                   class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                        </div>
+                        <div>
+                            <label for="longitude" class="block text-sm font-medium text-gray-700">经度 (Lng)</label>
+                            <input type="number" step="any" name="lng" id="longitude" placeholder="例如: 121.4737"
+                                   class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                        </div>
+                    </div>
+                </div>
+                <input type="hidden" name="lat_auto" id="lat_auto">
+                <input type="hidden" name="lng_auto" id="lng_auto">
+
+                <div class="mt-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">或上传照片自动获取位置（支持 HEIC 格式）</label>
+                    <input type="file" id="photoInput" accept="image/*,.heic"
+                        class="block w-full text-sm text-gray-600 border border-gray-300 rounded-md shadow-sm p-2 file:mr-4 file:py-2 file:px-4 file:border-0 file:text-sm file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                    <div id="photoStatus" class="text-sm text-gray-700 mt-2 min-h-[20px]"></div>
+                </div>
+            </section>
+
+            <section id="distanceSection" class="bg-white p-6 rounded-lg shadow-lg mb-6 hidden">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-route mr-3 text-purple-500"></i>第二步: 选择探索范围
+                </h2>
+                <div class="mb-4">
+                    <label for="attractionDistance" class="block text-sm font-medium text-gray-700 mb-1">
+                        <i class="fas fa-landmark mr-1 text-yellow-500"></i>附近景点搜索半径 (公里)
+                    </label>
+                    <select id="attractionDistance" name="attractionDistance"
+                        class="mt-1 block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                        <option value="5000">5 公里</option>
+                        <option value="10000" selected>10 公里</option>
+                        <option value="20000">20 公里</option>
+                        <option value="30000">30 公里</option>
+                        <option value="50000">50 公里</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="foodDistance" class="block text-sm font-medium text-gray-700 mb-1">
+                        <i class="fas fa-utensils mr-1 text-orange-500"></i>附近美食搜索半径 (公里)
+                    </label>
+                    <select id="foodDistance" name="foodDistance"
+                        class="mt-1 block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                        <option value="1000">1 公里</option>
+                        <option value="2000" selected>2 公里</option>
+                        <option value="3000">3 公里</option>
+                        <option value="5000">5 公里</option>
+                    </select>
+                </div>
+            </section>
+
+            <button id="submitButton" type="submit"
+                class="w-full bg-blue-600 text-white py-3 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-75 transition duration-150 ease-in-out hidden">
+                <i class="fas fa-paper-plane mr-2"></i>获取智能推荐
+            </button>
+        </form>
+
+        <div id="loadingIndicator" class="text-center my-8 hidden">
+            <div class="loader"></div>
+            <p class="text-gray-600">正在为您生成推荐，请稍候...</p>
+        </div>
+
+        <footer class="text-center mt-12 text-sm text-gray-500">
+            <p>&copy; <span id="currentYear"></span> 旅游智能推荐. 保留所有权利.</p>
+            <p class="mt-1">请注意：城市评分和部分数据依赖第三方API，结果仅供参考。</p>
+        </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.3/dist/heic2any.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js"></script>
+    <script>
+        const getLocationButton = document.getElementById('getLocationButton');
+        const locationStatus = document.getElementById('locationStatus');
+        const latitudeInput = document.getElementById('latitude');
+        const longitudeInput = document.getElementById('longitude');
+        const latAutoInput = document.getElementById('lat_auto');
+        const lngAutoInput = document.getElementById('lng_auto');
+        const distanceSection = document.getElementById('distanceSection');
+        const submitButton = document.getElementById('submitButton');
+        const recommendationForm = document.getElementById('recommendationForm');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const photoInput = document.getElementById('photoInput');
+        const photoStatus = document.getElementById('photoStatus');
+
+        document.getElementById('currentYear').textContent = new Date().getFullYear();
+
+        function showDistanceAndSubmit() {
+            distanceSection.classList.remove('hidden');
+            submitButton.classList.remove('hidden');
+            submitButton.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        getLocationButton.addEventListener('click', () => {
+            locationStatus.textContent = '正在获取位置...';
+            locationStatus.classList.remove('text-red-500', 'text-green-500');
+            locationStatus.classList.add('text-blue-500');
+            getLocationButton.disabled = true;
+            getLocationButton.classList.remove('pulsate');
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const lat = position.coords.latitude;
+                        const lng = position.coords.longitude;
+                        latAutoInput.value = lat.toFixed(6);
+                        lngAutoInput.value = lng.toFixed(6);
+                        latitudeInput.value = '';
+                        longitudeInput.value = '';
+
+                        locationStatus.innerHTML = `<i class="fas fa-check-circle mr-1 text-green-500"></i>位置获取成功: 纬度 ${lat.toFixed(4)}, 经度 ${lng.toFixed(4)}`;
+                        locationStatus.classList.remove('text-blue-500', 'text-red-500');
+                        locationStatus.classList.add('text-green-500');
+                        showDistanceAndSubmit();
+                        getLocationButton.disabled = false;
+                    },
+                    (error) => {
+                        locationStatus.innerHTML = `<i class="fas fa-times-circle mr-1 text-red-500"></i>自动获取位置失败: ${error.message}. 请尝试手动输入。`;
+                        locationStatus.classList.remove('text-blue-500', 'text-green-500');
+                        locationStatus.classList.add('text-red-500');
+                        showDistanceAndSubmit();
+                        getLocationButton.disabled = false;
+                    },
+                    { timeout: 10000, enableHighAccuracy: true }
+                );
+            } else {
+                locationStatus.innerHTML = '<i class="fas fa-exclamation-triangle mr-1 text-red-500"></i>您的浏览器不支持地理位置获取。请手动输入。';
+                locationStatus.classList.remove('text-blue-500');
+                locationStatus.classList.add('text-red-500');
+                showDistanceAndSubmit();
+                getLocationButton.disabled = false;
+            }
+        });
+
+        [latitudeInput, longitudeInput].forEach(input => {
+            input.addEventListener('input', () => {
+                if (latitudeInput.value && longitudeInput.value) {
+                    latAutoInput.value = '';
+                    lngAutoInput.value = '';
+                    locationStatus.textContent = '已手动输入经纬度。';
+                    locationStatus.classList.remove('text-red-500', 'text-blue-500');
+                    locationStatus.classList.add('text-gray-700');
+                    showDistanceAndSubmit();
+                }
+            });
+        });
+
+        photoInput.addEventListener('change', async function () {
+            const file = photoInput.files[0];
+            if (!file) return;
+
+            photoStatus.textContent = '正在处理图片...';
+            photoStatus.className = 'text-sm text-blue-500 mt-2';
+
+            try {
+                let gpsData;
+<!--                if (file.type === 'image/heic' || file.name.toLowerCase().endsWith('.heic'))-->
+                if(0)
+                {
+                    const convertedBlobs = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.8 });
+                    const convertedBlob = Array.isArray(convertedBlobs) ? convertedBlobs[0] : convertedBlobs;
+                    gpsData = await exifr.gps(convertedBlob);
+                } else {
+                    gpsData = await exifr.gps(file);
+                }
+
+                if (gpsData && gpsData.latitude && gpsData.longitude) {
+                    latitudeInput.value = gpsData.latitude.toFixed(6);
+                    longitudeInput.value = gpsData.longitude.toFixed(6);
+                    latAutoInput.value = '';
+                    lngAutoInput.value = '';
+
+                    photoStatus.innerHTML = `<i class="fas fa-check-circle mr-1 text-green-500"></i> 成功提取位置：纬度 ${gpsData.latitude.toFixed(4)}，经度 ${gpsData.longitude.toFixed(4)}`;
+                    photoStatus.className = 'text-sm text-green-500 mt-2';
+
+                    locationStatus.textContent = '已通过照片提取位置';
+                    locationStatus.className = 'text-sm text-gray-700 mt-2';
+
+                    showDistanceAndSubmit();
+                } else {
+                    throw new Error("图片中不包含可用的 GPS 信息。")
+                }
+            } catch (error) {
+                photoStatus.innerHTML = `<i class="fas fa-times-circle mr-1 text-red-500"></i> 处理失败：${error.message}`;
+                photoStatus.className = 'text-sm text-red-500 mt-2';
+            }
+        });
+
+        recommendationForm.addEventListener('submit', function (event) {
+            const finalLat = latAutoInput.value || latitudeInput.value;
+            const finalLng = lngAutoInput.value || longitudeInput.value;
+
+            if (!finalLat || !finalLng) {
+                event.preventDefault();
+                locationStatus.innerHTML = '<i class="fas fa-exclamation-circle mr-1 text-red-500"></i>请输入或允许获取有效的经纬度！';
+                locationStatus.classList.add('text-red-500');
+                latitudeInput.focus();
+                return;
+            }
+            if (!latitudeInput.value && latAutoInput.value) latitudeInput.value = latAutoInput.value;
+            if (!longitudeInput.value && lngAutoInput.value) longitudeInput.value = lngAutoInput.value;
+
+            loadingIndicator.classList.remove('hidden');
+            submitButton.disabled = true;
+            submitButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>正在处理...';
+        });
+    </script>
+</body>
+</html>

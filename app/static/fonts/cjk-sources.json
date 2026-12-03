@@ -1,0 +1,29 @@
+[
+  {
+    "family": "LXGW WenKai GB",
+    "source": "https://github.com/lxgw/LxgwWenkaiGB/releases/download/v1.522/LXGWWenKaiGB-Regular.ttf",
+    "license": "https://raw.githubusercontent.com/lxgw/LxgwWenkaiGB/main/OFL.txt",
+    "sha256": "295568c131648062107543aa159c97dd49564be791136c2abf74cad83eba3f7f",
+    "glyphs": 46490,
+    "slices": 43,
+    "core_bytes": 394256
+  },
+  {
+    "family": "Ma Shan Zheng",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/mashanzheng/MaShanZheng-Regular.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/mashanzheng/OFL.txt",
+    "sha256": "6d2546bb189c732a8ca29af9e22457b152387d158aa459e4ac2ce1e51788b7fb",
+    "glyphs": 7015,
+    "slices": 7,
+    "core_bytes": 402284
+  },
+  {
+    "family": "Klee One",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/kleeone/KleeOne-Regular.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/kleeone/OFL.txt",
+    "sha256": "bf4063f030cc2ae6adf0a11424a1888e5c0eb4438f1f6d02f52294af868e9b3a",
+    "glyphs": 10178,
+    "slices": 10,
+    "core_bytes": 292684
+  }
+]

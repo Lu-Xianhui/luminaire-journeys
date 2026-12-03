@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+    <title>旅游推荐结果</title>
+    <style>
+        body { font-family: 'Arial', sans-serif; }
+        .card {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+            transition: transform 0.2s ease-in-out;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        .card h3 {
+            font-size: 1.25rem; /* 20px */
+            font-weight: 600;
+            color: #1F2937; /* gray-800 */
+            margin-bottom: 10px;
+        }
+        .card p {
+            font-size: 0.875rem; /* 14px */
+            color: #4B5563; /* gray-600 */
+            margin-bottom: 5px;
+        }
+        .card .tag {
+            display: inline-block;
+            background-color: #E5E7EB; /* gray-200 */
+            color: #374151; /* gray-700 */
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem; /* 12px */
+            margin-right: 5px;
+            margin-bottom: 5px;
+        }
+        .star-rating { color: #F59E0B; /* amber-500 */ }
+        .photo-gallery {
+            display: flex;
+            overflow-x: auto;
+            gap: 10px;
+            padding-bottom: 10px; /* For scrollbar */
+        }
+        .photo-gallery img {
+            max-height: 100px;
+            border-radius: 4px;
+            object-fit: cover;
+        }
+        .back-button {
+            display: inline-block;
+            padding: 10px 20px;
+            background-color: #3B82F6; /* blue-500 */
+            color: white;
+            border-radius: 5px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: background-color 0.2s;
+        }
+        .back-button:hover {
+            background-color: #2563EB; /* blue-600 */
+        }
+        .show-more-btn {
+            display: inline-block;
+            padding: 8px 18px;
+            background-color: #F59E0B;
+            color: white;
+            border-radius: 5px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            margin: 10px 0 20px 0;
+            cursor: pointer;
+            border: none;
+            transition: background-color 0.2s;
+        }
+        .show-more-btn:hover {
+            background-color: #D97706;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <div class="container mx-auto p-6 md:p-8 max-w-3xl">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-blue-600">
+                <i class="fas fa-sparkles mr-2"></i>您的专属旅游推荐
+            </h1>
+        </header>
+
+        {% if error %}
+            <div class="card bg-red-100 border-l-4 border-red-500 text-red-700 p-4" role="alert">
+                <h3 class="font-bold"><i class="fas fa-exclamation-triangle mr-2"></i>发生错误</h3>
+                <p>{{ error }}</p>
+            </div>
+        {% else %}
+            <section id="nextCitySection" class="mb-8">
+                <div class="card">
+                    <h3><i class="fas fa-city mr-2 text-indigo-500"></i>下一站推荐</h3>
+                    {% if results.nextCity and results.nextCity != "暂无合适下一站推荐" %}
+                        <p class="text-2xl font-semibold text-indigo-700">{{ results.nextCity }}</p>
+                        <p class="text-sm text-gray-500">基于您的当前位置和偏好，我们推荐您前往这里继续您的旅程。</p>
+                        <div id="map" class="w-full h-64 mt-4 rounded-md shadow"></div>
+                    {% else %}
+                        <p class="text-lg text-gray-500">暂时没有合适的下一站推荐。</p>
+                    {% endif %}
+                </div>
+            </section>
+
+            <section id="nearbyAttractionsSection" class="mb-8">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-landmark mr-3 text-yellow-500"></i>附近推荐景点
+                    {% if results.nearbyAttractions %}({{ results.nearbyAttractions|length }}){% endif %}
+                </h2>
+                {% if results.nearbyAttractions %}
+                    {% set show_count = 5 %}
+                    {% for attraction in results.nearbyAttractions[:show_count] %}
+                    <div class="card">
+                        <h3>{{ attraction.name }}</h3>
+                        <p><i class="fas fa-map-marker-alt mr-1 text-gray-400"></i>地址: {{ attraction.address if attraction.address else '暂无地址' }}</p>
+                        <p><i class="fas fa-road mr-1 text-gray-400"></i>距离: {{ "%.1f" | format(attraction.distance) }} 米</p>
+                        <p><i class="fas fa-star mr-1 text-gray-400"></i>评分: <span class="star-rating">
+                            {% for i in range(1, 6) %}
+                                <i class="fas fa-star{% if attraction.rating >= i %} gold{% elif attraction.rating >= i - 0.5 %} fa-star-half-alt gold{% else %}-o empty{% endif %}"></i>
+                            {% endfor %}
+                            ({{ "%.1f" | format(attraction.rating) }})
+                        </span>
+                        </p>
+                        <p><i class="fas fa-money-bill-wave mr-1 text-gray-400"></i>参考价格: {{ "￥%.0f" | format(attraction.price) if attraction.price > 0 else '免费或未知' }}</p>
+                        <p><span class="tag">推荐指数: {{ "%.2f" | format(attraction.score) }}</span></p>
+                        {% if attraction.tel %}
+                            <p><i class="fas fa-phone mr-1 text-gray-400"></i>电话: {{ attraction.tel }}</p>
+                        {% endif %}
+                        {% if attraction.photos and attraction.photos|length > 0 %}
+                            <div class="photo-gallery mt-2">
+                                {% for photo in attraction.photos[:3] %}
+                                    {% if photo.url %}
+                                    <img src="{{ photo.url }}" alt="{{ attraction.name }} 照片" loading="lazy">
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                    {% if results.nearbyAttractions|length > show_count %}
+                        <div id="more-attractions" style="display:none;">
+                            {% for attraction in results.nearbyAttractions[show_count:] %}
+                            <div class="card">
+                                <h3>{{ attraction.name }}</h3>
+                                <p><i class="fas fa-map-marker-alt mr-1 text-gray-400"></i>地址: {{ attraction.address if attraction.address else '暂无地址' }}</p>
+                                <p><i class="fas fa-road mr-1 text-gray-400"></i>距离: {{ "%.1f" | format(attraction.distance) }} 米</p>
+                                <p><i class="fas fa-star mr-1 text-gray-400"></i>评分: <span class="star-rating">
+                                    {% for i in range(1, 6) %}
+                                        <i class="fas fa-star{% if attraction.rating >= i %} gold{% elif attraction.rating >= i - 0.5 %} fa-star-half-alt gold{% else %}-o empty{% endif %}"></i>
+                                    {% endfor %}
+                                    ({{ "%.1f" | format(attraction.rating) }})
+                                </span>
+                                </p>
+                                <p><i class="fas fa-money-bill-wave mr-1 text-gray-400"></i>参考价格: {{ "￥%.0f" | format(attraction.price) if attraction.price > 0 else '免费或未知' }}</p>
+                                <p><span class="tag">推荐指数: {{ "%.2f" | format(attraction.score) }}</span></p>
+                                {% if attraction.tel %}
+                                    <p><i class="fas fa-phone mr-1 text-gray-400"></i>电话: {{ attraction.tel }}</p>
+                                {% endif %}
+                                {% if attraction.photos and attraction.photos|length > 0 %}
+                                    <div class="photo-gallery mt-2">
+                                        {% for photo in attraction.photos[:3] %}
+                                            {% if photo.url %}
+                                            <img src="{{ photo.url }}" alt="{{ attraction.name }} 照片" loading="lazy">
+                                            {% endif %}
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div class="text-center">
+                            <button id="showMoreAttractions" class="show-more-btn"><i class="fas fa-angle-down mr-1"></i>展开更多景点</button>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <div class="card">
+                        <p>在您选择的范围内未找到合适的景点推荐。</p>
+                    </div>
+                {% endif %}
+            </section>
+
+            <section id="nearbyFoodSection">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-utensils mr-3 text-orange-500"></i>附近推荐美食
+                     {% if results.nearbyFood %}({{ results.nearbyFood|length }}){% endif %}
+                </h2>
+                {% if results.nearbyFood %}
+                    {% set show_count = 5 %}
+                    {% for food in results.nearbyFood[:show_count] %}
+                    <div class="card">
+                        <h3>{{ food.name }}</h3>
+                        <p><i class="fas fa-map-marker-alt mr-1 text-gray-400"></i>地址: {{ food.address if food.address else '暂无地址' }}</p>
+                        <p><i class="fas fa-road mr-1 text-gray-400"></i>距离: {{ "%.1f" | format(food.distance) }} 米</p>
+                         <p><i class="fas fa-star mr-1 text-gray-400"></i>评分: <span class="star-rating">
+                            {% for i in range(1, 6) %}
+                                <i class="fas fa-star{% if food.rating >= i %} gold{% elif food.rating >= i - 0.5 %} fa-star-half-alt gold{% else %}-o empty{% endif %}"></i>
+                            {% endfor %}
+                             ({{ "%.1f" | format(food.rating) }})
+                        </span>
+                        </p>
+                        <p><i class="fas fa-money-bill-wave mr-1 text-gray-400"></i>人均消费: {{ "￥%.0f" | format(food.price) if food.price > 0 else '未知' }}</p>
+                        <p><span class="tag">推荐指数: {{ "%.2f" | format(food.score) }}</span></p>
+                         {% if food.tel %}
+                            <p><i class="fas fa-phone mr-1 text-gray-400"></i>电话: {{ food.tel }}</p>
+                        {% endif %}
+                        {% if food.photos and food.photos|length > 0 %}
+                            <div class="photo-gallery mt-2">
+                                {% for photo in food.photos[:3] %}
+                                    {% if photo.url %}
+                                    <img src="{{ photo.url }}" alt="{{ food.name }} 照片" loading="lazy">
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                    {% if results.nearbyFood|length > show_count %}
+                        <div id="more-food" style="display:none;">
+                            {% for food in results.nearbyFood[show_count:] %}
+                            <div class="card">
+                                <h3>{{ food.name }}</h3>
+                                <p><i class="fas fa-map-marker-alt mr-1 text-gray-400"></i>地址: {{ food.address if food.address else '暂无地址' }}</p>
+                                <p><i class="fas fa-road mr-1 text-gray-400"></i>距离: {{ "%.1f" | format(food.distance) }} 米</p>
+                                 <p><i class="fas fa-star mr-1 text-gray-400"></i>评分: <span class="star-rating">
+                                    {% for i in range(1, 6) %}
+                                        <i class="fas fa-star{% if food.rating >= i %} gold{% elif food.rating >= i - 0.5 %} fa-star-half-alt gold{% else %}-o empty{% endif %}"></i>
+                                    {% endfor %}
+                                     ({{ "%.1f" | format(food.rating) }})
+                                </span>
+                                </p>
+                                <p><i class="fas fa-money-bill-wave mr-1 text-gray-400"></i>人均消费: {{ "￥%.0f" | format(food.price) if food.price > 0 else '未知' }}</p>
+                                <p><span class="tag">推荐指数: {{ "%.2f" | format(food.score) }}</span></p>
+                                 {% if food.tel %}
+                                    <p><i class="fas fa-phone mr-1 text-gray-400"></i>电话: {{ food.tel }}</p>
+                                {% endif %}
+                                {% if food.photos and food.photos|length > 0 %}
+                                    <div class="photo-gallery mt-2">
+                                        {% for photo in food.photos[:3] %}
+                                            {% if photo.url %}
+                                            <img src="{{ photo.url }}" alt="{{ food.name }} 照片" loading="lazy">
+                                            {% endif %}
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div class="text-center">
+                            <button id="showMoreFood" class="show-more-btn"><i class="fas fa-angle-down mr-1"></i>展开更多美食</button>
+                        </div>
+                    {% endif %}
+                {% else %}
+                     <div class="card">
+                        <p>在您选择的范围内未找到合适的美食推荐。</p>
+                    </div>
+                {% endif %}
+            </section>
+        {% endif %}
+
+        <div class="text-center mt-10">
+            <a href="{{ url_for('index') }}" class="back-button">
+                <i class="fas fa-arrow-left mr-2"></i>返回首页重新推荐
+            </a>
+        </div>
+
+        <footer class="text-center mt-12 text-sm text-gray-500">
+            <p>&copy; <span id="currentYear"></span> 旅游智能推荐. 结果仅供参考.</p>
+        </footer>
+    </div>
+    <script>
+        document.getElementById('currentYear').textContent = new Date().getFullYear();
+
+        // 展开更多景点
+        const showMoreAttractions = document.getElementById('showMoreAttractions');
+        if (showMoreAttractions) {
+            showMoreAttractions.onclick = function() {
+                document.getElementById('more-attractions').style.display = '';
+                showMoreAttractions.style.display = 'none';
+            }
+        }
+        // 展开更多美食
+        const showMoreFood = document.getElementById('showMoreFood');
+        if (showMoreFood) {
+            showMoreFood.onclick = function() {
+                document.getElementById('more-food').style.display = '';
+                showMoreFood.style.display = 'none';
+            }
+        }
+
+        // 初始化地图
+        document.getElementById('currentYear').textContent = new Date().getFullYear();
+
+        function initMap() {
+            {% if results.nextCity and results.nextCityLat and results.nextCityLng %}
+            const cityLocation = { lat: {{ results.nextCityLat }}, lng: {{ results.nextCityLng }} };
+
+            const map = new google.maps.Map(document.getElementById("map"), {
+                zoom: 10,
+                center: cityLocation,
+            });
+
+            const marker = new google.maps.Marker({
+                position: cityLocation,
+                map: map,
+                title: "{{ results.nextCity }}"
+            });
+            {% endif %}
+        }
+    </script>
+</body>
+</html>

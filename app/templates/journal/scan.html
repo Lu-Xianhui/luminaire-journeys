@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% block title %}翻阅旧照片文件夹 · 杂游旅记{% endblock %}
+{% block head %}
+<style>
+  .scan-head { position:relative; isolation:isolate; display:grid; grid-template-columns:1fr .72fr; gap:clamp(36px,7vw,90px); align-items:end; margin-bottom:38px; padding:24px clamp(18px,3vw,32px); overflow:hidden; border-top:1px solid rgba(91,76,58,.12); border-bottom:1px solid rgba(91,76,58,.16); background:linear-gradient(112deg,rgba(255,255,255,.42),transparent 62%); }
+  .scan-head > * { position:relative; z-index:2; }
+  .scan-head::before { content:"目录"; position:absolute; z-index:0; top:-12px; right:31%; color:rgba(158,68,59,.052); font:400 112px/1 var(--font-heading); letter-spacing:.02em; transform:rotate(-5deg); pointer-events:none; }
+  .scan-head::after { content:""; position:absolute; z-index:0; top:9px; right:28%; width:82px; height:82px; border:2px double rgba(49,89,79,.05); border-radius:47% 53% 49% 51%; transform:rotate(8deg); pointer-events:none; }
+  .scan-explain { padding:20px 22px; border:1px solid rgba(91,76,58,.15); border-left:2px solid rgba(49,89,79,.42); color:var(--text-light); background:linear-gradient(118deg,rgba(255,255,255,.52),rgba(247,241,230,.3)); box-shadow:inset 0 0 0 5px rgba(105,87,65,.018); font-size:14px; }
+  .scan-explain strong { color: var(--pine); }
+  .path-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 10px; }
+  .path-row input[readonly] { color: var(--text-light); cursor: default; }
+  .path-fallback { margin-top: 13px; border-top: 1px dashed rgba(91,76,58,.18); }
+  .path-fallback summary { width:fit-content; padding-top:11px; color:var(--text-muted); cursor:pointer; font:13px/1.55 var(--font-ui); }
+  .path-fallback-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 9px; margin-top: 10px; }
+  .folder-status { min-height:20px; margin:8px 0 0; color:var(--danger); font-size:14px; }
+  .scan-stage { overflow:hidden; padding:clamp(24px,4vw,44px); }
+  .scan-stage > * { position:relative; z-index:1; }
+  .scan-stage::after { content:"整"; position:absolute; z-index:0; right:18px; bottom:17px; width:46px; height:46px; display:grid; place-items:center; border:2px double rgba(158,68,59,.22); border-radius:47% 53% 49% 51%; color:rgba(158,68,59,.2); font:400 18px/1 var(--font-hand); transform:rotate(-8deg); pointer-events:none; }
+  .progress-wrap { display:none; margin-top:20px; padding:15px 17px; border:1px solid var(--border); background:linear-gradient(115deg,rgba(255,255,255,.5),rgba(247,241,230,.3)); box-shadow:inset 0 0 0 4px rgba(105,87,65,.018); }
+  .progress-copy { display: flex; justify-content: space-between; gap: 18px; margin-top: 8px; color: var(--text-light); font: 11px/1.5 var(--font-ui); }
+  .plan { display: none; margin-top: 30px; }
+  .plan-bar { position:sticky; top:84px; z-index:20; display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:15px; padding:13px 15px; border:1px solid var(--border); background:linear-gradient(108deg,rgba(252,249,242,.97),rgba(241,234,220,.94)); box-shadow:inset 0 0 0 4px rgba(105,87,65,.022),var(--shadow-sm); backdrop-filter:blur(14px); }
+  .plan-count { color:var(--text-light); font:500 14px/1.4 var(--font-ui); }
+  .plan-count strong { color: var(--vermillion); font: italic 500 24px/1 var(--font-display); }
+  .plan-actions { display: flex; gap: 8px; }
+  .ai-notice { display: none; margin: 12px 0; padding: 12px 14px; border-left: 2px solid var(--pine); color: var(--pine); background: rgba(49,89,79,.055); font-size: 12px; }
+  .groups { display: grid; gap: 10px; margin-top: 16px; }
+  .group-card { border:1px solid var(--border); border-radius:3px; background:radial-gradient(ellipse at 92% 12%,rgba(73,97,116,.03),transparent 27%),linear-gradient(124deg,rgba(255,255,255,.6),rgba(247,241,230,.4)); box-shadow:inset 0 0 0 5px rgba(105,87,65,.016); transition:border-color var(--transition-normal),box-shadow var(--transition-normal); }
+  .group-card[open] { border-color: rgba(158,68,59,.3); box-shadow: var(--shadow-md); }
+  .group-summary { list-style: none; display: grid; grid-template-columns: 22px minmax(0,1fr) auto auto; gap: 10px; align-items: center; padding: 15px; cursor: pointer; }
+  .group-summary::-webkit-details-marker { display:none; }
+  .group-chevron { color:var(--vermillion); font-size:13px; transition:transform var(--transition-normal); }
+  .group-card[open] .group-chevron { transform: rotate(90deg); }
+  .group-name { min-height:40px; padding:6px 9px; border-color:transparent; background:transparent; font:500 19px/1.35 var(--font-heading); }
+  .group-name:focus { border-color: rgba(158,68,59,.42); background: rgba(255,255,255,.72); }
+  .group-meta { color: var(--text-muted); font: 11px/1.4 var(--font-ui); white-space: nowrap; }
+  .group-remove { width: 34px; min-height: 34px; padding: 0; border-radius: 50%; }
+  .group-detail { padding: 0 18px 18px 50px; border-top: 1px solid rgba(91,76,58,.1); }
+  .group-reason { margin: 12px 0; color: var(--text-light); font-size: 12px; }
+  .path-section { margin-top: 11px; }
+  .path-section h4 { margin: 0 0 6px; color: var(--pine); font: 600 10px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; }
+  .path-row-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; color: var(--text-light); font: 12px/1.5 ui-monospace, monospace; }
+  .path-row-item span { min-width: 0; overflow-wrap: anywhere; }
+  .path-row-item.excluded { opacity: .66; text-decoration: line-through; }
+  .restore { min-height: 29px; flex: none; padding: 4px 9px; font-size: 10px; text-decoration: none; }
+  .tree { margin-top: 17px; border: 1px solid var(--border); background: rgba(255,255,255,.28); }
+  .tree summary { padding:13px 15px; cursor:pointer; color:var(--text-light); font:14px/1.45 var(--font-ui); }
+  .tree pre { max-height:420px; overflow:auto; margin:0; padding:18px; border-top:1px solid var(--border); font:13px/1.72 ui-monospace,monospace; white-space:pre; }
+  .overlay { position: fixed; inset: 0; z-index: 5000; display: none; place-items: center; padding: 22px; background: rgba(241,235,223,.86); backdrop-filter: blur(12px); }
+  .overlay-card { width: min(100%, 470px); padding: 42px; text-align: center; }
+  .loader-orbit { position:relative; width:70px; height:70px; display:grid; place-items:center; margin:0 auto 20px; border:2px double rgba(158,68,59,.26); border-radius:47% 53% 49% 51%; color:var(--vermillion); background:radial-gradient(circle,rgba(158,68,59,.045),transparent 64%); animation:loaderInkBreath 2.9s ease-in-out infinite; }
+  .loader-orbit::before { content:"理"; font:400 23px/1 var(--font-hand); }
+  .loader-orbit::after { content:""; position:absolute; inset:-7px; border:1px solid rgba(49,89,79,.08); border-radius:52% 48% 54% 46%; transform:rotate(9deg); }
+  .overlay-title { margin: 0 0 8px; font-size: 24px; font-weight: 500; }
+  .overlay-text { margin: 0; color: var(--text-light); font-size: 13px; }
+  .success-seal { width: 70px; height: 70px; display:grid; place-items:center; margin:0 auto 20px; border:2px double var(--vermillion); border-radius:50%; color:var(--vermillion); font:400 22px/1 var(--font-hand); transform:rotate(-7deg); }
+  .success-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:9px; margin-top:24px; }
+  @keyframes loaderInkBreath { 0%,100% { opacity:.72; transform:rotate(-4deg) scale(.985); } 52% { opacity:1; transform:rotate(-1deg) scale(1.02); } }
+  @media (max-width:760px) { .scan-head { grid-template-columns:1fr; padding:22px 16px; } .scan-head::before { right:-10px; top:4px; font-size:88px; } .scan-head::after { right:8px; } .path-row { grid-template-columns:1fr 1fr; } .path-row input { grid-column:1 / -1; } .path-fallback-row { grid-template-columns:1fr; } .plan-bar { top:72px; align-items:stretch; flex-direction:column; } .plan-actions { display:grid; grid-template-columns:1fr 1fr; } .group-summary { grid-template-columns:18px minmax(0,1fr) auto; } .group-meta { grid-column:2; } .group-remove { grid-column:3; grid-row:1 / span 2; } .group-detail { padding-left:18px; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="container-wabi narrow-wabi">
+  <header class="scan-head fade-in-up">
+    <div><div class="eyebrow-wabi">Reopen old albums</div><h1 class="heading-lg heading-serif">翻阅旧照片文件夹</h1><p class="lead-wabi">先看目录结构，再给出旅程分组。你可以展开每一组、改名、排除或恢复路径，确认后才会写入索引。</p></div>
+    <div class="scan-explain"><strong>不配置在线 AI 也能用。</strong><br>应用会优先识别“日志用 / 精选”等整理目录，其余含照片的路径仍会列在预览中，随时可以恢复。ZIP 压缩包只会列出来，不会在原相册旁解压；请改用<a href="{{ url_for('journal.upload_page') }}">“收进照片”</a>安全导入。</div>
+  </header>
+
+  <section class="card-wabi scan-stage fade-in-up stagger-2">
+    <div id="step-input">
+      <div class="form-group"><label for="folder-path">照片文件夹</label><div class="path-row"><input type="text" id="folder-path" class="input-wabi" value="{{ source_root }}" placeholder="尚未选择照片文件夹" readonly aria-describedby="folder-help folder-status"><button class="btn-wabi primary" type="button" id="btn-browse">浏览文件夹</button><button class="btn-wabi" type="button" id="btn-scan" {{ 'disabled' if not source_root else '' }}>分析所选目录</button></div>
+        <details class="path-fallback" id="manual-fallback"><summary>无法弹出系统窗口？手动粘贴路径</summary><div class="path-fallback-row"><input type="text" id="manual-folder-path" class="input-wabi" list="recent-libraries" value="{{ source_root }}" placeholder="例如：G:\旅游照片"><button class="btn-wabi" type="button" id="btn-use-manual">使用并分析</button></div></details>
+        <datalist id="recent-libraries">{% for item in recent_sources %}<option value="{{ item }}">{% endfor %}</datalist>
+      </div>
+      <p class="muted" id="folder-help" style="font-size:14px;margin:0">系统窗口会从上次使用的位置打开。应用只读取目录与照片元信息，不会移动、重命名或修改原图。</p>
+      <div class="data-notice"><label class="data-choice" for="use-cloud-grouping"><input id="use-cloud-grouping" type="checkbox" {{ 'disabled' if not cloud_grouping_ready else '' }}><span><strong>可选：交给 DeepSeek 兼容服务重新理解目录</strong><small>{% if cloud_grouping_ready %}默认不勾选，应用会先用本地规则。勾选后，分析会发送目录名称、层级、照片/ZIP 数量和你的补充说明；不会发送照片内容或完整本地路径。{% else %}当前没有配置 <code>DEEPSEEK_API_KEY</code>，因此只使用本地规则，不会发送目录树。{% endif %}</small></span></label></div>
+      <p class="folder-status" id="folder-status" role="status"></p>
+    </div>
+    <div class="progress-wrap" id="progress-wrap"><div class="progress-bar" id="progress-bar"><div class="fill" id="progress-fill"></div></div><div class="progress-copy"><span id="progress-text"></span><span id="progress-side"></span></div></div>
+    <details class="tree" id="tree-details" style="display:none"><summary>查看应用读到的目录树</summary><pre id="tree-display"></pre></details>
+
+    <section class="plan" id="plan">
+      <div class="plan-bar"><span class="plan-count"><strong id="journey-count">0</strong> 个建议旅程</span><div class="plan-actions"><button class="btn-wabi" type="button" id="btn-reanalyze">按说明重排</button><button class="btn-wabi primary" type="button" id="btn-confirm-top">确认并导入</button></div></div>
+      <div class="form-group"><label for="ai-hint">给分组规则的补充说明（可选）</label><input id="ai-hint" class="input-wabi" placeholder="例如：把同一城市的几个日期文件夹合成一组"></div>
+      <div class="ai-notice" id="ai-notice"></div>
+      <div class="groups" id="groups"></div>
+      <button class="btn-wabi primary" type="button" id="btn-confirm-bottom" style="width:100%;margin-top:18px">确认这些分组并导入</button>
+      <p id="plan-status" role="status" style="min-height:20px;color:var(--danger);font-size:14px"></p>
+    </section>
+  </section>
+</div>
+
+<div class="overlay" id="working-overlay"><div class="card-wabi overlay-card"><div class="loader-orbit"></div><h2 class="overlay-title heading-serif">正在整理旅程</h2><p class="overlay-text" id="working-text">请稍候……</p></div></div>
+<div class="overlay" id="success-overlay"><div class="card-wabi overlay-card"><span class="success-seal">已录</span><h2 class="overlay-title heading-serif">旅程已经收好</h2><p class="overlay-text" id="success-text"></p><div class="success-actions"><a id="success-link" class="btn-wabi primary" href="{{ url_for('journal.journal_home') }}">翻开旅程册</a><button class="btn-wabi" id="success-close" type="button">继续调整</button></div></div></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/folder-picker.js') }}"></script>
+<script>
+(() => {
+  let currentTree = '';
+  let currentSource = {{ source_root|tojson }};
+  let currentGroups = [];
+  const byId = id => document.getElementById(id);
+  const scanButton = byId('btn-scan');
+  const browseButton = byId('btn-browse');
+  const folderInput = byId('folder-path');
+  const manualInput = byId('manual-folder-path');
+  const manualFallback = byId('manual-fallback');
+  const folderStatus = byId('folder-status');
+  const progressWrap = byId('progress-wrap');
+  const progressBar = byId('progress-bar');
+  const progressFill = byId('progress-fill');
+  const progressText = byId('progress-text');
+  const progressSide = byId('progress-side');
+  const plan = byId('plan');
+  const groupsEl = byId('groups');
+  const notice = byId('ai-notice');
+  const status = byId('plan-status');
+  const cloudGrouping = byId('use-cloud-grouping');
+  function setProgress(percent, text, side='') { progressWrap.style.display='block'; progressFill.style.width=percent+'%'; progressText.textContent=text; progressSide.textContent=side; }
+  function setBusy(button, busy, text='处理中') { if (!button) return; if (busy) { button.dataset.label=button.textContent; button.disabled=true; button.innerHTML='<span class="spinner"></span> '+text; } else { button.disabled=false; button.textContent=button.dataset.label || button.textContent; } }
+  function setConfirmBusy(busy) { ['btn-confirm-top','btn-confirm-bottom'].forEach(id => setBusy(byId(id),busy,'正在导入')); }
+  function syncSelectedPath(path) {
+    const selected = (path || '').trim();
+    currentSource = selected;
+    folderInput.value = selected;
+    manualInput.value = selected;
+    scanButton.disabled = !selected;
+  }
+  async function browseFolder() {
+    let selected = '';
+    folderStatus.textContent = '请在系统窗口中选择照片文件夹……';
+    setBusy(browseButton,true,'等待选择');
+    try {
+      const data = await window.LuminaireFolderPicker.choose('{{ url_for("journal.api_browse_library") }}', folderInput.value.trim());
+      if (!data) { folderStatus.textContent = '已取消选择，当前文件夹没有改变。'; return; }
+      selected = data.source;
+      syncSelectedPath(selected);
+      manualFallback.open = false;
+      folderStatus.textContent = '文件夹已选择，正在读取目录。';
+    } catch (error) {
+      folderStatus.textContent = error.message;
+      manualFallback.open = true;
+    } finally {
+      setBusy(browseButton,false);
+    }
+    if (selected) await startScan(selected);
+  }
+  async function startScan(selectedPath = null) {
+    const path = (typeof selectedPath === 'string' ? selectedPath : folderInput.value).trim();
+    if (!path) { folderStatus.textContent='请先浏览选择照片文件夹。'; browseButton.focus(); return; }
+    folderStatus.textContent=''; status.textContent=''; setBusy(scanButton,true,'正在阅读'); setProgress(12,'正在读取目录结构……');
+    try {
+      const response = await fetch('{{ url_for("journal.api_scan_tree") }}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path})});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || '目录读取失败');
+      currentTree=data.tree; syncSelectedPath(data.source);
+      byId('tree-display').textContent=currentTree; byId('tree-details').style.display='block';
+      setProgress(45,'目录已读取，正在拟定分组……'); await analyze('');
+    } catch (error) { setProgress(0,error.message); folderStatus.textContent=error.message; status.textContent=error.message; }
+    finally { setBusy(scanButton,false); scanButton.disabled=!folderInput.value.trim(); }
+  }
+  async function analyze(hint) {
+    const useCloud = Boolean(cloudGrouping && cloudGrouping.checked);
+    setBusy(byId('btn-reanalyze'),true,'正在重排'); status.textContent='';
+    setProgress(58,useCloud?'正在把目录摘要发送给配置的 DeepSeek 服务……':'正在本机按目录结构拟定分组……');
+    try {
+      const response = await fetch('{{ url_for("journal.api_scan_ai") }}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tree:currentTree,hint,source:currentSource,use_cloud:useCloud})});
+      const data=await response.json(); if(!response.ok) throw new Error(data.error||'分组失败');
+      currentGroups=Array.isArray(data.groups)?data.groups:[]; renderGroups(); plan.style.display='block';
+      setProgress(100,'分组建议已准备好',currentGroups.length+' 组');
+      if(data.notice){notice.textContent=data.notice;notice.style.display='block'}else notice.style.display='none';
+      if(!currentGroups.length) status.textContent=data.error||'没有识别到可导入的照片目录。';
+    } catch(error){setProgress(0,error.message);folderStatus.textContent=error.message;status.textContent=error.message}
+    finally{setBusy(byId('btn-reanalyze'),false)}
+  }
+  function renderGroups() {
+    groupsEl.replaceChildren(); byId('journey-count').textContent=currentGroups.length;
+    currentGroups.forEach((group,index) => {
+      group.paths=Array.isArray(group.paths)?group.paths:[]; group.excluded=Array.isArray(group.excluded)?group.excluded:[];
+      const details=document.createElement('details');details.className='group-card';
+      const summary=document.createElement('summary');summary.className='group-summary';
+      const chevron=document.createElement('span');chevron.className='group-chevron';chevron.textContent='▶';
+      const name=document.createElement('input');name.className='input-wabi group-name';name.value=group.name||('旅程 '+(index+1));name.maxLength=120;name.setAttribute('aria-label','旅程名称');
+      name.addEventListener('click',event=>event.stopPropagation()); name.addEventListener('input',()=>{group.name=name.value.trim()});
+      const meta=document.createElement('span');meta.className='group-meta';meta.textContent=group.paths.length+' 条导入路径'+(group.excluded.length?' · '+group.excluded.length+' 条排除':'');
+      const remove=document.createElement('button');remove.type='button';remove.className='btn-wabi danger group-remove';remove.textContent='×';remove.setAttribute('aria-label','删除分组');
+      remove.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();currentGroups.splice(index,1);renderGroups()});
+      summary.append(chevron,name,meta,remove); details.appendChild(summary);
+      const body=document.createElement('div');body.className='group-detail';
+      if(group.reason){const reason=document.createElement('p');reason.className='group-reason';reason.textContent='分组理由：'+group.reason;body.appendChild(reason)}
+      body.appendChild(pathSection('将会导入',group.paths,false,index));
+      if(group.excluded.length) body.appendChild(pathSection('暂不导入',group.excluded,true,index));
+      details.appendChild(body);groupsEl.appendChild(details);
+    });
+  }
+  function pathSection(title,paths,excluded,groupIndex){
+    const section=document.createElement('section');section.className='path-section';const heading=document.createElement('h4');heading.textContent=title;section.appendChild(heading);
+    paths.forEach(path=>{const row=document.createElement('div');row.className='path-row-item'+(excluded?' excluded':'');const label=document.createElement('span');label.textContent=(excluded?'× ':'› ')+path;row.appendChild(label);
+      if(excluded){const restore=document.createElement('button');restore.type='button';restore.className='btn-wabi restore';restore.textContent='改为导入';restore.addEventListener('click',()=>{const group=currentGroups[groupIndex];group.excluded=group.excluded.filter(item=>item!==path);if(!group.paths.includes(path))group.paths.push(path);renderGroups()});row.appendChild(restore)}
+      section.appendChild(row)});return section;
+  }
+  async function confirmGroups(){
+    currentGroups=currentGroups.filter(group=>group.name&&group.paths.length);if(!currentGroups.length){status.textContent='至少保留一个有路径的旅程分组。';return}
+    setConfirmBusy(true);byId('working-overlay').style.display='grid';byId('working-text').textContent='正在启动本地导入……';
+    try{
+      const response=await fetch('{{ url_for("journal.api_scan_confirm") }}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source:currentSource,groups:currentGroups})});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||'无法启动导入');await poll(data.task_id);
+    }catch(error){byId('working-overlay').style.display='none';setConfirmBusy(false);status.textContent=error.message}
+  }
+  async function poll(taskId){
+    for(;;){
+      await new Promise(resolve=>setTimeout(resolve,900));
+      try{
+        const response=await fetch('/journal/api/scan/progress/'+encodeURIComponent(taskId));const data=await response.json();if(!response.ok)throw new Error('进度记录不存在');
+        let detail=data.message||'正在整理……';
+        if(data.stage==='metadata'&&data.current_group_total)detail+=' · '+(data.current_group_photo||0)+'/'+data.current_group_total+' 张';
+        byId('working-text').textContent=detail;
+        if(data.status==='done'){
+          byId('working-overlay').style.display='none';setConfirmBusy(false);byId('success-text').textContent='本次整理 '+data.journey_count+' 个旅程、'+data.photo_count+' 张照片；当前资料库共 '+data.library_journey_count+' 个旅程。';byId('success-overlay').style.display='grid';return;
+        }
+        if(data.status==='error')throw new Error(data.message||'导入失败');
+      }catch(error){byId('working-overlay').style.display='none';setConfirmBusy(false);status.textContent=error.message;return}
+    }
+  }
+  browseButton.addEventListener('click',browseFolder);
+  scanButton.addEventListener('click',()=>startScan());
+  byId('btn-use-manual').addEventListener('click',()=>{syncSelectedPath(manualInput.value);startScan()});
+  manualInput.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();syncSelectedPath(manualInput.value);startScan()}});
+  byId('btn-reanalyze').addEventListener('click',()=>analyze(byId('ai-hint').value.trim()));
+  byId('btn-confirm-top').addEventListener('click',confirmGroups);byId('btn-confirm-bottom').addEventListener('click',confirmGroups);
+  byId('success-close').addEventListener('click',()=>{byId('success-overlay').style.display='none'});
+  syncSelectedPath(currentSource);
+  if ({{ auto_start|tojson }} && currentSource) requestAnimationFrame(()=>startScan(currentSource));
+})();
+</script>
+{% endblock %}

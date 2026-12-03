@@ -1,0 +1,245 @@
+import pytest
+
+from app.services.map_generator import _bearing, generate_map_html
+
+
+@pytest.mark.parametrize(
+    ("destination", "expected"),
+    [((1, 0), 0), ((0, 1), 90), ((-1, 0), 180), ((0, -1), 270)],
+)
+def test_bearing_uses_north_as_zero(destination, expected):
+    assert _bearing(0, 0, *destination) == pytest.approx(expected, abs=0.01)
+
+
+def test_map_contains_editing_and_geometric_arrow():
+    output = generate_map_html(
+        [{"id": "a", "lat": 35, "lng": 135, "caption": "'</script><b>safe</b>"}],
+        title="测试旅程",
+        journey_id="journey",
+        source="C:/photos",
+        entry_api="/entries",
+    )
+    assert "map.on(\"click\"" in output
+    assert "--bearing:" in output
+    assert "chunkedLoading: true" in output
+    assert "entryLimit = 160" in output
+    assert 'id="map-network-state"' in output
+    assert 'baseTiles.on("tileerror"' in output
+    assert "在线底图已连接 · OpenStreetMap" in output
+    assert "OSM France" not in output
+    assert "OpenStreetMap France" not in output
+    assert "body.editor-active .leaflet-control-container" in output
+    assert 'map.createPane("routeArrowPane")' in output
+    assert 'pane: "routeArrowPane"' in output
+    assert 'const shouldShow = map.getZoom() >= 17;' in output
+    assert 'map.getZoom() >= 5 ||' not in output
+    assert "</script><b>safe</b>" not in output
+    assert "\\u003c/script>" in output
+
+
+def test_map_keeps_unlocated_photo_for_preview_and_click_placement():
+    output = generate_map_html(
+        [
+            {
+                "id": "unlocated-photo",
+                "lat": None,
+                "lng": None,
+                "caption": "还没写地点",
+                "img_url": "/photo/thumb",
+                "preview_url": "/photo/preview",
+            }
+        ],
+        journey_id="journey",
+        source="C:/photos",
+        entry_api="/entries",
+    )
+
+    assert '"id":"unlocated-photo","lat":null,"lng":null' in output
+    assert '"imgUrl":"/photo/thumb","previewUrl":"/photo/preview"' in output
+    assert "function isLocated(point)" in output
+    assert "function placeUnlocatedPhoto(point, latlng)" in output
+    assert 'method: "PATCH"' in output
+    assert "if (activePoint && !isLocated(activePoint)) placeUnlocatedPhoto" in output
+    assert "请先在地图上点选这张照片的拍摄地点" in output
+
+
+def test_map_keeps_journal_editing_when_leaflet_is_unavailable():
+    output = generate_map_html(
+        [
+            {
+                "id": "photo",
+                "lat": None,
+                "lng": None,
+                "caption": "先写下照片",
+                "img_url": "/photo/thumb",
+                "preview_url": "/photo/preview",
+            }
+        ],
+        journey_id="journey",
+        source="C:/photos",
+        entry_api="/entries",
+    )
+    offline = output.split("function initializeOfflineJournal()", 1)[1].split(
+        "function initializeJourneyMap()", 1
+    )[0]
+
+    assert "initializeOfflineJournal();" in output
+    assert "地图暂不可用 · 右侧仍可补写照片说明并预览大图" in output
+    assert "地图组件暂时没有加载，不能新增地点或补坐标" in offline
+    assert 'method: "PATCH"' in offline
+    assert 'photoEl.addEventListener("click"' in offline
+    assert "lightbox.showModal()" in offline
+    assert "可先补写文字，联网后再定位" in offline
+    assert (
+        "const payload = { source: config.source, caption: "
+        "captionInput.value.trim(), timestamp: timeInput.value || null };"
+        in offline
+    )
+
+
+def test_photo_marker_opens_journal_then_large_preview_and_stays_keyboard_accessible():
+    output = generate_map_html(
+        [
+            {
+                "id": "photo-with-gps",
+                "lat": 48.8584,
+                "lng": 2.2945,
+                "caption": "铁塔旁的傍晚",
+                "img_url": "/photo/thumb",
+                "preview_url": "/photo/preview",
+            }
+        ],
+        journey_id="journey",
+        source="C:/photos",
+        entry_api="/entries",
+    )
+    online = output.split("function initializeJourneyMap()", 1)[1]
+
+    assert "let lastMarkerPointId = null;" in online
+    assert "const repeated = lastMarkerPointId === point.id" in online
+    assert 'activePoint.id === point.id && editor.classList.contains("open")' in online
+    assert "if (forcePreview || repeated)" in online
+    assert "if (openLightbox(point)) return;" in online
+    assert "openExisting(point, false);" in online
+    assert 'marker.on("click", function(event) { activateMarker(point, event, false); });' in online
+    assert 'marker.on("dblclick", function(event) { activateMarker(point, event, true); });' in online
+    assert "if (!lightbox.open) lightbox.showModal();" in online
+    assert "openExisting(point);" in online
+
+    # Leaflet markers remain native keyboard targets; cluster markers keep their
+    # own click-to-expand behavior because no cluster click handler is replaced.
+    assert "title: label, alt: label, keyboard: true" in online
+    assert 'markerElement.setAttribute("aria-label", label)' in online
+    assert "markers.zoomToShowLayer(marker" in online
+    assert "L.markerClusterGroup({" in online
+
+    # Photo pins use a Tiffany-blue fountain-nib silhouette and a separate photo-only cluster
+    # layer, so map road shields, one photo and a multi-photo count are distinct.
+    assert 'html: \'<div class="marker-pin \' + markerKind + \'"><span>\'' in online
+    assert 'class="cluster-unit">张照片</span>' in online
+    assert ".cluster-unit { align-self: start; margin-top: 1px; font-size: 10px;" in output
+    assert "蒂芙尼蓝笔尖是旅记序号 · 浅色圆章是照片数量 · 点击空白处写手记" in online
+    assert "#91d7cf" in output
+    assert "clip-path: polygon(12% 0,88% 0,98% 30%" in output
+    assert "var(--font-numeral)" in output
+    assert 'className: "custom-marker", iconSize: [44, 48]' in online
+    assert 'const manualMarkers = L.layerGroup().addTo(map);' in online
+    assert 'manualMarkers.clearLayers();' in online
+    assert 'markers.addLayers(photoBatch);' in online
+    assert 'manualMarkers.addLayer(L.layerGroup(manualBatch));' in online
+    assert "openExisting(point);" in online
+    assert 'else markers.zoomToShowLayer(marker, function() { map.panTo' in online
+
+    assert 'role="button" tabindex="0" aria-label="打开照片大图"' in output
+    assert 'photoEl.addEventListener("keydown"' in online
+    assert 'event.key !== "Enter" && event.key !== " "' in online
+    assert "event.preventDefault();" in online
+    assert "if (focusEditor !== false) scheduleEditorFocus();" in online
+
+
+def test_repeated_journal_entry_activation_opens_photo_preview():
+    output = generate_map_html(
+        [
+            {
+                "id": "photo-with-gps",
+                "lat": 35.0116,
+                "lng": 135.7681,
+                "img_url": "/photo/thumb",
+                "preview_url": "/photo/preview",
+            }
+        ],
+        journey_id="journey",
+        source="C:/photos",
+        entry_api="/entries",
+    )
+    online = output.split("function initializeJourneyMap()", 1)[1]
+
+    assert (
+        'const repeated = activePoint && activePoint.id === point.id && '
+        'editor.classList.contains("open");'
+        in online
+    )
+    assert "if (repeated && openLightbox(point)) return;" in online
+    assert "focusPoint(point);" in online
+
+
+def test_short_landscape_map_keeps_the_journal_scrollable():
+    output = generate_map_html([], title="横屏旅记")
+
+    assert "--editor-limit: calc(100dvh - 48px);" in output
+    assert "max-height: var(--editor-limit);" in output
+    assert "overscroll-behavior: contain;" in output
+    assert (
+        "@media (max-width: 760px) and (max-height: 520px) and "
+        "(orientation: landscape) and (min-aspect-ratio: 4/3)"
+        in output
+    )
+    assert ".shell { grid-template-rows: minmax(0, 54%) minmax(0, 46%); }" in output
+    assert ".sidebar-head { flex: 0 0 auto; padding: 5px 12px 4px; }" in output
+    assert ".entries { min-height: 0; padding: 5px 8px 12px; }" in output
+    assert ".editor { --editor-limit: calc(100dvh - 28px); }" in output
+    assert ".editor-paper { padding: 12px; }" in output
+    assert ".map-hint { max-width: calc(100% - 112px); padding: 5px 10px; font-size: 10px;" in output
+    assert "body.editor-active .leaflet-control-container," in output
+
+
+def test_journal_sidebar_uses_one_subtle_parchment_binding_strip():
+    output = generate_map_html([], title="信纸边纹")
+
+    assert ".sidebar::before {" in output
+    assert "linear-gradient(135deg, transparent 42%, rgba(111,82,51,.13)" in output
+    assert "1px 22px / 4px 4px repeat-y" in output
+    assert "data:image" not in output
+    assert ".sidebar > * { position: relative; z-index: 1; }" in output
+    assert ".entries { flex: 1; overflow: auto; padding: 12px 14px 120px 27px;" in output
+    assert "linear-gradient(90deg, rgba(132, 101, 66, .08) 1px" not in output
+    assert ".sidebar::before { display: none; }" in output
+
+
+def test_editor_uses_an_accessible_postcard_stack_without_rebuilding_entries_on_toggle():
+    output = generate_map_html(
+        [{"id": "photo", "lat": 35.0, "lng": 139.0, "img_url": "/thumb"}],
+        journey_id="journey",
+        source="C:/photos",
+        entry_api="/entries",
+    )
+    online = output.split("function initializeJourneyMap()", 1)[1]
+    open_existing = online.split("function openExisting(point, focusEditor)", 1)[1].split("function openNew", 1)[0]
+    close_editor = online.split("function closeEditor()", 1)[1].split("async function placeUnlocatedPhoto", 1)[0]
+
+    assert '<form class="editor" id="editor" inert aria-hidden="true">' in output
+    assert 'class="editor-stack-sheet back-left" aria-hidden="true"' in output
+    assert 'class="editor-stack-sheet back-right" aria-hidden="true"' in output
+    assert 'class="editor-paper"' in output
+    assert 'class="editor-calligraphy">旅笺</span>' in output
+    assert 'class="editor-wax"><i>旅</i></span>' in output
+    assert "@keyframes postcardStackClose" in output
+    assert "backdrop-filter: blur(16px)" not in output
+    assert "editor.removeAttribute(\"inert\")" in open_existing
+    assert "syncEntrySelection(point)" in open_existing
+    assert "renderEntries()" not in open_existing
+    assert 'editor.setAttribute("inert", "")' in close_editor
+    assert 'editor.classList.add("closing")' in close_editor
+    assert "syncEntrySelection(null)" in close_editor
+    assert "renderEntries()" not in close_editor
+    assert 'event.key !== "Escape"' in online
