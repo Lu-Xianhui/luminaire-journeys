@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from app.services.scrapbook_materials import MATERIAL_IDS, PAPERS
+from app.services.scrapbook_materials import MATERIAL_IDS, PAPERS, RULINGS
 
 PAGE_WIDTH, PAGE_HEIGHT = 960, 1280
 MAX_DOCUMENT_BYTES = 4 * 1024 * 1024
@@ -43,7 +43,7 @@ def document_path(data_dir: Path, source: Path, journey_id: str) -> Path:
 
 def blank_document(title: str) -> dict:
     return dict(version=1, revision=0, title=title[:120], view='book',
-                pages=[dict(id=uuid.uuid4().hex, paper='ivory', items=[])])
+                pages=[dict(id=uuid.uuid4().hex, paper='ivory', ruling='blank', items=[])])
 
 
 def _number(value, lower, upper, field):
@@ -92,6 +92,10 @@ def validate_document(raw: dict) -> dict:
         paper = page.get('paper', 'ivory')
         if paper not in PAPERS:
             raise ScrapbookValidationError('纸张类型不存在')
+        default_ruling = 'grid' if paper == 'grid' else 'blank'
+        ruling = page.get('ruling', default_ruling)
+        if ruling not in RULINGS:
+            raise ScrapbookValidationError('纸面格线类型不存在')
         items = page.get('items')
         if not isinstance(items, list):
             raise ScrapbookValidationError('纸页内容不正确')
@@ -146,7 +150,7 @@ def validate_document(raw: dict) -> dict:
                     clean['map_id'] = map_id
                     clean['zoom'] = _number(item.get('zoom', 12), 3, 17, '地图比例')
             normalized.append(clean)
-        cleaned.append(dict(id=pid, paper=paper, items=normalized))
+        cleaned.append(dict(id=pid, paper=paper, ruling=ruling, items=normalized))
     result = dict(version=1, revision=revision, title=title, view=view, pages=cleaned)
     if isinstance(raw.get('updated_at'), str):
         result['updated_at'] = raw['updated_at'][:80]

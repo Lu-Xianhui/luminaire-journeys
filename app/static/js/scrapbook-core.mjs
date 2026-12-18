@@ -2,7 +2,8 @@ export const PAGE = Object.freeze({width:960,height:1280,maxPages:500,maxItems:6
 export const clone = value => JSON.parse(JSON.stringify(value));
 export const clamp = (value,min,max) => Math.max(min,Math.min(max,value));
 export const uid = () => globalThis.crypto?.randomUUID?.().replaceAll('-','') || 's'+Date.now().toString(36)+Math.random().toString(36).slice(2);
-export const newPage = (paper='ivory') => ({id:uid(),paper,items:[]});
+export const pageRuling = page => page?.ruling || (page?.paper === 'grid' ? 'grid' : 'blank');
+export const newPage = (paper='ivory', ruling=undefined) => ({id:uid(),paper,ruling:ruling||(paper==='grid'?'grid':'blank'),items:[]});
 export function orderedEntries(entries) {
   const time = entry => {const n=Date.parse(entry.timestamp || ''); return Number.isFinite(n)?n:Infinity;};
   return [...entries].sort((a,b)=>time(a)-time(b) || String(a.id).localeCompare(String(b.id)));
@@ -63,6 +64,17 @@ export function moveItem(book,id,pageId,x,y) {
   found.item.x=clamp(x,-Math.min(350,found.item.w-20),PAGE.width-20);
   found.item.y=clamp(y,-Math.min(350,found.item.h-20),PAGE.height-20);
   return true;
+}
+export function removeItemById(book,id,{respectLock=false}={}) {
+  const found=findItem(book,id);
+  if(!found || (respectLock && found.item.locked))return null;
+  found.page.items.splice(found.index,1);
+  return found;
+}
+export function pointInZone(rect,x,y,padding=0) {
+  if(!rect || rect.width<=0 || rect.height<=0 || !Number.isFinite(x) || !Number.isFinite(y))return false;
+  const pad=typeof padding==='number'?{top:padding,right:padding,bottom:padding,left:padding}:{top:0,right:0,bottom:0,left:0,...padding};
+  return x>=rect.left-pad.left && x<=rect.right+pad.right && y>=rect.top-pad.top && y<=rect.bottom+pad.bottom;
 }
 export function resizeGeometry(item,dx,dy,keepAspect=true) {
   const angle=item.rotation*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
