@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PAGE,History,newPage,noteItem,photoItem,chronologicalPages,orderedEntries,moveItem,resizeGeometry,pointOnPaper,dropPosition,noteAtPoint,ribbonIntent,plainNoteText,calendarDay,photoTimeline,nearestTimelineDay,timelineWindow} from '../app/static/js/scrapbook-core.mjs';
+import {PAGE,History,newPage,pageRuling,noteItem,photoItem,chronologicalPages,orderedEntries,moveItem,removeItemById,pointInZone,resizeGeometry,pointOnPaper,dropPosition,noteAtPoint,ribbonIntent,plainNoteText,calendarDay,photoTimeline,nearestTimelineDay,timelineWindow} from '../app/static/js/scrapbook-core.mjs';
+import {PAPER_STYLES,RULING_STYLES,paperSvgMarkup,rulingIconMarkup} from '../app/static/js/scrapbook-papers.mjs';
 
 test('chronology compares timestamps and keeps undated material last',()=>{
  const items=[{id:'c',timestamp:null},{id:'b',timestamp:'2026-10-20T08:00:00Z'},{id:'a',timestamp:'2026-10-20T09:00:00+02:00'}];
@@ -92,4 +93,46 @@ test('thousands of photos still render a bounded viewport with direct access to 
  assert.ok(window.end-window.start<=22);assert.ok(window.start<=last.cell);assert.equal(window.end,model.cells.length);
  assert.deepEqual(timelineWindow(0,0,390,117),{start:0,end:0});
  const middle=timelineWindow(model.cells.length,5000*132,390,132);assert.ok(middle.end-middle.start<=15);
+});
+test('removeItemById deletes photos and notes cleanly and respects lock when requested',()=>{
+ const page=newPage(),photo=photoItem({id:'p1'}),note=noteItem('hello',{locked:true});
+ page.items.push(photo,note);const book={pages:[page]};
+ assert.equal(removeItemById(book,note.id,{respectLock:true}),null);
+ assert.equal(page.items.length,2);
+ const removedPhoto=removeItemById(book,photo.id,{respectLock:true});
+ assert.equal(removedPhoto.item.id,photo.id);assert.equal(page.items.length,1);
+ const removedLocked=removeItemById(book,note.id);
+ assert.equal(removedLocked.item.id,note.id);assert.equal(page.items.length,0);
+ assert.equal(removeItemById(book,'missing'),null);
+});
+test('pointInZone detects drop zone hits with padding and rejects empty or invalid rectangles',()=>{
+ const rect={left:100,right:500,top:700,bottom:750,width:400,height:50};
+ assert.equal(pointInZone(rect,300,725),true);
+ assert.equal(pointInZone(rect,300,695),false);
+ assert.equal(pointInZone(rect,300,695,{top:10,right:12,bottom:36,left:12}),true);
+ assert.equal(pointInZone(rect,300,780,{top:10,right:12,bottom:36,left:12}),true);
+ assert.equal(pointInZone(rect,300,800,{top:10,right:12,bottom:36,left:12}),false);
+ assert.equal(pointInZone({left:0,right:0,top:0,bottom:0,width:0,height:0},0,0,10),false);
+ assert.equal(pointInZone(rect,NaN,725),false);
+});
+test('vector paper styles and rulings combine independently with unique SVG ids and legacy defaults',()=>{
+ assert.ok(PAPER_STYLES.filter(p=>p.group==='simple').length>=5);
+ assert.ok(PAPER_STYLES.filter(p=>p.group==='classic').length>=8);
+ for(const id of ['song','gilded','victorian'])assert.ok(PAPER_STYLES.some(p=>p.id===id && p.group==='classic'));
+ assert.deepEqual(RULING_STYLES.map(r=>r.id),['blank','grid','lined','dot','vertical']);
+ assert.equal(pageRuling({paper:'ivory'}),'blank');
+ assert.equal(pageRuling({paper:'grid'}),'grid');
+ assert.equal(pageRuling({paper:'parchment',ruling:'lined'}),'lined');
+ assert.equal(newPage('washi','vertical').ruling,'vertical');
+ const a=paperSvgMarkup('parchment','dot'),b=paperSvgMarkup('parchment','dot');
+ assert.ok(a.startsWith('<svg') && a.includes('viewBox="0 0 960 1280"'));
+ assert.notEqual(a,b,'generated SVG defs ids must be unique across mounted pages');
+ for(const paper of PAPER_STYLES){
+  for(const ruling of RULING_STYLES){
+   const svg=paperSvgMarkup(paper.id,ruling.id);
+   assert.ok(svg.includes('<svg') && svg.endsWith('</svg>'));
+   const icon=rulingIconMarkup(paper.id,ruling.id);
+   assert.ok(icon.includes('<svg') && icon.endsWith('</svg>'));
+  }
+ }
 });

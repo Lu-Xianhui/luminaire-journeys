@@ -70,6 +70,42 @@ def test_duplicate_item_ids_and_unknown_assets_are_rejected():
     with pytest.raises(ScrapbookValidationError): validate_document(book)
 
 
+def test_paper_styles_and_rulings_combine_and_preserve_legacy_defaults():
+    legacy_grid=blank_document('旧手账');legacy_grid['pages']=[dict(id='p1',paper='grid',items=[])]
+    assert validate_document(legacy_grid)['pages'][0]['ruling']=='grid'
+    legacy_ivory=blank_document('旧手账');legacy_ivory['pages']=[dict(id='p1',paper='ivory',items=[])]
+    assert validate_document(legacy_ivory)['pages'][0]['ruling']=='blank'
+    combo=blank_document('组合');combo['pages']=[dict(id='p1',paper='parchment',ruling='lined',items=[]),dict(id='p2',paper='pure',ruling='dot',items=[]),dict(id='p3',paper='song',ruling='vertical',items=[]),dict(id='p4',paper='gilded',ruling='blank',items=[]),dict(id='p5',paper='victorian',ruling='grid',items=[])]
+    validated=validate_document(combo)
+    assert [(p['paper'],p['ruling']) for p in validated['pages']]==[('parchment','lined'),('pure','dot'),('song','vertical'),('gilded','blank'),('victorian','grid')]
+    bad=blank_document('无效');bad['pages'][0]['ruling']='zigzag'
+    with pytest.raises(ScrapbookValidationError): validate_document(bad)
+
+
+def test_all_material_atlases_exist_with_valid_crops_and_saveable_stickers():
+    from app.services.scrapbook_materials import MATERIALS, MATERIAL_IDS
+    static_root=Path(__file__).resolve().parents[1]/'app'/'static'
+    assert len(MATERIALS)==60 and len(MATERIAL_IDS)==60
+    cache={}
+    for item in MATERIALS:
+        path=static_root/item['atlas']
+        if path not in cache:
+            with Image.open(path) as im:
+                assert im.mode=='RGBA'
+                cache[path]=im.size
+        aw,ah=cache[path]
+        assert (item['atlas_width'],item['atlas_height'])==(aw,ah)
+        x,y,w,h=item['crop']
+        assert x>=0 and y>=0 and w>0 and h>0 and x+w<=aw and y+h<=ah
+    book=blank_document('新素材测试')
+    book['pages'][0]['items']=[
+        dict(id='s1',kind='sticker',asset_id='cn-plum',x=80,y=120,w=190,h=240),
+        dict(id='s2',kind='sticker',asset_id='victorian-frame',x=320,y=120,w=300,h=360),
+        dict(id='s3',kind='sticker',asset_id='travel-camera',x=120,y=520,w=190,h=118),
+    ]
+    assert len(validate_document(book)['pages'][0]['items'])==3
+
+
 def test_corrupt_book_recovers_backup_and_advances_revision(tmp_path):
     path=document_path(tmp_path,tmp_path/'photos','one')
     first=save_document(path,blank_document('第一版'),'旅行')
@@ -110,6 +146,8 @@ def test_editor_save_reload_keeps_original_photos_and_index(client,app,journey_b
     html=client.get(f'/scrapbook/journey/{jid}?'+urlencode({'source':str(source)})).get_data(as_text=True)
     assert 'scrapbook-core' not in html and 'scrapbook.js' in html
     assert 'data-tab="decor"' in html and '横向长卷' in html
+    assert 'id="drag-trash-left"' in html and 'id="drag-trash-right"' in html
+    assert 'id="ruling-list"' in html and 'id="paper-list-simple"' in html and 'id="paper-list-classic"' in html
 
 
 def test_explicit_invalid_source_does_not_fall_back(client,journey_book):
