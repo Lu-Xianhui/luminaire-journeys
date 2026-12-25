@@ -32,6 +32,17 @@ class Config:
     # 高德地图（中国境内 POI 查询、地址反查）
     AMAP_API_KEY: str = os.getenv("AMAP_API_KEY", "")
 
+    # 路线规划服务（auto: 中国大陆优先高德，境外或无 Key 回退 OpenStreetMap/OSRM）
+    ROUTING_PROVIDER: str = os.getenv("ROUTING_PROVIDER", "auto")
+    OSRM_WALKING_BASE_URL: str = os.getenv(
+        "OSRM_WALKING_BASE_URL",
+        "https://routing.openstreetmap.de/routed-foot",
+    )
+    OSRM_DRIVING_BASE_URL: str = os.getenv(
+        "OSRM_DRIVING_BASE_URL",
+        "https://routing.openstreetmap.de/routed-car",
+    )
+
     # OpenCage（全球地址反查 fallback）
     OPENCAGE_API_KEY: str = os.getenv("OPENCAGE_API_KEY", "")
 
@@ -47,6 +58,7 @@ class Config:
     DATA_DIR: Path = Path(os.getenv("LUMINAIRE_DATA_DIR") or _project_root / "user_data")
     LIBRARY_DIR: Path = DATA_DIR / "library"
     THUMBNAIL_CACHE_DIR: Path = DATA_DIR / "thumbnail_cache"
+    ROUTE_CACHE_DIR: Path = DATA_DIR / "route_cache"
     LIBRARY_STATE_FILE: Path = DATA_DIR / "library_state.json"
 
     # 压缩包防护（避免误选超大压缩包时耗尽磁盘/内存）

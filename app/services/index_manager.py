@@ -21,6 +21,8 @@ logger = logging.getLogger(__name__)
 
 INDEX_FILENAME = ".travel_log_index.json"
 SCHEMA_VERSION = "1.0"
+ROUTE_MODES = frozenset({"straight", "walking", "driving"})
+MAX_ROUTE_SEGMENT_OVERRIDES = 2_000
 _index_lock = threading.RLock()
 
 INDEX_SCHEMA = {
@@ -99,6 +101,9 @@ def add_journey(
                     if origin == "upload"
                     else _merge_entries(existing.get("photos", []), journey["photos"])
                 )
+                journey["route_preferences"] = _normalise_route_preferences(
+                    existing.get("route_preferences")
+                )
                 journey["date_range"] = _date_range(journey["photos"])
                 data["journeys"][index] = journey
                 replaced = True
@@ -146,6 +151,9 @@ def upsert_journeys(source_dir: Path, groups: list[dict], *, origin: str = "scan
                 if not journey["description"]:
                     journey["description"] = existing.get("description", "")
                 journey["photos"] = _merge_entries(existing.get("photos", []), journey["photos"])
+                journey["route_preferences"] = _normalise_route_preferences(
+                    existing.get("route_preferences")
+                )
                 journey["date_range"] = _date_range(journey["photos"])
                 data["journeys"][existing_index] = journey
                 claimed_existing.add(existing_index)
@@ -176,6 +184,54 @@ def update_journey(source_dir: Path, journey_id: str, updates: dict) -> bool:
                 save_index(source_dir, data)
                 return True
     return False
+
+
+def update_journey_route_preferences(
+    source_dir: Path,
+    journey_id: str,
+    *,
+    default_mode: Optional[str] = None,
+    segment_updates: Optional[dict] = None,
+    reset_segments: bool = False,
+) -> Optional[dict]:
+    """更新旅程的连线模式偏好（全局默认模式与单段覆盖），原子写回索引。"""
+    if default_mode is not None:
+        if not isinstance(default_mode, str) or default_mode not in ROUTE_MODES:
+            raise ValueError("不支持的路线模式")
+    if segment_updates is not None:
+        if not isinstance(segment_updates, dict):
+            raise ValueError("路段偏好格式不正确")
+        if len(segment_updates) > MAX_ROUTE_SEGMENT_OVERRIDES:
+            raise ValueError("单次更新的路段偏好数量过多")
+        for seg_key, seg_mode in segment_updates.items():
+            if not _is_valid_segment_key(seg_key):
+                raise ValueError("路段标识格式不正确")
+            if seg_mode not in (None, "") and (
+                not isinstance(seg_mode, str) or seg_mode not in ROUTE_MODES
+            ):
+                raise ValueError("不支持的路线模式")
+
+    with _index_lock:
+        data = load_index(source_dir)
+        for journey in data["journeys"]:
+            if journey["id"] != journey_id:
+                continue
+            current = _normalise_route_preferences(journey.get("route_preferences"))
+            next_default = default_mode if default_mode is not None else current["default_mode"]
+            next_segments = {} if reset_segments else dict(current["segments"])
+            if segment_updates:
+                for seg_key, seg_mode in segment_updates.items():
+                    if seg_mode in (None, ""):
+                        next_segments.pop(seg_key, None)
+                    else:
+                        next_segments[seg_key] = seg_mode
+            normalised = _normalise_route_preferences(
+                {"default_mode": next_default, "segments": next_segments}
+            )
+            journey["route_preferences"] = normalised
+            save_index(source_dir, data)
+            return normalised
+    return None
 
 
 def delete_journey(source_dir: Path, journey_id: str) -> bool:
@@ -251,6 +307,14 @@ def delete_entry(source_dir: Path, journey_id: str, entry_id: str) -> bool:
             journey["photos"] = [entry for entry in journey["photos"] if entry.get("id") != entry_id]
             if len(journey["photos"]) == before:
                 return False
+            prefs = _normalise_route_preferences(journey.get("route_preferences"))
+            if prefs["segments"]:
+                prefs["segments"] = {
+                    seg_key: seg_mode
+                    for seg_key, seg_mode in prefs["segments"].items()
+                    if entry_id not in seg_key.split("-->", 1)
+                }
+                journey["route_preferences"] = prefs
             journey["date_range"] = _date_range(journey["photos"])
             save_index(source_dir, data)
             return True
@@ -289,6 +353,7 @@ def _build_journey(name: str, photos: list[dict], description: str, *, origin: s
         "date_range": _date_range(clean_photos),
         "origin": origin,
         "photos": clean_photos,
+        "route_preferences": _normalise_route_preferences(None),
     }
 
 
@@ -416,6 +481,7 @@ def _repair_index(data: dict, source_dir: Path) -> dict:
             "description": str(raw_journey.get("description") or "")[:10_000],
             "origin": str(raw_journey.get("origin") or "legacy"),
             "photos": [_normalise_entry(item) for item in raw_photos if isinstance(item, dict)],
+            "route_preferences": _normalise_route_preferences(raw_journey.get("route_preferences")),
         }
         journey["date_range"] = _date_range(journey["photos"])
         journeys.append(journey)
@@ -477,6 +543,35 @@ def _stable_entry_id(entry: dict) -> str:
 def _stable_journey_id(journey: dict) -> str:
     seed = f"{journey.get('name', '')}|{journey.get('created_at', '')}"
     return hashlib.sha256(seed.encode("utf-8")).hexdigest()[:12]
+
+
+def _is_valid_segment_key(value: object) -> bool:
+    if not isinstance(value, str) or not (3 <= len(value) <= 128) or "-->" not in value:
+        return False
+    left, right = value.split("-->", 1)
+    return bool(left.strip() and right.strip() and "-->" not in right)
+
+
+def _normalise_route_preferences(raw: object) -> dict:
+    if not isinstance(raw, dict):
+        return {"default_mode": "straight", "segments": {}}
+    default_mode = raw.get("default_mode")
+    if not isinstance(default_mode, str) or default_mode not in ROUTE_MODES:
+        default_mode = "straight"
+    clean_segments: dict[str, str] = {}
+    raw_segments = raw.get("segments")
+    if isinstance(raw_segments, dict):
+        for seg_key, seg_mode in raw_segments.items():
+            if len(clean_segments) >= MAX_ROUTE_SEGMENT_OVERRIDES:
+                break
+            if not _is_valid_segment_key(seg_key):
+                continue
+            if not isinstance(seg_mode, str) or seg_mode not in ROUTE_MODES:
+                continue
+            if seg_mode == default_mode:
+                continue
+            clean_segments[seg_key] = seg_mode
+    return {"default_mode": default_mode, "segments": clean_segments}
 
 
 def _validate_coordinates(lat, lng, *, allow_empty: bool = False) -> None:

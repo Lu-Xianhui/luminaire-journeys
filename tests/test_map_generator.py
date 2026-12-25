@@ -243,3 +243,40 @@ def test_editor_uses_an_accessible_postcard_stack_without_rebuilding_entries_on_
     assert "syncEntrySelection(null)" in close_editor
     assert "renderEntries()" not in close_editor
     assert 'event.key !== "Escape"' in online
+
+
+def test_map_exposes_route_controls_only_when_routing_api_is_configured():
+    editable = generate_map_html(
+        [
+            {"id": "p1", "lat": 35.0116, "lng": 135.7681},
+            {"id": "p2", "lat": 34.9949, "lng": 135.7850},
+        ],
+        journey_id="j1",
+        source="C:/photos",
+        entry_api="/entries",
+        route_api="/routes/resolve",
+        route_preferences_api="/route-preferences",
+        route_preferences={"default_mode": "walking", "segments": {"p1-->p2": "driving"}},
+    )
+    readonly = generate_map_html(
+        [
+            {"id": "p1", "lat": 35.0116, "lng": 135.7681},
+            {"id": "p2", "lat": 34.9949, "lng": 135.7850},
+        ],
+        title="只读旧地图",
+    )
+
+    assert '"routingEnabled":true' in editable
+    assert '"default_mode":"walking"' in editable
+    assert '"p1-->p2":"driving"' in editable
+    assert 'id="route-toolbar"' in editable
+    assert 'id="segment-popover"' in editable
+    assert 'data-route-mode="walking"' in editable
+    assert 'data-route-mode="driving"' in editable
+    assert 'data-segment-mode="walking"' in editable
+    assert 'data-segment-mode="driving"' in editable
+    assert "L.DomEvent.disableClickPropagation(routeToolbarEl)" in editable
+    assert "polylineMidpointAndBearing" in editable
+    assert "data:image" not in editable
+
+    assert '"routingEnabled":false' in readonly

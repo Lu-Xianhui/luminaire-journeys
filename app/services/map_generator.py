@@ -30,11 +30,17 @@ def generate_map_html(
     journey_id: str = "",
     source: str = "",
     entry_api: str = "",
+    route_api: str = "",
+    route_preferences_api: str = "",
+    route_preferences: Optional[dict] = None,
+    routing_providers: Optional[dict] = None,
     font_stylesheet: str = "",
 ) -> str:
     """生成地图文档。
 
     ``entry_api`` 非空时，地图点击与现有标记都可以直接新增/编辑日志文字。
+    ``route_api`` 与 ``route_preferences_api`` 非空时，用户可将照片间直线连线
+    切换为步行或驾车路线，并支持按单段分别调整与持久化。
     所有动态数据通过 JSON 注入并由 DOM API 渲染，避免日志文字破坏脚本或 HTML。
     """
     clean_points = []
@@ -65,11 +71,23 @@ def generate_map_html(
         )
     clean_points.sort(key=lambda point: (point["time"] is None, point["time"] or "", point["id"]))
 
+    clean_route_prefs = _clean_route_preferences(route_preferences)
+    clean_providers = routing_providers if isinstance(routing_providers, dict) else {}
+
     config = {
         "journeyId": journey_id,
         "source": source,
         "entryApi": entry_api,
+        "routeApi": route_api,
+        "routePreferencesApi": route_preferences_api,
         "editable": bool(journey_id and source and entry_api),
+        "routingEnabled": bool(journey_id and source and route_api and route_preferences_api),
+        "routePreferences": clean_route_prefs,
+        "routingProviders": {
+            "provider": str(clean_providers.get("provider") or "auto"),
+            "amap": bool(clean_providers.get("amap")),
+            "osrm": bool(clean_providers.get("osrm", True)),
+        },
         "title": title,
         "routeColors": ROUTE_COLORS,
     }
@@ -91,6 +109,29 @@ def generate_map_html(
         output_path.write_text(document, encoding="utf-8")
         logger.info("地图已保存: %s", output_path)
     return document
+
+
+def _clean_route_preferences(raw: Optional[dict]) -> dict:
+    valid_modes = {"straight", "walking", "driving"}
+    if not isinstance(raw, dict):
+        return {"default_mode": "straight", "segments": {}}
+    default_mode = raw.get("default_mode")
+    if not isinstance(default_mode, str) or default_mode not in valid_modes:
+        default_mode = "straight"
+    clean_segments: dict[str, str] = {}
+    raw_segments = raw.get("segments")
+    if isinstance(raw_segments, dict):
+        for seg_key, seg_mode in raw_segments.items():
+            if (
+                isinstance(seg_key, str)
+                and "-->" in seg_key
+                and len(seg_key) <= 128
+                and isinstance(seg_mode, str)
+                and seg_mode in valid_modes
+                and seg_mode != default_mode
+            ):
+                clean_segments[seg_key] = seg_mode
+    return {"default_mode": default_mode, "segments": clean_segments}
 
 
 def _script_json(value) -> str:
@@ -115,6 +156,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       --line: rgba(91, 75, 58, .22);
       --vermilion: #9c443b;
       --pine: #31594f;
+      --indigo: #496174;
       --shadow: 0 18px 48px rgba(39, 31, 22, .18);
       --font-journal: "Book Antiqua", "Palatino Linotype", "Garamond", "FangSong", "STFangsong", "Kaiti SC", "KaiTi", serif;
       --font-round: "Monotype Corsiva", "Gabriola", "French Script MT", "Garamond", "Palatino Linotype", "STKaiti", "KaiTi", serif;
@@ -477,6 +519,181 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .cluster-medium { width: 52px; height: 52px; border-color: rgba(91,108,76,.76); color: #42533a; background: rgba(235,237,214,.95); }
     .cluster-large { width: 60px; height: 60px; border-color: rgba(55,91,80,.78); color: #294f46; background: rgba(225,235,216,.95); }
     .cluster-shell { border: 0 !important; background: transparent !important; }
+    .route-dock {
+      position: absolute;
+      z-index: 706;
+      left: 14px;
+      bottom: 18px;
+      max-width: min(410px, calc(100% - 28px));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 9px;
+      pointer-events: none;
+    }
+    .route-toolbar {
+      position: relative;
+      pointer-events: auto;
+      max-width: 100%;
+      padding: 8px 11px;
+      border: 1px solid rgba(91, 75, 58, .24);
+      border-radius: 6px;
+      color: var(--ink);
+      background: rgba(247, 242, 232, .94);
+      box-shadow: 0 10px 28px rgba(50, 42, 31, .14), inset 0 1px rgba(255, 255, 255, .65);
+      backdrop-filter: blur(12px);
+    }
+    .route-toolbar[hidden] { display: none; }
+    .route-toolbar-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .route-toolbar-label {
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: .08em;
+      white-space: nowrap;
+    }
+    .route-mode-group {
+      display: inline-flex;
+      padding: 2px;
+      border: 1px solid rgba(91, 75, 58, .22);
+      border-radius: 4px;
+      background: rgba(231, 221, 202, .52);
+    }
+    .route-btn {
+      min-height: 27px;
+      padding: 3px 10px;
+      border: 0;
+      border-radius: 3px;
+      color: var(--ink);
+      background: transparent;
+      font-size: 12px;
+      letter-spacing: .04em;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+    }
+    .route-btn:hover { background: rgba(255, 255, 255, .62); }
+    .route-btn:focus-visible { outline: 2px solid var(--vermilion); outline-offset: 1px; }
+    .route-btn[aria-pressed="true"] {
+      color: #fffaf0;
+      background: var(--vermilion);
+      box-shadow: 0 2px 6px rgba(64, 34, 24, .2);
+    }
+    .route-btn[data-route-mode="walking"][aria-pressed="true"],
+    .route-btn[data-segment-mode="walking"][aria-pressed="true"] {
+      background: var(--pine);
+    }
+    .route-btn[data-route-mode="driving"][aria-pressed="true"],
+    .route-btn[data-segment-mode="driving"][aria-pressed="true"] {
+      background: var(--indigo);
+    }
+    .route-btn:disabled { opacity: .55; cursor: wait; }
+    .route-mini-btn {
+      min-height: 25px;
+      padding: 2px 8px;
+      border: 1px solid rgba(91, 75, 58, .24);
+      border-radius: 3px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, .45);
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color .18s ease, color .18s ease, background .18s ease;
+    }
+    .route-mini-btn:hover {
+      color: var(--ink);
+      border-color: rgba(156, 68, 59, .45);
+      background: rgba(255, 255, 255, .8);
+    }
+    .route-mini-btn.danger { color: var(--vermilion); border-color: rgba(156, 68, 59, .38); }
+    .route-mini-btn[hidden] { display: none; }
+    .route-summary {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 11.5px;
+      line-height: 1.5;
+      letter-spacing: .02em;
+    }
+    .route-summary.is-busy { color: var(--pine); }
+    .route-summary.is-warn { color: var(--vermilion); }
+    .route-privacy-note {
+      margin: 6px 0 0;
+      padding: 6px 8px;
+      border-left: 2px solid rgba(49, 89, 79, .48);
+      color: var(--muted);
+      background: rgba(49, 89, 79, .055);
+      font-size: 11px;
+      line-height: 1.55;
+    }
+    .route-privacy-note[hidden] { display: none; }
+    .segment-popover {
+      position: relative;
+      pointer-events: auto;
+      width: min(340px, 100%);
+      padding: 12px 13px;
+      border: 1px solid rgba(91, 75, 58, .28);
+      border-radius: 6px;
+      color: var(--ink);
+      background: #f9f5ed;
+      box-shadow: var(--shadow), inset 0 0 0 3px rgba(114, 87, 57, .03);
+      animation: entryIn .22s cubic-bezier(.2, .8, .2, 1) both;
+    }
+    .segment-popover[hidden] { display: none; }
+    .segment-popover-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .segment-popover-title {
+      margin: 0;
+      font-family: var(--font-round);
+      font-size: 17px;
+      font-weight: 500;
+      letter-spacing: .03em;
+    }
+    .segment-popover-endpoints {
+      margin: 0 0 9px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .segment-popover-controls {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .segment-popover-detail {
+      margin: 8px 0 0;
+      color: var(--ink);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .segment-popover-detail.is-warn { color: var(--vermilion); }
+    .segment-popover-foot {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+    .route-tooltip {
+      padding: 4px 8px;
+      border: 1px solid rgba(91, 75, 58, .25);
+      border-radius: 4px;
+      color: var(--ink);
+      background: rgba(249, 245, 237, .96);
+      box-shadow: 0 6px 16px rgba(50, 42, 31, .14);
+      font: 12px/1.4 var(--font-journal);
+    }
     dialog {
       max-width: min(92vw, 1100px); max-height: 92vh; padding: 0; border: 0; border-radius: 4px;
       background: #171813; box-shadow: 0 30px 100px rgba(0,0,0,.55);
@@ -500,9 +717,13 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       .editor.open .editor-stack-sheet.back-right { transform: translate3d(4px,6px,0) rotate(.8deg) scale(.984); }
       .map-hint { top: 8px; }
       .map-network-state { right:8px; bottom:8px; max-width:calc(100% - 16px); }
+      .route-dock { left: 8px; bottom: 10px; max-width: calc(100% - 16px); gap: 7px; }
+      .route-toolbar { padding: 7px 9px; }
+      .segment-popover { width: 100%; }
       body.editor-active .leaflet-control-container,
       body.editor-active .map-hint,
-      body.editor-active .map-network-state { visibility:hidden; }
+      body.editor-active .map-network-state,
+      body.editor-active .route-dock { visibility:hidden; }
     }
     @media (max-width: 760px) and (max-height: 520px) and (orientation: landscape) and (min-aspect-ratio: 4/3) {
       .shell { grid-template-rows: minmax(0, 54%) minmax(0, 46%); }
@@ -516,6 +737,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       .editor-mark { display: none; }
       .editor-photo { max-height: 96px; }
       .map-hint { max-width: calc(100% - 112px); padding: 5px 10px; font-size: 10px; letter-spacing: .02em; white-space: nowrap; }
+      .route-dock { left: 6px; bottom: 6px; gap: 5px; }
+      .route-toolbar { padding: 5px 8px; }
+      .route-summary { display: none; }
+      .segment-popover { padding: 9px 10px; }
     }
     @media (max-width: 380px) {
       .editor-calligraphy { display: none; }
@@ -538,6 +763,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         box-shadow: none; filter: none;
       }
       .route-arrow { border-bottom-color: CanvasText; filter: none; }
+      .route-toolbar, .segment-popover { color: CanvasText; background: Canvas; border: 2px solid CanvasText; box-shadow: none; }
+      .route-btn[aria-pressed="true"] { color: HighlightText; background: Highlight; }
     }
   </style>
   __FONT_STYLESHEET__
@@ -546,6 +773,39 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
   <div class="shell">
     <div id="map" aria-label="旅程地图">
       <div class="map-hint" id="map-hint">蒂芙尼蓝笔尖是旅记序号 · 浅色圆章是照片数量 · 点击空白处写手记</div>
+      <div class="route-dock" id="route-dock">
+        <div class="segment-popover" id="segment-popover" role="dialog" aria-label="单段路线设置" hidden>
+          <div class="segment-popover-head">
+            <h2 class="segment-popover-title" id="segment-title">路段连线</h2>
+            <button class="close" id="segment-close" type="button" aria-label="关闭路段面板">×</button>
+          </div>
+          <p class="segment-popover-endpoints" id="segment-endpoints"></p>
+          <div class="segment-popover-controls">
+            <div class="route-mode-group" role="group" aria-label="切换此段路线方式">
+              <button class="route-btn" type="button" data-segment-mode="straight" aria-pressed="true">直线</button>
+              <button class="route-btn" type="button" data-segment-mode="walking" aria-pressed="false">步行</button>
+              <button class="route-btn" type="button" data-segment-mode="driving" aria-pressed="false">驾车</button>
+            </div>
+            <button class="route-mini-btn" id="segment-retry" type="button" hidden>重试</button>
+          </div>
+          <p class="segment-popover-detail" id="segment-detail" role="status"></p>
+          <p class="segment-popover-foot">可单独调整此段连线，不影响其余路段；结果自动缓存在本机。</p>
+        </div>
+        <div class="route-toolbar" id="route-toolbar" role="region" aria-label="照片路线规划" hidden>
+          <div class="route-toolbar-row">
+            <span class="route-toolbar-label">连线</span>
+            <div class="route-mode-group" role="group" aria-label="整段旅程连线方式">
+              <button class="route-btn" type="button" data-route-mode="straight" aria-pressed="true">直线</button>
+              <button class="route-btn" type="button" data-route-mode="walking" aria-pressed="false">步行</button>
+              <button class="route-btn" type="button" data-route-mode="driving" aria-pressed="false">驾车</button>
+            </div>
+            <button class="route-mini-btn danger" id="route-cancel" type="button" hidden>停止</button>
+            <button class="route-mini-btn" id="route-info-toggle" type="button" aria-expanded="false" aria-controls="route-privacy-note">说明</button>
+          </div>
+          <p class="route-summary" id="route-summary" role="status"></p>
+          <p class="route-privacy-note" id="route-privacy-note" hidden>选择步行或驾车时，仅向地图路线服务（中国大陆优先高德地图，其余地区使用 OpenStreetMap OSRM）发送所选路段的起终点经纬度，规划结果自动缓存在本机。</p>
+        </div>
+      </div>
       <div class="map-network-state" id="map-network-state" role="status">正在从 unpkg 加载地图组件，并从 OpenStreetMap 请求当前视野的在线瓦片……</div>
     </div>
     <aside class="sidebar" aria-label="旅程日志">
@@ -588,6 +848,164 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     "use strict";
     let points = __POINTS_JSON__;
     const config = __CONFIG_JSON__;
+    /* ROUTE_HELPERS_START */
+    const ROUTE_MODE_LABELS = { straight: "直线", walking: "步行", driving: "驾车" };
+    function segmentKeyOf(fromId, toId) {
+      return String(fromId) + "-->" + String(toId);
+    }
+    function normaliseRoutePreferences(raw) {
+      const valid = { straight: true, walking: true, driving: true };
+      const defaultMode = raw && typeof raw.default_mode === "string" && valid[raw.default_mode]
+        ? raw.default_mode
+        : "straight";
+      const cleanSegments = {};
+      const rawSegments = raw && raw.segments && typeof raw.segments === "object" ? raw.segments : {};
+      Object.keys(rawSegments).forEach(function(key) {
+        const mode = rawSegments[key];
+        if (typeof key === "string" && key.indexOf("-->") > 0 && valid[mode] && mode !== defaultMode) {
+          cleanSegments[key] = mode;
+        }
+      });
+      return { default_mode: defaultMode, segments: cleanSegments };
+    }
+    function requestedSegmentMode(segKey, prefs) {
+      if (prefs && prefs.segments && Object.prototype.hasOwnProperty.call(prefs.segments, segKey)) {
+        return prefs.segments[segKey];
+      }
+      return prefs && prefs.default_mode ? prefs.default_mode : "straight";
+    }
+    function routeCacheKey(segKey, mode, fromPoint, toPoint) {
+      return [
+        segKey,
+        mode,
+        Number(fromPoint.lat).toFixed(5),
+        Number(fromPoint.lng).toFixed(5),
+        Number(toPoint.lat).toFixed(5),
+        Number(toPoint.lng).toFixed(5)
+      ].join("|");
+    }
+    function haversineMeters(a, b) {
+      const toRad = Math.PI / 180;
+      const p1 = a.lat * toRad, p2 = b.lat * toRad;
+      const dLat = (b.lat - a.lat) * toRad;
+      const dLng = (b.lng - a.lng) * toRad;
+      const value = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+        + Math.cos(p1) * Math.cos(p2) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      const clamped = Math.min(1, Math.max(0, value));
+      return 6371000 * 2 * Math.atan2(Math.sqrt(clamped), Math.sqrt(1 - clamped));
+    }
+    function bearing(a, b) {
+      const toRad = Math.PI / 180;
+      const p1 = a.lat * toRad, p2 = b.lat * toRad, dl = (b.lng - a.lng) * toRad;
+      const x = Math.sin(dl) * Math.cos(p2);
+      const y = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+      return (Math.atan2(x, y) / toRad + 360) % 360;
+    }
+    function polylineMidpointAndBearing(coords) {
+      if (!Array.isArray(coords) || coords.length < 2) {
+        return { midpoint: [0, 0], bearing: 0 };
+      }
+      if (coords.length === 2) {
+        const a = { lat: coords[0][0], lng: coords[0][1] };
+        const b = { lat: coords[1][0], lng: coords[1][1] };
+        return { midpoint: [(a.lat + b.lat) / 2, (a.lng + b.lng) / 2], bearing: bearing(a, b) };
+      }
+      const lengths = [];
+      let total = 0;
+      for (let i = 0; i < coords.length - 1; i += 1) {
+        const a = coords[i], b = coords[i + 1];
+        const cosLat = Math.cos(((a[0] + b[0]) / 2) * Math.PI / 180);
+        const dLat = b[0] - a[0];
+        const dLng = (b[1] - a[1]) * cosLat;
+        const len = Math.sqrt(dLat * dLat + dLng * dLng);
+        lengths.push(len);
+        total += len;
+      }
+      if (total <= 0) {
+        const first = { lat: coords[0][0], lng: coords[0][1] };
+        const last = { lat: coords[coords.length - 1][0], lng: coords[coords.length - 1][1] };
+        return { midpoint: [first.lat, first.lng], bearing: bearing(first, last) };
+      }
+      const target = total / 2;
+      let acc = 0;
+      for (let i = 0; i < lengths.length; i += 1) {
+        const segLen = lengths[i];
+        if (acc + segLen >= target && segLen > 0) {
+          const ratio = (target - acc) / segLen;
+          const a = coords[i], b = coords[i + 1];
+          return {
+            midpoint: [a[0] + (b[0] - a[0]) * ratio, a[1] + (b[1] - a[1]) * ratio],
+            bearing: bearing({ lat: a[0], lng: a[1] }, { lat: b[0], lng: b[1] })
+          };
+        }
+        acc += segLen;
+      }
+      const prev = coords[coords.length - 2], end = coords[coords.length - 1];
+      return {
+        midpoint: [end[0], end[1]],
+        bearing: bearing({ lat: prev[0], lng: prev[1] }, { lat: end[0], lng: end[1] })
+      };
+    }
+    function formatDistance(meters) {
+      if (!Number.isFinite(meters) || meters < 0) return "";
+      if (meters < 1000) return Math.round(meters) + " 米";
+      if (meters < 10000) return (meters / 1000).toFixed(2) + " 公里";
+      return (meters / 1000).toFixed(1) + " 公里";
+    }
+    function formatDuration(seconds) {
+      if (!Number.isFinite(seconds) || seconds <= 0) return "";
+      if (seconds < 60) return "不足 1 分钟";
+      const totalMinutes = Math.round(seconds / 60);
+      if (totalMinutes < 60) return "约 " + totalMinutes + " 分钟";
+      const hours = Math.floor(totalMinutes / 60);
+      const mins = totalMinutes % 60;
+      return "约 " + hours + " 小时" + (mins ? " " + mins + " 分" : "");
+    }
+    function providerDisplayName(provider) {
+      if (provider === "amap") return "高德地图";
+      if (provider === "osrm") return "OpenStreetMap 路线";
+      return "直线连线";
+    }
+    function chunkArray(items, size) {
+      const out = [];
+      const step = Math.max(1, size || 10);
+      for (let i = 0; i < items.length; i += step) out.push(items.slice(i, i + step));
+      return out;
+    }
+    function summarizeRouteSegments(segments) {
+      let walkingCount = 0, drivingCount = 0, straightCount = 0;
+      let fallbackCount = 0, pendingCount = 0;
+      let totalDistanceM = 0, totalDurationS = 0, hasDuration = false;
+      const requestedModes = {};
+      segments.forEach(function(seg) {
+        requestedModes[seg.requestedMode] = true;
+        const result = seg.result;
+        const effective = result ? result.effective_mode : "straight";
+        if (effective === "walking") walkingCount += 1;
+        else if (effective === "driving") drivingCount += 1;
+        else straightCount += 1;
+        if (result && result.status === "fallback") fallbackCount += 1;
+        if (seg.requestedMode !== "straight" && (!result || result.status === "uncached")) pendingCount += 1;
+        if (result && Number.isFinite(result.distance_m)) totalDistanceM += result.distance_m;
+        else totalDistanceM += seg.straightDistanceM;
+        if (result && Number.isFinite(result.duration_s) && result.duration_s > 0) {
+          totalDurationS += result.duration_s;
+          hasDuration = true;
+        }
+      });
+      return {
+        totalSegments: segments.length,
+        walkingCount: walkingCount,
+        drivingCount: drivingCount,
+        straightCount: straightCount,
+        fallbackCount: fallbackCount,
+        pendingCount: pendingCount,
+        totalDistanceM: totalDistanceM,
+        totalDurationS: hasDuration ? totalDurationS : null,
+        mixed: Object.keys(requestedModes).length > 1
+      };
+    }
+    /* ROUTE_HELPERS_END */
     const mapNetworkState = document.getElementById("map-network-state");
     function setMapNetworkState(kind, message) {
       mapNetworkState.className = "map-network-state" + (kind ? " is-" + kind : "");
@@ -831,7 +1249,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       }
 
       mapElement.addEventListener("click", function(event) {
-        if (event.target.closest(".map-network-state, .map-hint")) return;
+        if (event.target.closest(".map-network-state, .map-hint, .route-toolbar, .segment-popover")) return;
         setMapNetworkState("error", "地图组件暂时没有加载，不能新增地点或补坐标；右侧已有照片和手记仍可编辑。联网后刷新本页再试。");
       });
       document.getElementById("editor-close").addEventListener("click", closeEditor);
@@ -898,7 +1316,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     });
     map.addLayer(markers);
     const manualMarkers = L.layerGroup().addTo(map);
+    const highlightLayer = L.layerGroup().addTo(map);
     const routeLayer = L.layerGroup().addTo(map);
+    const routeHitLayer = L.layerGroup().addTo(map);
     const arrowLayer = L.layerGroup();
     let activePoint = null;
     let pendingLocation = null;
@@ -908,6 +1328,32 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     let editorFocusTimer = null;
     let editorCloseTimer = null;
     let editorTrigger = null;
+
+    let routePreferences = normaliseRoutePreferences(config.routePreferences);
+    const routeCache = new Map();
+    let selectedSegmentKey = null;
+    let hoveredSegmentKey = null;
+    let routeJobId = 0;
+    let activeRouteAbort = null;
+    let routeProgressState = null;
+    let routeNotice = "";
+    let routeNoticeWarn = false;
+
+    const routeToolbarEl = document.getElementById("route-toolbar");
+    const routeSummaryEl = document.getElementById("route-summary");
+    const routeCancelBtn = document.getElementById("route-cancel");
+    const routeInfoToggle = document.getElementById("route-info-toggle");
+    const routePrivacyNote = document.getElementById("route-privacy-note");
+    const segmentPopoverEl = document.getElementById("segment-popover");
+    const segmentTitleEl = document.getElementById("segment-title");
+    const segmentEndpointsEl = document.getElementById("segment-endpoints");
+    const segmentDetailEl = document.getElementById("segment-detail");
+    const segmentCloseBtn = document.getElementById("segment-close");
+    const segmentRetryBtn = document.getElementById("segment-retry");
+    L.DomEvent.disableClickPropagation(routeToolbarEl);
+    L.DomEvent.disableScrollPropagation(routeToolbarEl);
+    L.DomEvent.disableClickPropagation(segmentPopoverEl);
+    L.DomEvent.disableScrollPropagation(segmentPopoverEl);
 
     const entriesEl = document.getElementById("entries");
     const summaryEl = document.getElementById("summary");
@@ -1010,30 +1456,401 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const photos = located.filter(function(point) { return point.kind !== "manual"; });
       return photos.length > 1 ? photos : located.filter(function(point) { return point.time; });
     }
-    function bearing(a, b) {
-      const toRad = Math.PI / 180;
-      const p1 = a.lat * toRad, p2 = b.lat * toRad, dl = (b.lng - a.lng) * toRad;
-      const x = Math.sin(dl) * Math.cos(p2);
-      const y = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
-      return (Math.atan2(x, y) / toRad + 360) % 360;
+    function buildSegments() {
+      const route = routePoints();
+      if (route.length < 2) return [];
+      const chunkSize = Math.max(2, Math.ceil(route.length / config.routeColors.length));
+      const segments = [];
+      for (let index = 0; index < route.length - 1; index += 1) {
+        const first = route[index], second = route[index + 1];
+        const key = segmentKeyOf(first.id, second.id);
+        const requestedMode = config.routingEnabled ? requestedSegmentMode(key, routePreferences) : "straight";
+        const cKey = routeCacheKey(key, requestedMode, first, second);
+        const straightDistanceM = haversineMeters(first, second);
+        const cachedResult = requestedMode === "straight"
+          ? {
+              segment_key: key,
+              mode: "straight",
+              effective_mode: "straight",
+              status: "straight",
+              provider: "direct",
+              points: [[first.lat, first.lng], [second.lat, second.lng]],
+              distance_m: straightDistanceM,
+              duration_s: null,
+              cached: false,
+              needs_fetch: false,
+              fallback_reason: ""
+            }
+          : (routeCache.get(cKey) || null);
+        const coords = cachedResult && Array.isArray(cachedResult.points) && cachedResult.points.length >= 2
+          ? cachedResult.points
+          : [[first.lat, first.lng], [second.lat, second.lng]];
+        const colorIndex = Math.floor(index / (chunkSize - 1));
+        segments.push({
+          index: index,
+          key: key,
+          from: first,
+          to: second,
+          color: config.routeColors[colorIndex % config.routeColors.length],
+          requestedMode: requestedMode,
+          cacheKey: cKey,
+          straightDistanceM: straightDistanceM,
+          result: cachedResult,
+          coords: coords
+        });
+      }
+      return segments;
+    }
+    function segmentLabelShort(point, fallbackIndex) {
+      const text = (point.caption || "").trim();
+      if (text) return text.length > 14 ? text.slice(0, 14) + "…" : text;
+      if (point.time) return formatTime(point.time);
+      return "第 " + String(fallbackIndex).padStart(2, "0") + " 站";
+    }
+    function buildSegmentTooltip(seg) {
+      const header = "第 " + String(seg.index + 1).padStart(2, "0") + " → " + String(seg.index + 2).padStart(2, "0") + " 站";
+      const res = seg.result;
+      if (res && res.status === "ok") {
+        const parts = [header, ROUTE_MODE_LABELS[res.effective_mode] + " " + formatDistance(res.distance_m)];
+        const dur = formatDuration(res.duration_s);
+        if (dur) parts.push(dur);
+        parts.push("点击切换");
+        return parts.join(" · ");
+      }
+      if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
+        return header + " · 正在规划" + ROUTE_MODE_LABELS[seg.requestedMode] + "路线…";
+      }
+      return header + " · 直线 " + formatDistance(seg.straightDistanceM) + " · 点击切换步行/驾车";
+    }
+    function drawSegmentHighlight(segments) {
+      highlightLayer.clearLayers();
+      segments.forEach(function(seg) {
+        if (seg.key !== selectedSegmentKey && seg.key !== hoveredSegmentKey) return;
+        L.polyline(seg.coords, {
+          color: "#9c443b",
+          weight: seg.key === selectedSegmentKey ? 10 : 8,
+          opacity: seg.key === selectedSegmentKey ? .26 : .16,
+          lineCap: "round",
+          lineJoin: "round",
+          interactive: false
+        }).addTo(highlightLayer);
+      });
+    }
+    function updateRouteToolbar(segments) {
+      const visible = config.routingEnabled && segments.length > 0;
+      routeToolbarEl.hidden = !visible;
+      if (!visible) return;
+      const summary = summarizeRouteSegments(segments);
+      const hasOverrides = Object.keys(routePreferences.segments).length > 0;
+      routeToolbarEl.querySelectorAll("[data-route-mode]").forEach(function(btn) {
+        const mode = btn.getAttribute("data-route-mode");
+        btn.setAttribute("aria-pressed", !hasOverrides && routePreferences.default_mode === mode ? "true" : "false");
+      });
+      routeCancelBtn.hidden = !routeProgressState;
+      routeSummaryEl.className = "route-summary";
+      if (routeProgressState) {
+        routeSummaryEl.classList.add("is-busy");
+        routeSummaryEl.textContent = "正在规划" + (ROUTE_MODE_LABELS[routeProgressState.mode] || "")
+          + "路线 " + routeProgressState.done + "/" + routeProgressState.total + "…";
+        return;
+      }
+      if (routeNotice) {
+        if (routeNoticeWarn) routeSummaryEl.classList.add("is-warn");
+        routeSummaryEl.textContent = routeNotice;
+        return;
+      }
+      if (summary.walkingCount === 0 && summary.drivingCount === 0 && summary.fallbackCount === 0) {
+        routeSummaryEl.textContent = "共 " + summary.totalSegments + " 段连线 · 点击任意路段可单独切换";
+        return;
+      }
+      const parts = [];
+      if (summary.mixed || hasOverrides) {
+        const modeCounts = [];
+        if (summary.walkingCount) modeCounts.push(summary.walkingCount + " 段步行");
+        if (summary.drivingCount) modeCounts.push(summary.drivingCount + " 段驾车");
+        if (summary.straightCount) modeCounts.push(summary.straightCount + " 段直线");
+        parts.push("混合路线：" + modeCounts.join(" / "));
+      } else {
+        parts.push(ROUTE_MODE_LABELS[routePreferences.default_mode] + "路线");
+      }
+      if (summary.totalDistanceM > 0) parts.push(formatDistance(summary.totalDistanceM));
+      const totalDur = formatDuration(summary.totalDurationS);
+      if (totalDur) parts.push(totalDur);
+      if (summary.fallbackCount > 0) parts.push(summary.fallbackCount + " 段保持直线");
+      routeSummaryEl.textContent = parts.join(" · ");
+    }
+    function refreshSegmentPopover(segments) {
+      if (!config.routingEnabled || !selectedSegmentKey) {
+        segmentPopoverEl.hidden = true;
+        return;
+      }
+      const seg = segments.find(function(item) { return item.key === selectedSegmentKey; });
+      if (!seg) {
+        selectedSegmentKey = null;
+        segmentPopoverEl.hidden = true;
+        return;
+      }
+      segmentTitleEl.textContent = "第 " + String(seg.index + 1).padStart(2, "0") + " → " + String(seg.index + 2).padStart(2, "0") + " 站";
+      segmentEndpointsEl.textContent = segmentLabelShort(seg.from, seg.index + 1) + " → " + segmentLabelShort(seg.to, seg.index + 2);
+      segmentPopoverEl.querySelectorAll("[data-segment-mode]").forEach(function(btn) {
+        btn.setAttribute("aria-pressed", btn.getAttribute("data-segment-mode") === seg.requestedMode ? "true" : "false");
+      });
+      segmentDetailEl.className = "segment-popover-detail";
+      segmentRetryBtn.hidden = true;
+      const res = seg.result;
+      if (seg.requestedMode === "straight") {
+        segmentDetailEl.textContent = "直线连线 · 直线距离 " + formatDistance(seg.straightDistanceM);
+      } else if (!res || res.status === "uncached") {
+        segmentDetailEl.textContent = "正在请求" + ROUTE_MODE_LABELS[seg.requestedMode] + "路线……";
+      } else if (res.status === "ok") {
+        const meta = [
+          ROUTE_MODE_LABELS[res.effective_mode] + "路线",
+          formatDistance(res.distance_m)
+        ];
+        const dur = formatDuration(res.duration_s);
+        if (dur) meta.push(dur);
+        meta.push(providerDisplayName(res.provider) + (res.cached ? " · 已缓存" : ""));
+        segmentDetailEl.textContent = meta.join(" · ");
+      } else if (res.status === "short_distance") {
+        segmentDetailEl.textContent = res.fallback_reason || ("两点距离 " + formatDistance(res.distance_m) + "，已直接连线");
+      } else {
+        segmentDetailEl.classList.add("is-warn");
+        segmentDetailEl.textContent = res.fallback_reason || "路线暂不可用，已保持直线连线";
+        if (res.fallback_reason && res.fallback_reason.indexOf("重试") !== -1) {
+          segmentRetryBtn.hidden = false;
+        }
+      }
+      segmentPopoverEl.hidden = false;
+    }
+    function openSegmentPopover(segKey) {
+      selectedSegmentKey = segKey;
+      const segments = buildSegments();
+      drawSegmentHighlight(segments);
+      refreshSegmentPopover(segments);
+    }
+    function closeSegmentPopover() {
+      if (!selectedSegmentKey) return;
+      selectedSegmentKey = null;
+      segmentPopoverEl.hidden = true;
+      drawSegmentHighlight(buildSegments());
     }
     function renderRoute() {
-      routeLayer.clearLayers(); arrowLayer.clearLayers();
-      const route = routePoints();
-      if (route.length < 2) return;
-      const chunkSize = Math.max(2, Math.ceil(route.length / config.routeColors.length));
-      for (let start = 0, colorIndex = 0; start < route.length - 1; start += chunkSize - 1, colorIndex += 1) {
-        const section = route.slice(start, Math.min(route.length, start + chunkSize));
-        L.polyline(section.map(function(point) { return [point.lat, point.lng]; }), { color: config.routeColors[colorIndex % config.routeColors.length], weight: 3, opacity: .74, lineCap: "round" }).addTo(routeLayer);
+      routeLayer.clearLayers();
+      routeHitLayer.clearLayers();
+      highlightLayer.clearLayers();
+      arrowLayer.clearLayers();
+      const segments = buildSegments();
+      if (!segments.length) {
+        routeToolbarEl.hidden = true;
+        segmentPopoverEl.hidden = true;
+        selectedSegmentKey = null;
+        return;
       }
-      const step = Math.max(1, Math.ceil((route.length - 1) / 90));
-      for (let index = 0; index < route.length - 1; index += step) {
-        const first = route[index], second = route[index + 1];
-        const midpoint = [(first.lat + second.lat) / 2, (first.lng + second.lng) / 2];
-        const angle = bearing(first, second).toFixed(2) + "deg";
-        L.marker(midpoint, { pane: "routeArrowPane", interactive: false, keyboard: false, icon: L.divIcon({ html: '<span class="route-arrow" style="--bearing:' + angle + '"></span>', className: "direction-arrow", iconSize: [12, 14], iconAnchor: [6, 7] }) }).addTo(arrowLayer);
+      segments.forEach(function(seg) {
+        const res = seg.result;
+        const effectiveMode = res ? res.effective_mode : "straight";
+        if (effectiveMode === "walking") {
+          L.polyline(seg.coords, { color: "#faf7ef", weight: 5.8, opacity: .72, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, { color: seg.color, weight: 3.4, opacity: .9, dashArray: "5 8", lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
+        } else if (effectiveMode === "driving") {
+          L.polyline(seg.coords, { color: "#faf7ef", weight: 7.2, opacity: .8, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, { color: seg.color, weight: 4.2, opacity: .9, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
+        } else if (res && res.status === "fallback") {
+          L.polyline(seg.coords, { color: seg.color, weight: 2.8, opacity: .68, dashArray: "2 6", lineCap: "round", interactive: false }).addTo(routeLayer);
+        } else if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
+          L.polyline(seg.coords, { color: seg.color, weight: 2.8, opacity: .45, dashArray: "6 6", lineCap: "round", interactive: false }).addTo(routeLayer);
+        } else {
+          L.polyline(seg.coords, { color: seg.color, weight: 3, opacity: .74, lineCap: "round", interactive: false }).addTo(routeLayer);
+        }
+        if (config.routingEnabled) {
+          const hitLine = L.polyline(seg.coords, { color: seg.color, weight: 16, opacity: 0, interactive: true }).addTo(routeHitLayer);
+          hitLine.bindTooltip(buildSegmentTooltip(seg), { sticky: true, direction: "top", opacity: .96, className: "route-tooltip" });
+          hitLine.on("mouseover", function() {
+            hoveredSegmentKey = seg.key;
+            map.getContainer().style.cursor = "pointer";
+            drawSegmentHighlight(segments);
+          });
+          hitLine.on("mouseout", function() {
+            if (hoveredSegmentKey === seg.key) hoveredSegmentKey = null;
+            map.getContainer().style.cursor = "";
+            drawSegmentHighlight(segments);
+          });
+          hitLine.on("click", function(event) {
+            L.DomEvent.stopPropagation(event);
+            openSegmentPopover(seg.key);
+          });
+        }
+      });
+      drawSegmentHighlight(segments);
+      const step = Math.max(1, Math.ceil(segments.length / 90));
+      for (let index = 0; index < segments.length; index += step) {
+        const seg = segments[index];
+        const arrowSpec = polylineMidpointAndBearing(seg.coords);
+        const angle = arrowSpec.bearing.toFixed(2) + "deg";
+        L.marker(arrowSpec.midpoint, { pane: "routeArrowPane", interactive: false, keyboard: false, icon: L.divIcon({ html: '<span class="route-arrow" style="--bearing:' + angle + '"></span>', className: "direction-arrow", iconSize: [12, 14], iconAnchor: [6, 7] }) }).addTo(arrowLayer);
       }
       syncArrowVisibility();
+      updateRouteToolbar(segments);
+      refreshSegmentPopover(segments);
+    }
+    function cancelActiveRouteFetch(noticeText) {
+      routeJobId += 1;
+      if (activeRouteAbort) {
+        activeRouteAbort.abort();
+        activeRouteAbort = null;
+      }
+      routeProgressState = null;
+      if (noticeText) {
+        routeNotice = noticeText;
+        routeNoticeWarn = false;
+      }
+      renderRoute();
+    }
+    async function saveRoutePreferences(payload) {
+      if (!config.routingEnabled) return;
+      try {
+        const response = await fetch(config.routePreferencesApi, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(Object.assign({ source: config.source }, payload))
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "保存路线偏好失败");
+        window.parent.postMessage({ type: "luminaire:journey-changed" }, window.location.origin);
+      } catch (error) {
+        routeNotice = "路线偏好保存失败：" + error.message;
+        routeNoticeWarn = true;
+        updateRouteToolbar(buildSegments());
+      }
+    }
+    async function resolveSegmentsAsync(segmentsToResolve, options) {
+      if (!config.routingEnabled || !segmentsToResolve.length) return;
+      const cacheOnly = Boolean(options && options.cacheOnly);
+      const labelMode = options && options.labelMode ? options.labelMode : segmentsToResolve[0].requestedMode;
+      const jobId = ++routeJobId;
+      if (activeRouteAbort) activeRouteAbort.abort();
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      activeRouteAbort = controller;
+      routeNotice = "";
+      routeNoticeWarn = false;
+
+      const chunks = chunkArray(segmentsToResolve, cacheOnly ? 25 : 10);
+      let completed = 0;
+      const uncachedFollowUp = [];
+      if (!cacheOnly) {
+        routeProgressState = { done: 0, total: segmentsToResolve.length, mode: labelMode };
+        updateRouteToolbar(buildSegments());
+      }
+      try {
+        for (let c = 0; c < chunks.length; c += 1) {
+          if (jobId !== routeJobId) return;
+          const chunk = chunks[c];
+          const body = {
+            source: config.source,
+            cache_only: cacheOnly,
+            segments: chunk.map(function(seg) {
+              return { from_id: seg.from.id, to_id: seg.to.id, mode: seg.requestedMode };
+            })
+          };
+          const response = await fetch(config.routeApi, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller ? controller.signal : undefined,
+            body: JSON.stringify(body)
+          });
+          const data = await response.json();
+          if (jobId !== routeJobId) return;
+          if (!response.ok) throw new Error(data.error || "路线规划请求失败");
+          const results = Array.isArray(data.results) ? data.results : [];
+          for (let i = 0; i < chunk.length; i += 1) {
+            const seg = chunk[i];
+            const res = results[i];
+            if (!res) continue;
+            if (cacheOnly && res.needs_fetch) {
+              uncachedFollowUp.push(seg);
+            } else {
+              routeCache.set(seg.cacheKey, res);
+            }
+          }
+          completed += chunk.length;
+          if (!cacheOnly) {
+            routeProgressState = { done: completed, total: segmentsToResolve.length, mode: labelMode };
+          }
+          renderRoute();
+        }
+        if (jobId !== routeJobId) return;
+        routeProgressState = null;
+        if (activeRouteAbort === controller) activeRouteAbort = null;
+        renderRoute();
+        if (cacheOnly && uncachedFollowUp.length > 0) {
+          resolveSegmentsAsync(uncachedFollowUp, { cacheOnly: false, labelMode: uncachedFollowUp[0].requestedMode });
+        }
+      } catch (error) {
+        if (error && error.name === "AbortError") return;
+        if (jobId !== routeJobId) return;
+        routeProgressState = null;
+        if (activeRouteAbort === controller) activeRouteAbort = null;
+        routeNotice = "路线规划请求中断：" + (error && error.message ? error.message : "请检查网络后重试");
+        routeNoticeWarn = true;
+        renderRoute();
+      }
+    }
+    function hydrateActiveRoutes(preferCacheFirst) {
+      if (!config.routingEnabled) return;
+      const needed = buildSegments().filter(function(seg) {
+        return seg.requestedMode !== "straight" && !seg.result;
+      });
+      if (!needed.length) return;
+      resolveSegmentsAsync(needed, { cacheOnly: Boolean(preferCacheFirst), labelMode: needed[0].requestedMode });
+    }
+    function setGlobalRouteMode(mode) {
+      if (!config.routingEnabled) return;
+      routeJobId += 1;
+      if (activeRouteAbort) {
+        activeRouteAbort.abort();
+        activeRouteAbort = null;
+      }
+      routeProgressState = null;
+      routeNotice = "";
+      routeNoticeWarn = false;
+      routePreferences = { default_mode: mode, segments: {} };
+      saveRoutePreferences({ default_mode: mode, reset_segments: true });
+      renderRoute();
+      if (mode !== "straight") {
+        const needed = buildSegments().filter(function(seg) { return !seg.result; });
+        if (needed.length) resolveSegmentsAsync(needed, { cacheOnly: false, labelMode: mode });
+      }
+    }
+    function setSingleSegmentMode(segKey, mode, forceRetry) {
+      if (!config.routingEnabled || !segKey) return;
+      const nextSegments = Object.assign({}, routePreferences.segments);
+      if (mode === routePreferences.default_mode) delete nextSegments[segKey];
+      else nextSegments[segKey] = mode;
+      routePreferences = normaliseRoutePreferences({
+        default_mode: routePreferences.default_mode,
+        segments: nextSegments
+      });
+      routeNotice = "";
+      routeNoticeWarn = false;
+      if (forceRetry) {
+        const current = buildSegments().find(function(seg) { return seg.key === segKey; });
+        if (current) routeCache.delete(current.cacheKey);
+      }
+      saveRoutePreferences({ segments: { [segKey]: mode } });
+      renderRoute();
+      if (mode !== "straight") {
+        const allSegments = buildSegments();
+        const target = allSegments.find(function(seg) { return seg.key === segKey; });
+        const pendingOthers = allSegments.filter(function(seg) {
+          return seg.key !== segKey && seg.requestedMode !== "straight" && !seg.result;
+        });
+        const queue = [];
+        if (target && (!target.result || forceRetry)) queue.push(target);
+        pendingOthers.forEach(function(seg) { queue.push(seg); });
+        if (queue.length) {
+          resolveSegmentsAsync(queue, { cacheOnly: false, labelMode: mode });
+        }
+      }
     }
     function syncArrowVisibility() {
       const shouldShow = map.getZoom() >= 17;
@@ -1182,7 +1999,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           editorTitle.textContent = "为照片补一行字";
           statusEl.textContent = "位置已保存；还可以继续写下当时的话";
         }
-        renderMarkers(); renderRoute(); renderEntries();
+        renderMarkers(); renderRoute(); renderEntries(); hydrateActiveRoutes(true);
         window.parent.postMessage({ type: "luminaire:journey-changed" }, window.location.origin);
       } catch (error) {
         if (activePoint === point) statusEl.textContent = error.message;
@@ -1211,7 +2028,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           activePoint = points[points.length - 1];
         }
         points.sort(function(a, b) { return (a.time || "9999").localeCompare(b.time || "9999"); });
-        renderMarkers(); renderRoute(); renderEntries();
+        renderMarkers(); renderRoute(); renderEntries(); hydrateActiveRoutes(true);
         statusEl.textContent = "已收进旅记";
         window.parent.postMessage({ type: "luminaire:journey-changed" }, window.location.origin);
         window.setTimeout(closeEditor, 650);
@@ -1226,7 +2043,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "移除失败");
         points = points.filter(function(point) { return point.id !== activePoint.id; });
-        renderMarkers(); renderRoute(); closeEditor();
+        renderMarkers(); renderRoute(); closeEditor(); hydrateActiveRoutes(true);
         window.parent.postMessage({ type: "luminaire:journey-changed" }, window.location.origin);
       } catch (error) { statusEl.textContent = error.message; }
       finally { deleteButton.disabled = false; }
@@ -1238,17 +2055,52 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       map.fitBounds(L.latLngBounds(located.map(function(point) { return [point.lat, point.lng]; })), { padding: [38, 38], maxZoom: 14 });
     }
 
-    renderMarkers(); renderRoute(); renderEntries(); fitJourney();
+    renderMarkers(); renderRoute(); renderEntries(); fitJourney(); hydrateActiveRoutes(true);
     map.on("zoomend", syncArrowVisibility);
     map.on("click", function(event) {
       if (activePoint && !isLocated(activePoint)) placeUnlocatedPhoto(activePoint, event.latlng);
-      else openNew(event.latlng);
+      else {
+        closeSegmentPopover();
+        openNew(event.latlng);
+      }
     });
+    routeToolbarEl.querySelectorAll("[data-route-mode]").forEach(function(btn) {
+      btn.addEventListener("click", function() {
+        setGlobalRouteMode(btn.getAttribute("data-route-mode"));
+      });
+    });
+    routeCancelBtn.addEventListener("click", function() {
+      cancelActiveRouteFetch("已停止路线规划，其余路段暂保持直线");
+    });
+    routeInfoToggle.addEventListener("click", function() {
+      const nextHidden = !routePrivacyNote.hidden;
+      routePrivacyNote.hidden = nextHidden;
+      routeInfoToggle.setAttribute("aria-expanded", nextHidden ? "false" : "true");
+    });
+    segmentPopoverEl.querySelectorAll("[data-segment-mode]").forEach(function(btn) {
+      btn.addEventListener("click", function() {
+        if (selectedSegmentKey) setSingleSegmentMode(selectedSegmentKey, btn.getAttribute("data-segment-mode"), false);
+      });
+    });
+    segmentRetryBtn.addEventListener("click", function() {
+      if (!selectedSegmentKey) return;
+      const current = buildSegments().find(function(seg) { return seg.key === selectedSegmentKey; });
+      if (current && current.requestedMode !== "straight") {
+        setSingleSegmentMode(selectedSegmentKey, current.requestedMode, true);
+      }
+    });
+    segmentCloseBtn.addEventListener("click", closeSegmentPopover);
     document.getElementById("editor-close").addEventListener("click", closeEditor);
     document.getElementById("cancel-entry").addEventListener("click", closeEditor);
     document.addEventListener("keydown", function(event) {
-      if (event.key !== "Escape" || !editor.classList.contains("open") || lightbox.open) return;
-      event.preventDefault(); closeEditor();
+      if (event.key !== "Escape" || lightbox.open) return;
+      if (editor.classList.contains("open")) {
+        event.preventDefault(); closeEditor();
+        return;
+      }
+      if (!segmentPopoverEl.hidden) {
+        event.preventDefault(); closeSegmentPopover();
+      }
     });
     document.getElementById("delete-entry").addEventListener("click", removeEntry);
     editor.addEventListener("submit", saveEntry);

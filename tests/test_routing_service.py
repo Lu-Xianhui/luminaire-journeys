@@ -1,0 +1,387 @@
+"""步行/驾车路径规划服务单元测试。"""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+import requests
+
+from app.services.coordinate import gcj02_to_wgs84, wgs84_to_gcj02
+from app.services.routing_service import (
+    AMAP_DRIVING_URL,
+    AMAP_WALKING_URL,
+    MAX_BATCH_SEGMENTS,
+    MAX_SIMPLIFIED_POINTS,
+    _simplify_polyline,
+    haversine_meters,
+    is_amap_mainland_china,
+    resolve_provider_chain,
+    resolve_route_segments,
+    route_segment,
+)
+
+
+def _mock_response(payload: dict, status_code: int = 200):
+    resp = MagicMock()
+    resp.status_code = status_code
+    resp.json.return_value = payload
+    if status_code >= 400:
+        resp.raise_for_status.side_effect = requests.HTTPError(f"HTTP {status_code}")
+    else:
+        resp.raise_for_status.return_value = None
+    return resp
+
+
+@pytest.mark.parametrize(
+    ("lat", "lng", "expected"),
+    [
+        (39.9042, 116.4074, True),   # 北京
+        (31.2304, 121.4737, True),   # 上海
+        (30.5728, 104.0668, True),   # 成都
+        (23.1291, 113.2644, True),   # 广州
+        (18.2528, 109.5119, True),   # 三亚
+        (22.2930, 114.1690, False),  # 香港（走原生 WGS-84 OSRM 优先）
+        (22.1987, 113.5439, False),  # 澳门
+        (25.0330, 121.5654, False),  # 台北
+        (35.0116, 135.7681, False),  # 京都
+        (37.5665, 126.9780, False),  # 首尔
+        (48.8566, 2.3522, False),    # 巴黎
+    ],
+)
+def test_mainland_china_detection_excludes_overseas_and_hk_macau(lat, lng, expected):
+    assert is_amap_mainland_china(lat, lng) is expected
+
+
+def test_provider_chain_respects_region_and_config():
+    # 中国大陆 + 有高德 Key -> 优先高德，回退 OSRM
+    assert resolve_provider_chain(
+        39.9042, 116.4074, 39.9163, 116.3972, provider="auto", amap_api_key="k"
+    ) == ("amap", "osrm")
+    # 中国大陆 + 无高德 Key -> 直接 OSRM
+    assert resolve_provider_chain(
+        39.9042, 116.4074, 39.9163, 116.3972, provider="auto", amap_api_key=""
+    ) == ("osrm",)
+    # 日本京都 + 有高德 Key -> 直接 OSRM
+    assert resolve_provider_chain(
+        35.0116, 135.7681, 34.9949, 135.7850, provider="auto", amap_api_key="k"
+    ) == ("osrm",)
+    # 香港 + 有高德 Key -> 优先 OSRM，回退高德
+    assert resolve_provider_chain(
+        22.2800, 114.1588, 22.2930, 114.1690, provider="auto", amap_api_key="k"
+    ) == ("osrm", "amap")
+    # 强制 amap 但无 Key -> 空链
+    assert resolve_provider_chain(
+        39.9042, 116.4074, 39.9163, 116.3972, provider="amap", amap_api_key=""
+    ) == ()
+    # 强制 osrm
+    assert resolve_provider_chain(
+        39.9042, 116.4074, 39.9163, 116.3972, provider="osrm", amap_api_key="k"
+    ) == ("osrm",)
+
+
+def test_amap_walking_converts_wgs84_to_gcj02_and_back_and_caches(tmp_path: Path, monkeypatch):
+    start_wgs = (39.9042, 116.4074)
+    mid_wgs = (39.9100, 116.4020)
+    end_wgs = (39.9163, 116.3972)
+
+    s_gcj = wgs84_to_gcj02(*start_wgs)
+    m_gcj = wgs84_to_gcj02(*mid_wgs)
+    e_gcj = wgs84_to_gcj02(*end_wgs)
+    calls = []
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        calls.append((url, params))
+        return _mock_response(
+            {
+                "status": "1",
+                "route": {
+                    "paths": [
+                        {
+                            "distance": "1850",
+                            "duration": "1480",
+                            "steps": [
+                                {"polyline": f"{s_gcj[1]:.6f},{s_gcj[0]:.6f};{m_gcj[1]:.6f},{m_gcj[0]:.6f}"},
+                                {"polyline": f"{m_gcj[1]:.6f},{m_gcj[0]:.6f};{e_gcj[1]:.6f},{e_gcj[0]:.6f}"},
+                            ],
+                        }
+                    ]
+                },
+            }
+        )
+
+    monkeypatch.setattr("app.services.routing_service.requests.get", fake_get)
+    first = route_segment(
+        start_wgs[0],
+        start_wgs[1],
+        end_wgs[0],
+        end_wgs[1],
+        "walking",
+        cache_dir=tmp_path,
+        amap_api_key="test-amap-key",
+    )
+
+    assert len(calls) == 1
+    assert calls[0][0] == AMAP_WALKING_URL
+    assert calls[0][1]["origin"] == f"{s_gcj[1]:.6f},{s_gcj[0]:.6f}"
+    assert calls[0][1]["destination"] == f"{e_gcj[1]:.6f},{e_gcj[0]:.6f}"
+    assert first["status"] == "ok"
+    assert first["provider"] == "amap"
+    assert first["effective_mode"] == "walking"
+    assert first["distance_m"] == 1850.0
+    assert first["duration_s"] == 1480.0
+    assert first["cached"] is False
+    # 转回 WGS-84 后与原始坐标高度贴合（误差在数十米以内）
+    assert haversine_meters(first["points"][0][0], first["points"][0][1], *start_wgs) < 15.0
+    assert haversine_meters(first["points"][1][0], first["points"][1][1], *mid_wgs) < 15.0
+    assert haversine_meters(first["points"][-1][0], first["points"][-1][1], *end_wgs) < 15.0
+
+    # 第二次相同请求应命中磁盘缓存且不触发网络请求
+    second = route_segment(
+        start_wgs[0],
+        start_wgs[1],
+        end_wgs[0],
+        end_wgs[1],
+        "walking",
+        cache_dir=tmp_path,
+        amap_api_key="test-amap-key",
+    )
+    assert len(calls) == 1
+    assert second["status"] == "ok"
+    assert second["cached"] is True
+    assert second["points"] == first["points"]
+
+
+def test_amap_failure_falls_back_to_osrm_and_does_not_cache_errors(tmp_path: Path, monkeypatch):
+    calls = []
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        calls.append(url)
+        if url == AMAP_DRIVING_URL:
+            return _mock_response({"status": "0", "info": "DAILY_QUERY_OVER_LIMIT", "infocode": "10003"})
+        return _mock_response(
+            {
+                "code": "Ok",
+                "routes": [
+                    {
+                        "distance": 4200.5,
+                        "duration": 610.0,
+                        "geometry": {
+                            "type": "LineString",
+                            "coordinates": [
+                                [116.4074, 39.9042],
+                                [116.4150, 39.9100],
+                                [116.4270, 39.9210],
+                            ],
+                        },
+                    }
+                ],
+            }
+        )
+
+    monkeypatch.setattr("app.services.routing_service.requests.get", fake_get)
+    result = route_segment(
+        39.9042,
+        116.4074,
+        39.9210,
+        116.4270,
+        "driving",
+        cache_dir=tmp_path,
+        amap_api_key="over-quota-key",
+    )
+
+    assert len(calls) == 2
+    assert calls[0] == AMAP_DRIVING_URL
+    assert "/route/v1/driving/" in calls[1]
+    assert result["status"] == "ok"
+    assert result["provider"] == "osrm"
+    assert result["effective_mode"] == "driving"
+    assert result["points"][0] == [39.9042, 116.4074]
+    assert result["points"][-1] == [39.921, 116.427]
+
+
+def test_osrm_overseas_walking_flips_geojson_and_handles_no_route(tmp_path: Path, monkeypatch):
+    seen_urls = []
+
+    def fake_ok(url, params=None, headers=None, timeout=None):
+        seen_urls.append(url)
+        return _mock_response(
+            {
+                "code": "Ok",
+                "routes": [
+                    {
+                        "distance": 2350.0,
+                        "duration": 1820.0,
+                        "geometry": {
+                            "type": "LineString",
+                            "coordinates": [
+                                [135.7681, 35.0116],
+                                [135.7760, 35.0040],
+                                [135.7850, 34.9949],
+                            ],
+                        },
+                    }
+                ],
+            }
+        )
+
+    monkeypatch.setattr("app.services.routing_service.requests.get", fake_ok)
+    ok = route_segment(
+        35.0116,
+        135.7681,
+        34.9949,
+        135.7850,
+        "walking",
+        cache_dir=tmp_path,
+        amap_api_key="should-not-use-in-japan",
+    )
+    assert len(seen_urls) == 1
+    assert "/route/v1/foot/" in seen_urls[0]
+    assert ok["provider"] == "osrm"
+    assert ok["points"] == [[35.0116, 135.7681], [35.004, 135.776], [34.9949, 135.785]]
+
+    # 跨海无路线应返回温和回退提示且不抛异常
+    monkeypatch.setattr(
+        "app.services.routing_service.requests.get",
+        lambda *args, **kwargs: _mock_response({"code": "NoRoute"}, status_code=400),
+    )
+    no_route = route_segment(
+        35.0116, 135.7681, 26.2124, 127.6809, "driving", cache_dir=tmp_path
+    )
+    assert no_route["status"] == "fallback"
+    assert no_route["effective_mode"] == "straight"
+    assert "暂无可用" in no_route["fallback_reason"]
+    assert list(tmp_path.glob("*.json"))  # 仅保留成功路线缓存，不缓存失败
+
+
+def test_distance_guardrails_and_straight_mode_never_call_network(tmp_path: Path, monkeypatch):
+    def must_not_call(*_args, **_kwargs):
+        raise AssertionError("不应触发网络请求")
+
+    monkeypatch.setattr("app.services.routing_service.requests.get", must_not_call)
+
+    straight = route_segment(35.0, 135.0, 35.1, 135.1, "straight", cache_dir=tmp_path)
+    assert straight["status"] == "straight"
+    assert straight["effective_mode"] == "straight"
+
+    short = route_segment(35.00000, 135.00000, 35.00005, 135.00005, "walking", cache_dir=tmp_path)
+    assert short["status"] == "short_distance"
+    assert short["effective_mode"] == "straight"
+
+    too_far_walk = route_segment(31.2304, 121.4737, 39.9042, 116.4074, "walking", cache_dir=tmp_path)
+    assert too_far_walk["status"] == "fallback"
+    assert "80 公里" in too_far_walk["fallback_reason"]
+
+    too_far_drive = route_segment(35.6762, 139.6503, 40.7128, -74.0060, "driving", cache_dir=tmp_path)
+    assert too_far_drive["status"] == "fallback"
+    assert "驾车路线已保持直线" in too_far_drive["fallback_reason"]
+
+
+def test_cache_only_and_corrupt_cache_recovery(tmp_path: Path, monkeypatch):
+    calls = []
+
+    def fake_get(*_args, **_kwargs):
+        calls.append(1)
+        return _mock_response(
+            {
+                "code": "Ok",
+                "routes": [
+                    {
+                        "distance": 1200.0,
+                        "duration": 900.0,
+                        "geometry": {
+                            "type": "LineString",
+                            "coordinates": [[135.7681, 35.0116], [135.775, 35.005], [135.785, 34.9949]],
+                        },
+                    }
+                ],
+            }
+        )
+
+    monkeypatch.setattr("app.services.routing_service.requests.get", fake_get)
+
+    miss = route_segment(35.0116, 135.7681, 34.9949, 135.785, "walking", cache_dir=tmp_path, cache_only=True)
+    assert miss["status"] == "uncached"
+    assert miss["needs_fetch"] is True
+    assert len(calls) == 0
+
+    fetched = route_segment(35.0116, 135.7681, 34.9949, 135.785, "walking", cache_dir=tmp_path)
+    assert fetched["status"] == "ok" and len(calls) == 1
+
+    hit = route_segment(35.0116, 135.7681, 34.9949, 135.785, "walking", cache_dir=tmp_path, cache_only=True)
+    assert hit["status"] == "ok" and hit["cached"] is True and hit["needs_fetch"] is False
+    assert len(calls) == 1
+
+    # 破坏缓存文件后应自动重拉而不崩溃
+    cache_file = next(tmp_path.glob("*.json"))
+    cache_file.write_text("{corrupt", encoding="utf-8")
+    recovered = route_segment(35.0116, 135.7681, 34.9949, 135.785, "walking", cache_dir=tmp_path)
+    assert recovered["status"] == "ok" and len(calls) == 2
+
+
+def test_network_error_is_not_cached_so_retry_can_succeed(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(
+        "app.services.routing_service.requests.get",
+        MagicMock(side_effect=requests.Timeout("timeout")),
+    )
+    failed = route_segment(35.0116, 135.7681, 34.9949, 135.785, "walking", cache_dir=tmp_path)
+    assert failed["status"] == "fallback"
+    assert "重试" in failed["fallback_reason"]
+    assert list(tmp_path.glob("*.json")) == []
+
+
+def test_batch_deduplicates_and_enforces_limits(tmp_path: Path, monkeypatch):
+    calls = []
+
+    def fake_get(*_args, **_kwargs):
+        calls.append(1)
+        return _mock_response(
+            {
+                "code": "Ok",
+                "routes": [
+                    {
+                        "distance": 1500.0,
+                        "duration": 1100.0,
+                        "geometry": {
+                            "type": "LineString",
+                            "coordinates": [[135.7681, 35.0116], [135.785, 34.9949]],
+                        },
+                    }
+                ],
+            }
+        )
+
+    monkeypatch.setattr("app.services.routing_service.requests.get", fake_get)
+    results = resolve_route_segments(
+        [
+            {"segment_key": "a-->b", "start_lat": 35.0116, "start_lng": 135.7681, "end_lat": 34.9949, "end_lng": 135.785, "mode": "walking"},
+            {"segment_key": "c-->d", "start_lat": 35.0116, "start_lng": 135.7681, "end_lat": 34.9949, "end_lng": 135.785, "mode": "walking"},
+        ],
+        cache_dir=tmp_path,
+    )
+    assert len(calls) == 1
+    assert [item["segment_key"] for item in results] == ["a-->b", "c-->d"]
+    assert all(item["status"] == "ok" for item in results)
+
+    with pytest.raises(ValueError):
+        resolve_route_segments(
+            [
+                {"segment_key": f"p{i}-->p{i+1}", "start_lat": 35.0, "start_lng": 135.0, "end_lat": 35.01, "end_lng": 135.01, "mode": "straight"}
+                for i in range(MAX_BATCH_SEGMENTS + 1)
+            ],
+            cache_dir=tmp_path,
+        )
+
+
+def test_simplify_polyline_caps_point_count_and_preserves_endpoints():
+    dense = [
+        [35.0 + i * 0.0005, 135.0 + math.sin(i / 8.0) * 0.01]
+        for i in range(1500)
+    ]
+    simplified = _simplify_polyline(dense, tolerance=0.00003, max_points=MAX_SIMPLIFIED_POINTS)
+    assert len(simplified) <= MAX_SIMPLIFIED_POINTS
+    assert len(simplified) >= 10
+    assert simplified[0] == dense[0]
+    assert simplified[-1] == dense[-1]

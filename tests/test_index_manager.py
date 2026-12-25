@@ -13,6 +13,8 @@ from app.services.index_manager import (
     upsert_journeys,
     update_entry,
     update_journey,
+    update_journey_route_preferences,
+    delete_entry,
 )
 
 
@@ -151,3 +153,56 @@ class TestIndexManager:
         assert add_journey(tmp_path, "同一旅程", [{"path": "two.jpg"}], origin="upload") == jid
         paths = [item["path"] for item in get_journey(tmp_path, jid)["photos"]]
         assert paths == ["one.jpg", "two.jpg"]
+
+    def test_route_preferences_persist_across_rescan_and_prune_on_delete(self, tmp_path: Path):
+        jid = add_journey(
+            tmp_path,
+            "江南漫步",
+            [
+                {"path": "a.jpg", "lat": 30.25, "lng": 120.15},
+                {"path": "b.jpg", "lat": 30.26, "lng": 120.16},
+            ],
+        )
+        journey = get_journey(tmp_path, jid)
+        assert journey["route_preferences"] == {"default_mode": "straight", "segments": {}}
+        first_id, second_id = journey["photos"][0]["id"], journey["photos"][1]["id"]
+        seg_key = f"{first_id}-->{second_id}"
+
+        saved = update_journey_route_preferences(
+            tmp_path,
+            jid,
+            default_mode="walking",
+            segment_updates={seg_key: "driving"},
+        )
+        assert saved == {"default_mode": "walking", "segments": {seg_key: "driving"}}
+
+        # 与默认模式一致的单段覆盖应被自动折叠清理
+        folded = update_journey_route_preferences(
+            tmp_path, jid, segment_updates={seg_key: "walking"}
+        )
+        assert folded == {"default_mode": "walking", "segments": {}}
+
+        update_journey_route_preferences(tmp_path, jid, segment_updates={seg_key: "driving"})
+        # 重新扫描同一旅程时不应丢失已保存的路线偏好
+        add_journey(
+            tmp_path,
+            "江南漫步",
+            [
+                {"path": "a.jpg", "lat": 30.25, "lng": 120.15},
+                {"path": "b.jpg", "lat": 30.26, "lng": 120.16},
+            ],
+        )
+        assert get_journey(tmp_path, jid)["route_preferences"] == {
+            "default_mode": "walking",
+            "segments": {seg_key: "driving"},
+        }
+
+        # 删除条目时应清理引用该条目的单段覆盖
+        assert delete_entry(tmp_path, jid, second_id) is True
+        assert get_journey(tmp_path, jid)["route_preferences"]["segments"] == {}
+
+        # 非法模式或键名应报错
+        with pytest.raises(ValueError):
+            update_journey_route_preferences(tmp_path, jid, default_mode="flying")
+        with pytest.raises(ValueError):
+            update_journey_route_preferences(tmp_path, jid, segment_updates={"bad": "walking"})
