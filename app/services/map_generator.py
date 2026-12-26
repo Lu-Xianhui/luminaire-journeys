@@ -139,11 +139,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       --vermilion: #9c443b;
       --pine: #31594f;
       --indigo: #496174;
-      --route-straight: #6b4c35;
-      --route-walk: #be342b;
-      --route-cycle: #b86214;
+      --route-straight: #715b51;
+      --route-walk: #c9454c;
+      --route-cycle: #c17e12;
       --route-transit: #146c56;
-      --route-drive: #1b4d89;
+      --route-drive: #296ab2;
       --shadow: 0 18px 48px rgba(39, 31, 22, .18);
       --font-journal: "Book Antiqua", "Palatino Linotype", "Garamond", "FangSong", "STFangsong", "Kaiti SC", "KaiTi", serif;
       --font-round: "Monotype Corsiva", "Gabriola", "French Script MT", "Garamond", "Palatino Linotype", "STKaiti", "KaiTi", serif;
@@ -809,12 +809,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .route-btn[aria-pressed="true"] .route-swatch { border-top-color: #fffaf0; }
     .route-btn[data-route-mode="walking"][aria-pressed="true"],
     .route-btn[data-segment-mode="walking"][aria-pressed="true"] {
-      background: #cf2e24;
+      background: #ba3742;
       box-shadow: 0 2px 8px rgba(190, 52, 43, .36), inset 0 1px rgba(255, 255, 255, .25);
     }
     .route-btn[data-route-mode="cycling"][aria-pressed="true"],
     .route-btn[data-segment-mode="cycling"][aria-pressed="true"] {
-      background: #c26916;
+      background: #985f06;
       box-shadow: 0 2px 8px rgba(184, 98, 20, .34), inset 0 1px rgba(255, 255, 255, .25);
     }
     .route-btn[data-route-mode="transit"][aria-pressed="true"],
@@ -824,7 +824,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     .route-btn[data-route-mode="driving"][aria-pressed="true"],
     .route-btn[data-segment-mode="driving"][aria-pressed="true"] {
-      background: #1458b3;
+      background: #205da3;
       box-shadow: 0 2px 8px rgba(20, 88, 179, .36), inset 0 1px rgba(255, 255, 255, .25);
     }
     .route-btn:disabled { opacity: .55; cursor: wait; }
@@ -1800,33 +1800,32 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         mixed: Object.keys(requestedModes).length > 1
       };
     }
-    // 各交通方式同色系时间顺序色阶（由浅明→深沉表达先→后，且各方式色相严格区隔）
+    // 同种方式只做小幅明暗过渡。直线用低饱和灰褐，给骑行保留明亮的琥珀色。
     const ROUTE_MODE_RAMPS = {
       straight: [
-        { t: 0.00, rgb: [166, 122, 82] },
-        { t: 0.50, rgb: [122, 77, 50] },
-        { t: 1.00, rgb: [78, 46, 30] }
+        { t: 0.00, rgb: [125, 103, 93] },
+        { t: 0.50, rgb: [113, 91, 81] },
+        { t: 1.00, rgb: [101, 79, 69] }
       ],
       walking: [
-        { t: 0.00, rgb: [232, 102, 74] },
-        { t: 0.34, rgb: [206, 58, 46] },
-        { t: 0.68, rgb: [164, 34, 52] },
-        { t: 1.00, rgb: [108, 24, 56] }
+        { t: 0.00, rgb: [213, 84, 88] },
+        { t: 0.50, rgb: [201, 69, 76] },
+        { t: 1.00, rgb: [186, 55, 66] }
       ],
       cycling: [
-        { t: 0.00, rgb: [226, 146, 34] },
-        { t: 0.50, rgb: [188, 98, 20] },
-        { t: 1.00, rgb: [128, 60, 14] }
+        { t: 0.00, rgb: [205, 139, 25] },
+        { t: 0.50, rgb: [193, 126, 18] },
+        { t: 1.00, rgb: [181, 113, 11] }
       ],
       transit: [
-        { t: 0.00, rgb: [40, 150, 120] },
+        { t: 0.00, rgb: [31, 121, 96] },
         { t: 0.50, rgb: [20, 108, 86] },
-        { t: 1.00, rgb: [14, 71, 60] }
+        { t: 1.00, rgb: [15, 95, 76] }
       ],
       driving: [
-        { t: 0.00, rgb: [48, 126, 214] },
-        { t: 0.50, rgb: [27, 77, 137] },
-        { t: 1.00, rgb: [19, 43, 94] }
+        { t: 0.00, rgb: [50, 119, 193] },
+        { t: 0.50, rgb: [41, 106, 178] },
+        { t: 1.00, rgb: [32, 93, 163] }
       ]
     };
     function routeSegmentColor(mode, t) {
@@ -3237,7 +3236,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const res = seg.result;
       const effectiveMode = res ? res.effective_mode : "straight";
       const lineCoords = seg.displayCoords || seg.coords;
-      const activeTone = brightenHex(seg.routeColor || routeSegmentColor(effectiveMode, 0.45), isSelected ? 0.2 : 0.12);
+      const activeTone = brightenHex(seg.routeColor || routeSegmentColor(effectiveMode, 0.45), isSelected ? .08 : .05);
       const opts = { pane: "routeActivePane", renderer: routeActiveRenderer, lineCap: "round", lineJoin: "round", interactive: false };
       // 克制的纸面墨线提亮：不加霓虹外发光，只保持细影+白边并沿原色阶提亮
       if (effectiveMode === "transit") {
@@ -3264,7 +3263,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       } else if (res && res.status === "fallback") {
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 8.6 : 8.0, opacity: .20 })).addTo(highlightLayer);
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.2 : 6.8, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: "#d64536", weight: isSelected ? 4.2 : 3.8, opacity: 1, dashArray: "4 7" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 4.2 : 3.8, opacity: 1, dashArray: "4 7" })).addTo(highlightLayer);
       } else if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 8.4 : 7.8, opacity: .18 })).addTo(highlightLayer);
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.0 : 6.6, opacity: 1 })).addTo(highlightLayer);
@@ -3285,7 +3284,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const active = marker.segmentKey === selectedSegmentKey || marker.segmentKey === hoveredSegmentKey;
         marker.setOpacity(faded && !active ? .32 : 1);
         const el = marker.getElement();
-        el.style.setProperty("--stop-ink", active ? brightenHex(marker.routeTone, .14) : marker.routeTone);
+        el.style.setProperty("--stop-ink", active ? brightenHex(marker.routeTone, .08) : marker.routeTone);
       });
       let hoveredSeg = null;
       let selectedSeg = null;
@@ -3591,10 +3590,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       if (mapEl) mapEl.classList.toggle("is-waypoint-editing", waypointEditMode);
     }
     function waypointAccentForMode(mode) {
-      if (mode === "driving") return "#1458b3";
-      if (mode === "cycling") return "#c26916";
-      if (mode === "walking") return "#be342b";
-      return "#31594f";
+      return routeSegmentColor(mode, .5);
     }
     function renderSegmentWaypoints(segments) {
       waypointLayer.clearLayers();
@@ -3806,7 +3802,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 3.4, opacity: .92, dashArray: "3 5" })).addTo(routeLayer);
         } else if (res && res.status === "fallback") {
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.4, opacity: .88 })).addTo(routeLayer);
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#a84438", weight: 3.4, opacity: .9, dashArray: "3 7" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 3.4, opacity: .9, dashArray: "3 7" })).addTo(routeLayer);
         } else if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.0, opacity: .75 })).addTo(routeLayer);
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 3.2, opacity: .55, dashArray: "6 6" })).addTo(routeLayer);
