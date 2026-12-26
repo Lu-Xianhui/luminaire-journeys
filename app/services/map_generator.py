@@ -936,11 +936,42 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       line-height: 1.55;
     }
     .segment-popover-detail.is-warn { color: var(--vermilion); }
+    .segment-popover-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(91, 75, 58, .12);
+    }
     .segment-popover-foot {
-      margin: 6px 0 0;
+      margin: 0;
       color: var(--muted);
       font-size: 11px;
       line-height: 1.45;
+    }
+    .segment-confirm-btn {
+      flex: none;
+      min-height: 28px;
+      padding: 4px 14px;
+      border: 1px solid var(--vermilion);
+      border-radius: 3px;
+      color: #fffaf0;
+      background: var(--vermilion);
+      font-size: 12px;
+      letter-spacing: .06em;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(156, 68, 59, .22);
+      transition: transform .16s ease, background .18s ease, border-color .18s ease, filter .18s ease;
+    }
+    .segment-confirm-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .segment-confirm-btn:focus-visible { outline: 2px solid var(--vermilion); outline-offset: 2px; }
+    .segment-confirm-btn.is-confirmed {
+      border-color: var(--pine);
+      background: var(--pine);
+      box-shadow: 0 2px 6px rgba(49, 89, 79, .26);
     }
     .leaflet-tooltip.route-tooltip {
       width: max-content;
@@ -1055,7 +1086,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             <button class="route-mini-btn" id="segment-retry" type="button" hidden>重试</button>
           </div>
           <p class="segment-popover-detail" id="segment-detail" role="status"></p>
-          <p class="segment-popover-foot">可单独调整此段连线，不影响其余路段；结果自动缓存在本机。</p>
+          <div class="segment-popover-actions">
+            <p class="segment-popover-foot" id="segment-save-hint">可单独调整此段，更改自动保存在本机</p>
+            <button class="segment-confirm-btn" id="segment-confirm" type="button">确认</button>
+          </div>
         </div>
         <div class="route-toolbar" id="route-toolbar" role="region" aria-label="照片路线规划" hidden>
           <div class="route-toolbar-row">
@@ -2204,6 +2238,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const segmentDetailEl = document.getElementById("segment-detail");
     const segmentCloseBtn = document.getElementById("segment-close");
     const segmentRetryBtn = document.getElementById("segment-retry");
+    const segmentConfirmBtn = document.getElementById("segment-confirm");
+    const segmentSaveHintEl = document.getElementById("segment-save-hint");
+    let segmentConfirmTimer = null;
     L.DomEvent.disableClickPropagation(routeToolbarEl);
     L.DomEvent.disableScrollPropagation(routeToolbarEl);
     L.DomEvent.disableClickPropagation(segmentPopoverEl);
@@ -2562,17 +2599,52 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       }
       segmentPopoverEl.hidden = false;
     }
+    function resetSegmentConfirmState() {
+      if (segmentConfirmTimer !== null) {
+        window.clearTimeout(segmentConfirmTimer);
+        segmentConfirmTimer = null;
+      }
+      if (segmentConfirmBtn) {
+        segmentConfirmBtn.classList.remove("is-confirmed");
+        segmentConfirmBtn.textContent = "确认";
+      }
+      if (segmentSaveHintEl) {
+        segmentSaveHintEl.textContent = "可单独调整此段，更改自动保存在本机";
+      }
+    }
     function openSegmentPopover(segKey) {
+      resetSegmentConfirmState();
       selectedSegmentKey = segKey;
       const segments = buildSegments();
       drawSegmentHighlight(segments);
       refreshSegmentPopover(segments);
     }
     function closeSegmentPopover() {
+      resetSegmentConfirmState();
       if (!selectedSegmentKey) return;
       selectedSegmentKey = null;
       segmentPopoverEl.hidden = true;
       drawSegmentHighlight(buildSegments());
+    }
+    function confirmSegmentPopover() {
+      if (!selectedSegmentKey) return;
+      if (routeNoticeWarn) {
+        const current = buildSegments().find(function(seg) { return seg.key === selectedSegmentKey; });
+        if (current) saveRoutePreferences({ segments: { [current.key]: current.requestedMode } });
+      }
+      if (segmentConfirmBtn) {
+        segmentConfirmBtn.classList.add("is-confirmed");
+        segmentConfirmBtn.textContent = "已保存";
+      }
+      if (segmentSaveHintEl) {
+        segmentSaveHintEl.textContent = "已确认保存至本机";
+      }
+      if (segmentConfirmTimer !== null) window.clearTimeout(segmentConfirmTimer);
+      const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320;
+      segmentConfirmTimer = window.setTimeout(function() {
+        segmentConfirmTimer = null;
+        closeSegmentPopover();
+      }, delay);
     }
     function renderRoute() {
       routeLayer.clearLayers();
@@ -3096,6 +3168,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       }
     });
     segmentCloseBtn.addEventListener("click", closeSegmentPopover);
+    segmentConfirmBtn.addEventListener("click", confirmSegmentPopover);
     document.getElementById("editor-close").addEventListener("click", closeEditor);
     document.getElementById("cancel-entry").addEventListener("click", closeEditor);
     document.addEventListener("keydown", function(event) {

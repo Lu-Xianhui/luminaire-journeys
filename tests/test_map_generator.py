@@ -276,6 +276,7 @@ def test_map_exposes_route_controls_only_when_routing_api_is_configured():
     assert '"p1-->p2":"driving"' in editable
     assert 'id="route-toolbar"' in editable
     assert 'id="segment-popover"' in editable
+    assert 'id="segment-confirm"' in editable
     assert 'data-route-mode="walking"' in editable
     assert 'data-route-mode="cycling"' in editable
     assert 'data-route-mode="driving"' in editable
