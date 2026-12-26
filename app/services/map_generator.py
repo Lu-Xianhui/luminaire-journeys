@@ -145,8 +145,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>__TITLE__ · 旅行地图</title>
   <link rel="preconnect" href="https://unpkg.com">
+  <link rel="preconnect" href="https://tiles.openfreemap.org">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
   <style>
     :root {
       --paper: #f2ecdf;
@@ -183,8 +185,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       pointer-events: none;
       box-shadow: inset -12px 0 28px rgba(50, 39, 27, .08);
     }
-    .leaflet-tile { filter: grayscale(.18) saturate(.58) sepia(.06) contrast(.92) brightness(1.04); transition: filter .35s ease; }
-    body.has-active-route .leaflet-tile { filter: grayscale(.32) saturate(.42) sepia(.08) contrast(.88) brightness(1.06); }
+    .leaflet-tile { filter: grayscale(.14) saturate(.66) sepia(.05); transition: filter .35s ease; }
+    body.has-active-route .leaflet-tile { filter: grayscale(.24) saturate(.54) sepia(.07); }
+    .maplibregl-canvas { filter: saturate(.82) sepia(.06); transition: filter .35s ease; }
+    body.has-active-route .maplibregl-canvas { filter: saturate(.66) sepia(.08); }
     .leaflet-control-zoom a {
       color: var(--ink) !important;
       background: rgba(246, 241, 231, .92) !important;
@@ -878,6 +882,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
   <script>
     "use strict";
     let points = __POINTS_JSON__;
@@ -1390,25 +1396,43 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
 
     function initializeJourneyMap() {
-    const map = L.map("map", { zoomControl: true, worldCopyJump: true, preferCanvas: true });
+    const map = L.map("map", { zoomControl: true, worldCopyJump: true, preferCanvas: true, maxZoom: 20 });
     map.createPane("routeArrowPane");
     map.getPane("routeArrowPane").style.zIndex = "420";
     map.getPane("routeArrowPane").style.pointerEvents = "none";
     let baseTilesReady = false;
     let baseTileErrors = 0;
     let baseTileProviderIndex = 0;
+    let vectorLayer = null;
+    let vectorFallbackTimer = null;
     const baseTileSources = [
       {
-        url: "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
-        options: { attribution: "&copy; OpenStreetMap contributors", subdomains: "abc", maxNativeZoom: 19, maxZoom: 20 }
+        url: "https://tile.openstreetmap.de/{z}/{x}/{y}.png",
+        options: { attribution: "&copy; OpenStreetMap contributors", maxNativeZoom: 19, maxZoom: 19 }
       },
       {
-        url: "https://tile.openstreetmap.de/{z}/{x}/{y}.png",
-        options: { attribution: "&copy; OpenStreetMap contributors", maxNativeZoom: 18, maxZoom: 20 }
+        url: "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
+        options: { attribution: "&copy; OpenStreetMap contributors", subdomains: "abc", maxNativeZoom: 18, maxZoom: 19 }
       }
     ];
     let baseTiles = null;
+    function canUseWebGL() {
+      try {
+        const probe = document.createElement("canvas");
+        return Boolean(window.WebGLRenderingContext && (probe.getContext("webgl2") || probe.getContext("webgl")));
+      } catch (_err) {
+        return false;
+      }
+    }
     function mountBaseTiles(index) {
+      if (vectorFallbackTimer !== null) {
+        window.clearTimeout(vectorFallbackTimer);
+        vectorFallbackTimer = null;
+      }
+      if (vectorLayer) {
+        try { map.removeLayer(vectorLayer); } catch (_err) {}
+        vectorLayer = null;
+      }
       if (baseTiles) map.removeLayer(baseTiles);
       const spec = baseTileSources[index];
       baseTiles = L.tileLayer(spec.url, spec.options);
@@ -1431,7 +1455,50 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       });
       baseTiles.addTo(map);
     }
-    mountBaseTiles(0);
+    function mountVectorBasemap() {
+      if (!window.maplibregl || typeof L.maplibreGL !== "function" || !canUseWebGL()) {
+        mountBaseTiles(0);
+        return;
+      }
+      let fellBack = false;
+      function fallbackToRaster() {
+        if (fellBack || baseTilesReady) return;
+        fellBack = true;
+        setMapNetworkState("", "正在切换备用 OpenStreetMap 栅格底图……");
+        mountBaseTiles(0);
+      }
+      try {
+        vectorLayer = L.maplibreGL({
+          style: "https://tiles.openfreemap.org/styles/liberty",
+          localIdeographFontFamily: '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Hiragino Sans", sans-serif',
+          attribution: "&copy; OpenFreeMap &copy; OpenMapTiles &copy; OpenStreetMap contributors",
+          interactive: false
+        }).addTo(map);
+        const glMap = vectorLayer.getMaplibreMap();
+        glMap.on("styledata", function() {
+          if (glMap.getLayer("building-3d")) {
+            glMap.setLayoutProperty("building-3d", "visibility", "none");
+          }
+        });
+        glMap.on("load", function() {
+          if (fellBack) return;
+          baseTilesReady = true;
+          if (vectorFallbackTimer !== null) {
+            window.clearTimeout(vectorFallbackTimer);
+            vectorFallbackTimer = null;
+          }
+          setMapNetworkState("ready", "在线底图已连接 · OpenStreetMap");
+        });
+        glMap.on("error", function() {
+          if (!baseTilesReady) fallbackToRaster();
+        });
+        vectorFallbackTimer = window.setTimeout(function() {
+          if (!baseTilesReady) fallbackToRaster();
+        }, 6500);
+      } catch (_err) {
+        fallbackToRaster();
+      }
+    }
     window.setTimeout(function() {
       if (!baseTilesReady) {
         setMapNetworkState("error", "在线底图响应较慢；足迹、路线和本地日志仍保存在本机。请检查网络，稍后刷新以重试 OpenStreetMap 底图。");
@@ -2256,7 +2323,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       map.fitBounds(L.latLngBounds(located.map(function(point) { return [point.lat, point.lng]; })), { padding: [38, 38], maxZoom: 14 });
     }
 
-    renderMarkers(); renderRoute(); renderEntries(); fitJourney(); hydrateActiveRoutes(true);
+    fitJourney(); mountVectorBasemap(); renderMarkers(); renderRoute(); renderEntries(); hydrateActiveRoutes(true);
     map.on("zoomend", syncArrowVisibility);
     map.on("click", function(event) {
       if (activePoint && !isLocated(activePoint)) placeUnlocatedPhoto(activePoint, event.latlng);
