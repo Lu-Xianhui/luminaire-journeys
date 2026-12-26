@@ -207,7 +207,6 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .leaflet-tile { filter: grayscale(.16) saturate(.62) sepia(.12); transition: filter .35s ease; }
     body.has-active-route .leaflet-tile { filter: grayscale(.24) saturate(.52) sepia(.14); }
     .maplibregl-canvas { transition: filter .35s ease; }
-    body.has-active-route .maplibregl-canvas { filter: saturate(.92); }
     .leaflet-control-zoom a {
       color: var(--ink) !important;
       background: rgba(246, 241, 231, .92) !important;
@@ -332,11 +331,27 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       transition: transform .28s ease, background .28s ease, border-color .28s ease, box-shadow .28s ease;
       animation: entryIn .5s cubic-bezier(.2,.8,.2,1) both;
     }
-    .entry:hover, .entry[aria-current="true"] {
+    .entry:hover {
       transform: translateX(-3px);
-      border-color: rgba(156, 68, 59, .27);
-      background: rgba(255,255,255,.74);
-      box-shadow: 0 7px 20px rgba(53, 43, 30, .07);
+      border-color: rgba(156, 68, 59, .32);
+      background: rgba(255, 253, 248, .82);
+      box-shadow: 0 7px 20px rgba(53, 43, 30, .09);
+    }
+    .entry[aria-current="true"] {
+      transform: translateX(-3px);
+      border-color: rgba(176, 56, 44, .58);
+      background: #fffdf8;
+      box-shadow: inset 3px 0 0 var(--vermilion), 0 8px 22px rgba(53, 43, 30, .13);
+    }
+    .entry[aria-current="true"] .entry-index {
+      border-color: var(--vermilion);
+      background: var(--vermilion);
+      color: #fffaf0;
+      box-shadow: 0 2px 6px rgba(156, 68, 59, .3);
+    }
+    .entry[aria-current="true"] .entry-caption {
+      color: var(--ink);
+      font-weight: 600;
     }
     .entry.is-unlocated { border-color: rgba(156,68,59,.2); border-style: dashed; }
     .entry.is-unlocated .entry-time { color: var(--vermilion); }
@@ -560,9 +575,28 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .custom-marker:hover { z-index: 950 !important; }
     .custom-marker:hover .polaroid-card {
       transform: rotate(0deg) translateY(-3px) scale(1.12);
+      filter: brightness(1.04);
       box-shadow:
         0 0 0 2px rgba(255, 253, 247, .98),
         0 9px 20px rgba(42, 28, 16, .42);
+    }
+    .custom-marker.is-selected { z-index: 980 !important; }
+    .custom-marker.is-selected .polaroid-card {
+      transform: rotate(0deg) translateY(-4px) scale(1.16);
+      border-color: #c83326;
+      background: #ffffff;
+      box-shadow:
+        0 0 0 2.5px #ffffff,
+        0 0 0 5px rgba(214, 62, 42, .85),
+        0 10px 24px rgba(42, 28, 16, .44);
+    }
+    .custom-marker.is-selected .polaroid-badge {
+      background: #d43226;
+      color: #fffdf8;
+      border-color: #ffffff;
+    }
+    .custom-marker.is-selected .polaroid-tip {
+      border-top-color: #c83326;
     }
     .marker-pin.manual {
       width: 28px; height: 28px; margin-top: 7px;
@@ -570,6 +604,22 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       border: 1.5px solid rgba(147,74,62,.92); border-radius: 3px;
       box-shadow: 0 0 0 2px rgba(255,253,247,.88), inset 0 0 0 2px rgba(147,74,62,.14), 0 4px 9px rgba(65,45,30,.24);
       transform: rotate(-7deg);
+      transition: transform .18s ease, box-shadow .18s ease, background .18s ease, color .18s ease;
+    }
+    .custom-marker:hover .marker-pin.manual {
+      transform: rotate(0deg) translateY(-2px) scale(1.1);
+      background: #fffdf8;
+      box-shadow: 0 0 0 2.5px rgba(255,253,247,.98), 0 7px 16px rgba(65,45,30,.32);
+    }
+    .custom-marker.is-selected .marker-pin.manual {
+      transform: rotate(0deg) translateY(-3px) scale(1.16);
+      color: #fffdf8;
+      background: #c83326;
+      border-color: #a1251b;
+      box-shadow:
+        0 0 0 2.5px #ffffff,
+        0 0 0 5px rgba(214, 62, 42, .82),
+        0 9px 20px rgba(65,45,30,.38);
     }
     .marker-pin.manual span { font: 600 12px/1 "Noto Serif SC", "Songti SC", serif; }
     .custom-marker {
@@ -606,10 +656,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       pointer-events: none;
     }
     .cluster-shell:hover .cluster-mark {
-      transform: scale(1.07);
+      transform: scale(1.08);
+      filter: brightness(1.08);
       box-shadow:
         0 0 0 3px rgba(255, 253, 247, .98),
-        0 9px 22px rgba(42, 28, 16, .36);
+        0 10px 24px rgba(42, 28, 16, .38);
     }
     .cluster-count {
       position: relative; z-index: 1;
@@ -699,21 +750,30 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     .route-swatch.is-walk { border-top: 2.5px dashed var(--route-walk); }
     .route-swatch.is-drive { border-top: 3px solid var(--route-drive); }
-    .route-btn:hover { background: rgba(255, 255, 255, .62); }
+    .route-btn:not([aria-pressed="true"]):hover {
+      background: rgba(255, 253, 248, .88);
+      box-shadow: 0 1px 4px rgba(50, 42, 31, .1);
+    }
     .route-btn:focus-visible { outline: 2px solid var(--vermilion); outline-offset: 1px; }
     .route-btn[aria-pressed="true"] {
       color: #fffaf0;
+      font-weight: 600;
       background: var(--route-straight);
-      box-shadow: 0 2px 6px rgba(64, 34, 24, .22);
+      box-shadow: 0 2px 8px rgba(64, 34, 24, .28), inset 0 1px rgba(255, 255, 255, .24);
+    }
+    .route-btn[aria-pressed="true"]:hover {
+      filter: brightness(1.09);
     }
     .route-btn[aria-pressed="true"] .route-swatch { border-top-color: #fffaf0; }
     .route-btn[data-route-mode="walking"][aria-pressed="true"],
     .route-btn[data-segment-mode="walking"][aria-pressed="true"] {
-      background: var(--route-walk);
+      background: #cf2e24;
+      box-shadow: 0 2px 8px rgba(190, 52, 43, .36), inset 0 1px rgba(255, 255, 255, .25);
     }
     .route-btn[data-route-mode="driving"][aria-pressed="true"],
     .route-btn[data-segment-mode="driving"][aria-pressed="true"] {
-      background: var(--route-drive);
+      background: #1458b3;
+      box-shadow: 0 2px 8px rgba(20, 88, 179, .36), inset 0 1px rgba(255, 255, 255, .25);
     }
     .route-btn:disabled { opacity: .55; cursor: wait; }
     .route-mini-btn {
@@ -726,12 +786,23 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       font-size: 11px;
       cursor: pointer;
       white-space: nowrap;
-      transition: border-color .18s ease, color .18s ease, background .18s ease;
+      transition: border-color .18s ease, color .18s ease, background .18s ease, filter .18s ease;
     }
     .route-mini-btn:hover {
       color: var(--ink);
       border-color: rgba(156, 68, 59, .45);
-      background: rgba(255, 255, 255, .8);
+      background: rgba(255, 255, 255, .86);
+    }
+    .route-mini-btn[aria-expanded="true"] {
+      color: #fffaf0;
+      border-color: var(--pine);
+      background: var(--pine);
+      box-shadow: 0 2px 6px rgba(49, 89, 79, .28);
+    }
+    .route-mini-btn[aria-expanded="true"]:hover {
+      color: #fffaf0;
+      background: var(--pine);
+      filter: brightness(1.09);
     }
     .route-mini-btn.danger { color: var(--vermilion); border-color: rgba(156, 68, 59, .38); }
     .route-mini-btn[hidden] { display: none; }
@@ -1491,9 +1562,21 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
 
     function initializeJourneyMap() {
     const map = L.map("map", { zoomControl: true, worldCopyJump: true, preferCanvas: true, maxZoom: 20 });
+    map.createPane("routeBasePane");
+    map.getPane("routeBasePane").style.zIndex = "408";
+    map.getPane("routeBasePane").style.pointerEvents = "none";
+    map.getPane("routeBasePane").style.transition = "opacity .18s ease";
+    map.createPane("routeActivePane");
+    map.getPane("routeActivePane").style.zIndex = "414";
+    map.getPane("routeActivePane").style.pointerEvents = "none";
+    map.createPane("routeHitPane");
+    map.getPane("routeHitPane").style.zIndex = "418";
     map.createPane("routeArrowPane");
     map.getPane("routeArrowPane").style.zIndex = "420";
     map.getPane("routeArrowPane").style.pointerEvents = "none";
+    const routeBaseRenderer = L.canvas({ pane: "routeBasePane" });
+    const routeActiveRenderer = L.canvas({ pane: "routeActivePane" });
+    const routeHitRenderer = L.canvas({ pane: "routeHitPane" });
     let baseTilesReady = false;
     let baseTileErrors = 0;
     let baseTileProviderIndex = 0;
@@ -1669,8 +1752,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           paint("landcover_grass", "fill-opacity", 0.68);
           paint("park", "fill-color", "#b5d39d");
           paint("park", "fill-opacity", 0.75);
-          paint("park", "fill-outline-color", "#6e9158");
-          paint("park_outline", "line-color", "#6a8f54");
+          paint("park", "fill-outline-color", "#72965c");
+          // 隐藏自带粗虚线公园边框，改用上面柔和实线轮廓避免全图虚线框杂乱感
+          layout("park_outline", "visibility", "none");
           paint("landuse_hospital", "fill-color", "#f0dcd4");
           paint("landuse_school", "fill-color", "#eadec7");
           paint("landcover_sand", "fill-color", "#f0e3c6");
@@ -1709,8 +1793,24 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           ["road_minor", "bridge_street", "tunnel_minor", "road_service_track", "road_link"].forEach(function(id) {
             paint(id, "line-color", "#ffffff");
           });
-          ["road_path_pedestrian", "tunnel_path_pedestrian", "bridge_path_pedestrian"].forEach(function(id) {
-            paint(id, "line-color", "#aea290");
+          // 人行步道与天桥去掉粗重棕虚线，改为纤细浅宣白实线：公园内如花园小径，街旁柔和不画框
+          paint("road_path_pedestrian", "line-color", "#faf6ed");
+          paint("road_path_pedestrian", "line-opacity", 0.78);
+          paint("road_path_pedestrian", "line-dasharray", undefined);
+          paint("road_path_pedestrian", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 0.4, 17, 1.05, 20, 2.2]);
+          paint("bridge_path_pedestrian", "line-color", "#fbf8f1");
+          paint("bridge_path_pedestrian", "line-opacity", 0.88);
+          paint("bridge_path_pedestrian", "line-dasharray", undefined);
+          paint("bridge_path_pedestrian", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 0.55, 17, 1.35, 20, 2.6]);
+          paint("bridge_path_pedestrian_casing", "line-color", "#d2c6b4");
+          paint("bridge_path_pedestrian_casing", "line-opacity", 0.62);
+          paint("bridge_path_pedestrian_casing", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 0.9, 17, 2.1, 20, 3.8]);
+          paint("tunnel_path_pedestrian", "line-color", "#c4b9a8");
+          paint("tunnel_path_pedestrian", "line-opacity", 0.42);
+          paint("tunnel_path_pedestrian", "line-dasharray", [2, 2]);
+          paint("tunnel_path_pedestrian", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 0.4, 17, 0.9, 20, 1.6]);
+          ["tunnel_motorway_casing", "tunnel_motorway_link_casing", "tunnel_service_track_casing"].forEach(function(id) {
+            paint(id, "line-opacity", 0.55);
           });
           ["road_motorway_casing", "bridge_motorway_casing", "tunnel_motorway_casing"].forEach(function(id) {
             paint(id, "line-color", "#be8e49");
@@ -1959,6 +2059,27 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       lastMarkerPointId = point.id;
       openExisting(point, false);
     }
+    let activeMarkerId = null;
+    function syncMarkerSelection(point) {
+      const nextId = point ? point.id : null;
+      if (activeMarkerId !== null && activeMarkerId !== nextId) {
+        const prevMarker = markerById.get(activeMarkerId);
+        if (prevMarker) {
+          prevMarker.setZIndexOffset(0);
+          const prevEl = prevMarker.getElement();
+          if (prevEl) prevEl.classList.remove("is-selected");
+        }
+      }
+      activeMarkerId = nextId;
+      if (nextId !== null) {
+        const nextMarker = markerById.get(nextId);
+        if (nextMarker) {
+          nextMarker.setZIndexOffset(900);
+          const nextEl = nextMarker.getElement();
+          if (nextEl) nextEl.classList.add("is-selected");
+        }
+      }
+    }
     function renderMarkers() {
       markers.clearLayers();
       manualMarkers.clearLayers();
@@ -1975,6 +2096,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           const markerElement = marker.getElement();
           if (!markerElement) return;
           markerElement.setAttribute("aria-label", label);
+          const isCurrent = Boolean(activePoint && activePoint.id === point.id);
+          markerElement.classList.toggle("is-selected", isCurrent);
+          if (isCurrent) marker.setZIndexOffset(900);
           if (point.kind !== "manual" && point.imgUrl) {
             const win = markerElement.querySelector(".polaroid-window");
             if (win && !win.querySelector(".polaroid-thumb")) {
@@ -2069,19 +2193,50 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       }
       return header + " · 直线 " + formatDistance(seg.straightDistanceM) + " · 点击切换";
     }
+    function drawActiveSegment(seg, isSelected) {
+      const res = seg.result;
+      const effectiveMode = res ? res.effective_mode : "straight";
+      const opts = { pane: "routeActivePane", renderer: routeActiveRenderer, lineCap: "round", lineJoin: "round", interactive: false };
+      if (effectiveMode === "driving") {
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#3b92ff", weight: isSelected ? 18 : 15.5, opacity: isSelected ? .44 : .34 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 11.4 : 10.4, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#0b66e4" : "#1560cc", weight: isSelected ? 6.8 : 6.1, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 1.9 : 1.6, opacity: .94 })).addTo(highlightLayer);
+      } else if (effectiveMode === "walking") {
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ff5c47", weight: isSelected ? 17 : 15, opacity: isSelected ? .42 : .32 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 10.6 : 9.6, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#f02c1e" : "#df3024", weight: isSelected ? 6.0 : 5.4, opacity: .34 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#f02c1e" : "#df3024", weight: isSelected ? 6.0 : 5.4, opacity: 1, dashArray: "13 7" })).addTo(highlightLayer);
+      } else if (res && res.status === "fallback") {
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#f26d4b", weight: isSelected ? 14 : 12.5, opacity: isSelected ? .4 : .3 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 8.6 : 7.8, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#dc3a26", weight: isSelected ? 4.8 : 4.2, opacity: 1, dashArray: "4 7" })).addTo(highlightLayer);
+      } else if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
+        const pendingColor = seg.requestedMode === "driving" ? "#0f65dd" : "#e33124";
+        const pendingGlow = seg.requestedMode === "driving" ? "#4598ff" : "#ff6b57";
+        L.polyline(seg.coords, Object.assign({}, opts, { color: pendingGlow, weight: isSelected ? 14 : 12.5, opacity: isSelected ? .38 : .28 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 8.6 : 7.8, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: pendingColor, weight: isSelected ? 4.8 : 4.2, opacity: .94, dashArray: "7 6" })).addTo(highlightLayer);
+      } else {
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#f5a536", weight: isSelected ? 14.5 : 13, opacity: isSelected ? .42 : .32 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 8.8 : 8.0, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#d63f22" : "#c7482a", weight: isSelected ? 5.0 : 4.4, opacity: 1 })).addTo(highlightLayer);
+      }
+    }
     function drawSegmentHighlight(segments) {
       highlightLayer.clearLayers();
+      const basePane = map.getPane("routeBasePane");
+      if (basePane) {
+        basePane.style.opacity = selectedSegmentKey ? "0.42" : (hoveredSegmentKey ? "0.78" : "1");
+      }
+      let hoveredSeg = null;
+      let selectedSeg = null;
       segments.forEach(function(seg) {
-        if (seg.key !== selectedSegmentKey && seg.key !== hoveredSegmentKey) return;
-        L.polyline(seg.coords, {
-          color: "#d9822b",
-          weight: seg.key === selectedSegmentKey ? 15 : 13,
-          opacity: seg.key === selectedSegmentKey ? .38 : .24,
-          lineCap: "round",
-          lineJoin: "round",
-          interactive: false
-        }).addTo(highlightLayer);
+        if (seg.key === selectedSegmentKey) selectedSeg = seg;
+        else if (seg.key === hoveredSegmentKey) hoveredSeg = seg;
       });
+      if (hoveredSeg) drawActiveSegment(hoveredSeg, false);
+      if (selectedSeg) drawActiveSegment(selectedSeg, true);
     }
     function updateRouteToolbar(segments) {
       const visible = config.routingEnabled && segments.length > 0;
@@ -2195,33 +2350,34 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         return;
       }
       let hasRoadRoute = false;
+      const baseOpts = { pane: "routeBasePane", renderer: routeBaseRenderer, lineCap: "round", lineJoin: "round", interactive: false };
       segments.forEach(function(seg) {
         const res = seg.result;
         const effectiveMode = res ? res.effective_mode : "straight";
         if (effectiveMode === "walking") {
           hasRoadRoute = true;
-          L.polyline(seg.coords, { color: "#1d1815", weight: 11.2, opacity: .26, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
-          L.polyline(seg.coords, { color: "#fffdf7", weight: 8.4, opacity: .96, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
-          L.polyline(seg.coords, { color: "#be342b", weight: 4.8, opacity: .26, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
-          L.polyline(seg.coords, { color: "#be342b", weight: 4.8, opacity: .98, dashArray: "12 7", lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#1d1815", weight: 11.0, opacity: .24 })).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 8.2, opacity: .96 })).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#be342b", weight: 4.6, opacity: .26 })).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#be342b", weight: 4.6, opacity: .98, dashArray: "12 7" })).addTo(routeLayer);
         } else if (effectiveMode === "driving") {
           hasRoadRoute = true;
-          L.polyline(seg.coords, { color: "#161d26", weight: 12.2, opacity: .28, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
-          L.polyline(seg.coords, { color: "#fffdf7", weight: 9.2, opacity: .97, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
-          L.polyline(seg.coords, { color: "#1b4d89", weight: 5.4, opacity: .98, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
-          L.polyline(seg.coords, { color: "#fff8eb", weight: 1.3, opacity: .65, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#161d26", weight: 12.0, opacity: .26 })).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 9.0, opacity: .97 })).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#1b4d89", weight: 5.2, opacity: .98 })).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fff8eb", weight: 1.3, opacity: .65 })).addTo(routeLayer);
         } else if (res && res.status === "fallback") {
-          L.polyline(seg.coords, { color: "#fffdf7", weight: 6.4, opacity: .88, lineCap: "round", interactive: false }).addTo(routeLayer);
-          L.polyline(seg.coords, { color: "#a84438", weight: 3.4, opacity: .9, dashArray: "3 7", lineCap: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.4, opacity: .88 })).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#a84438", weight: 3.4, opacity: .9, dashArray: "3 7" })).addTo(routeLayer);
         } else if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
-          L.polyline(seg.coords, { color: "#fffdf7", weight: 6.0, opacity: .75, lineCap: "round", interactive: false }).addTo(routeLayer);
-          L.polyline(seg.coords, { color: seg.requestedMode === "driving" ? "#1b4d89" : "#be342b", weight: 3.2, opacity: .55, dashArray: "6 6", lineCap: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.0, opacity: .75 })).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: seg.requestedMode === "driving" ? "#1b4d89" : "#be342b", weight: 3.2, opacity: .55, dashArray: "6 6" })).addTo(routeLayer);
         } else {
-          L.polyline(seg.coords, { color: "#fffdf7", weight: 6.0, opacity: .82, lineCap: "round", interactive: false }).addTo(routeLayer);
-          L.polyline(seg.coords, { color: seg.color, weight: 3.6, opacity: .88, lineCap: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.0, opacity: .82 })).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: seg.color, weight: 3.6, opacity: .88 })).addTo(routeLayer);
         }
         if (config.routingEnabled) {
-          const hitLine = L.polyline(seg.coords, { color: seg.color, weight: 16, opacity: 0, interactive: true }).addTo(routeHitLayer);
+          const hitLine = L.polyline(seg.coords, { pane: "routeHitPane", renderer: routeHitRenderer, color: seg.color, weight: 16, opacity: 0, interactive: true }).addTo(routeHitLayer);
           hitLine.bindTooltip(buildSegmentTooltip(seg), { sticky: true, direction: "auto", opacity: .96, className: "route-tooltip" });
           hitLine.on("mouseover", function() {
             hoveredSegmentKey = seg.key;
@@ -2474,6 +2630,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     function syncEntrySelection(point) {
       entriesEl.querySelectorAll('.entry[aria-current="true"]').forEach(function(button) { button.setAttribute("aria-current", "false"); });
+      syncMarkerSelection(point);
       if (!point) return;
       const selected = Array.from(entriesEl.querySelectorAll(".entry")).find(function(button) { return button.dataset.pointId === String(point.id); });
       if (selected) selected.setAttribute("aria-current", "true");

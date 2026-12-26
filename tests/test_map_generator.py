@@ -294,5 +294,10 @@ def test_map_exposes_route_controls_only_when_routing_api_is_configured():
     assert ".leaflet-tooltip.route-tooltip" in editable
     assert "width: max-content;" in editable
     assert "white-space: nowrap;" in editable
+    assert 'map.createPane("routeBasePane")' in editable
+    assert 'map.createPane("routeActivePane")' in editable
+    assert 'function drawActiveSegment(seg, isSelected)' in editable
+    assert '.custom-marker.is-selected .polaroid-card' in editable
+    assert 'layout("park_outline", "visibility", "none")' in editable
 
     assert '"routingEnabled":false' in readonly
