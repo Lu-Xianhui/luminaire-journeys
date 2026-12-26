@@ -8,6 +8,9 @@ import requests
 
 from app.services import routing_service as routes
 from app.services.coordinate import wgs84_to_gcj02
+from app.services.index_manager import (
+    add_journey, delete_entry, get_journey, update_journey_route_preferences,
+)
 from app.services.transit_plans import decode_polyline
 
 
@@ -197,3 +200,66 @@ def test_hong_kong_falls_back_to_amap_when_transitous_has_no_service(tmp_path, m
     assert call.call_args.kwargs["params"]["city"] == "00852"
     assert result["status"] == "fallback" and result["effective_mode"] == "straight"
     assert all(p.name.startswith("city_") for p in tmp_path.iterdir())
+
+
+def test_plan_preferences_survive_rescan_and_prune_per_mode_reset_and_delete(tmp_path):
+    files = [{"id": key, "path": key + ".jpg"} for key in "abc"]
+    jid = add_journey(tmp_path, "地铁与步行", files)
+    first, other = "a-->b", "b-->c"
+
+    def save(**kwargs):
+        return update_journey_route_preferences(tmp_path, jid, **kwargs)
+
+    save(default_mode="walking", waypoint_updates={first: [[22.31, 114.18]]})
+    choice = save(segment_updates={first: "transit"}, plan_updates={first: 2})
+    assert choice == {"default_mode": "walking", "segments": {first: "transit"}, "segment_plans": {first: 2}}
+    assert add_journey(tmp_path, "地铁与步行", files) == jid
+    assert get_journey(tmp_path, jid)["route_preferences"] == choice
+    for invalid in (True, -1, 3, "2", 1.5):
+        with pytest.raises(ValueError):
+            save(plan_updates={first: invalid})
+    assert get_journey(tmp_path, jid)["route_preferences"] == choice
+    assert "segment_plans" not in save(plan_updates={first: 0})
+    save(plan_updates={first: 1})
+    assert "segment_plans" not in save(segment_updates={first: "driving"})
+    save(default_mode="transit", reset_segments=True, plan_updates={first: 2})
+    assert save(reset_segments=True) == {"default_mode": "transit", "segments": {}}
+    save(plan_updates={first: 1, other: 2})
+    assert delete_entry(tmp_path, jid, "a")
+    assert get_journey(tmp_path, jid)["route_preferences"]["segment_plans"] == {other: 2}
+    assert save(default_mode="straight") == {"default_mode": "straight", "segments": {}}
+
+
+def test_journal_uses_stored_endpoints_and_reloads_selected_plan(client, app, tmp_path, monkeypatch):
+    app.config["TRANSITOUS_BASE_URL"] = "https://example.invalid/hk"
+    call = Mock(return_value=_response({"itineraries": _itineraries()}))
+    monkeypatch.setattr(routes.requests, "get", call)
+    jid = add_journey(tmp_path, "香港转车", [
+        {"id": "a", "path": "a.jpg", "lat": START[0], "lng": START[1]},
+        {"id": "b", "path": "b.jpg", "lat": END[0], "lng": END[1]},
+    ])
+    api = f"/journal/api/journey/{jid}"
+    source = {"source": str(tmp_path)}
+    seg = {"mode": "transit", "from_id": "a", "to_id": "b", "start_lat": 0, "end_lng": 0,
+           "waypoints": [[0, 0]], "plan_index": 0}
+    response = client.post(api + "/routes/resolve", json={**source, "segments": [seg]})
+    assert response.status_code == 200 and response.get_json()["results"][0]["selected_plan"] == 0
+    assert call.call_args.args[0] == "https://example.invalid/hk/api/v1/plan"
+    params = call.call_args.kwargs["params"]
+    assert params["fromPlace"] == "22.330650,114.199370"
+    assert params["toPlace"] == "22.297560,114.172210"
+    prefs = api + "/route-preferences"
+    client.patch(prefs, json={**source, "segments": {"a-->b": "transit"}})
+    saved = client.patch(prefs, json={**source, "segment_plans": {"a-->b": 1}})
+    assert saved.get_json()["route_preferences"]["segment_plans"] == {"a-->b": 1}
+    doc = client.get(api + "/map-document", query_string=source).get_data(as_text=True)
+    assert '"segment_plans":{"a-->b":1}' in doc
+    seg.pop("plan_index")
+    reload = client.post(api + "/routes/resolve", json={**source, "cache_only": True, "segments": [seg]})
+    restored = reload.get_json()["results"][0]
+    assert restored["cached"] and restored["selected_plan"] == 1
+    assert restored["points"] == restored["plans"][1]["points"]
+    assert client.patch(prefs, json={**source, "segment_plans": {"a-->b": 5}}).status_code == 400
+    bad = {**seg, "plan_index": False}
+    assert client.post(api + "/routes/resolve", json={**source, "segments": [bad]}).status_code == 400
+    assert call.call_count == 1

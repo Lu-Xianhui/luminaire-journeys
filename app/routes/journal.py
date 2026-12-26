@@ -54,6 +54,7 @@ from app.services.routing_service import (
     DEFAULT_OSRM_CYCLING_BASE_URL,
     DEFAULT_OSRM_DRIVING_BASE_URL,
     DEFAULT_OSRM_WALKING_BASE_URL,
+    DEFAULT_TRANSITOUS_BASE_URL,
     MAX_BATCH_SEGMENTS,
     is_valid_mode,
     resolve_route_segments,
@@ -544,6 +545,7 @@ def journey_map_document(journey_id: str):
             "provider": str(current_app.config.get("ROUTING_PROVIDER", "auto")),
             "amap": bool(current_app.config.get("AMAP_API_KEY")),
             "osrm": True,
+            "transitous": True,
         },
         font_stylesheet=url_for("static", filename="css/typography.css"),
     )
@@ -561,8 +563,9 @@ def api_journey_route_preferences(journey_id: str):
     default_mode = data.get("default_mode") if "default_mode" in data else None
     segment_updates = data.get("segments") if "segments" in data else None
     waypoint_updates = data.get("segment_waypoints") if "segment_waypoints" in data else None
+    plan_updates = data.get("segment_plans")
     reset_segments = bool(data.get("reset_segments", False))
-    if default_mode is None and segment_updates is None and waypoint_updates is None and not reset_segments:
+    if all(v is None for v in (default_mode, segment_updates, waypoint_updates, plan_updates)) and not reset_segments:
         return jsonify({"error": "没有可保存的路线偏好"}), 400
     try:
         preferences = update_journey_route_preferences(
@@ -571,6 +574,7 @@ def api_journey_route_preferences(journey_id: str):
             default_mode=default_mode,
             segment_updates=segment_updates,
             waypoint_updates=waypoint_updates,
+            plan_updates=plan_updates,
             reset_segments=reset_segments,
         )
     except ValueError as exc:
@@ -599,6 +603,7 @@ def api_journey_routes_resolve(journey_id: str):
         return jsonify({"error": f"单次最多规划 {MAX_BATCH_SEGMENTS} 段路线"}), 400
 
     entry_by_id = {entry["id"]: entry for entry in journey.get("photos", [])}
+    saved_plans = (journey.get("route_preferences") or {}).get("segment_plans", {})
     specs: list[dict] = []
     for item in raw_segments:
         if not isinstance(item, dict):
@@ -621,12 +626,14 @@ def api_journey_routes_resolve(journey_id: str):
             or end_entry.get("lng") is None
         ):
             return jsonify({"error": "路段起终点缺少有效坐标"}), 400
-        raw_waypoints = item.get("waypoints")
+        raw_waypoints = None if mode == "transit" else item.get("waypoints")
         if raw_waypoints is not None and not isinstance(raw_waypoints, list):
             return jsonify({"error": "途经点格式不正确"}), 400
+        segment_key = f"{from_id}-->{to_id}"
         specs.append(
             {
-                "segment_key": f"{from_id}-->{to_id}",
+                "segment_key": segment_key,
+                "plan_index": item.get("plan_index", saved_plans.get(segment_key, 0)),
                 "start_lat": start_entry["lat"],
                 "start_lng": start_entry["lng"],
                 "end_lat": end_entry["lat"],
@@ -652,6 +659,7 @@ def api_journey_routes_resolve(journey_id: str):
             osrm_driving_base_url=str(
                 current_app.config.get("OSRM_DRIVING_BASE_URL", DEFAULT_OSRM_DRIVING_BASE_URL)
             ),
+            transitous_base_url=str(current_app.config.get("TRANSITOUS_BASE_URL") or DEFAULT_TRANSITOUS_BASE_URL),
             cache_only=cache_only,
         )
     except ValueError as exc:

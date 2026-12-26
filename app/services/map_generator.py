@@ -8,6 +8,8 @@ import math
 from pathlib import Path
 from typing import Optional
 
+from app.services.index_manager import _normalise_route_preferences as _clean_route_preferences
+
 logger = logging.getLogger(__name__)
 
 ROUTE_COLORS = ["#b23c32", "#176957", "#1f4f82", "#a8561e", "#6e385c"]
@@ -40,7 +42,7 @@ def generate_map_html(
 
     ``entry_api`` 非空时，地图点击与现有标记都可以直接新增/编辑日志文字。
     ``route_api`` 与 ``route_preferences_api`` 非空时，用户可将照片间直线连线
-    切换为步行或驾车路线，并支持按单段分别调整与持久化。
+    切换为步行、骑行、公交或驾车路线，并支持按单段调整与持久化。
     所有动态数据通过 JSON 注入并由 DOM API 渲染，避免日志文字破坏脚本或 HTML。
     """
     clean_points = []
@@ -87,6 +89,7 @@ def generate_map_html(
             "provider": str(clean_providers.get("provider") or "auto"),
             "amap": bool(clean_providers.get("amap")),
             "osrm": bool(clean_providers.get("osrm", True)),
+            "transitous": bool(clean_providers.get("transitous", True)),
         },
         "title": title,
         "routeColors": ROUTE_COLORS,
@@ -109,54 +112,6 @@ def generate_map_html(
         output_path.write_text(document, encoding="utf-8")
         logger.info("地图已保存: %s", output_path)
     return document
-
-
-def _clean_route_preferences(raw: Optional[dict]) -> dict:
-    valid_modes = {"straight", "walking", "cycling", "driving"}
-    if not isinstance(raw, dict):
-        return {"default_mode": "straight", "segments": {}}
-    default_mode = raw.get("default_mode")
-    if not isinstance(default_mode, str) or default_mode not in valid_modes:
-        default_mode = "straight"
-    clean_segments: dict[str, str] = {}
-    raw_segments = raw.get("segments")
-    if isinstance(raw_segments, dict):
-        for seg_key, seg_mode in raw_segments.items():
-            if (
-                isinstance(seg_key, str)
-                and "-->" in seg_key
-                and len(seg_key) <= 128
-                and isinstance(seg_mode, str)
-                and seg_mode in valid_modes
-                and seg_mode != default_mode
-            ):
-                clean_segments[seg_key] = seg_mode
-    clean_waypoints: dict[str, list[list[float]]] = {}
-    raw_waypoints = raw.get("segment_waypoints")
-    if isinstance(raw_waypoints, dict):
-        for seg_key, raw_list in raw_waypoints.items():
-            if not (isinstance(seg_key, str) and "-->" in seg_key and len(seg_key) <= 128):
-                continue
-            if not isinstance(raw_list, list):
-                continue
-            effective_mode = clean_segments.get(seg_key, default_mode)
-            if effective_mode == "straight":
-                continue
-            pts: list[list[float]] = []
-            for pair in raw_list[:50]:
-                if isinstance(pair, (list, tuple)) and len(pair) == 2:
-                    try:
-                        lat, lng = float(pair[0]), float(pair[1])
-                    except (TypeError, ValueError):
-                        continue
-                    if math.isfinite(lat) and math.isfinite(lng) and -90 <= lat <= 90 and -180 <= lng <= 180:
-                        pts.append([round(lat, 6), round(lng, 6)])
-            if pts:
-                clean_waypoints[seg_key] = pts
-    result: dict = {"default_mode": default_mode, "segments": clean_segments}
-    if clean_waypoints:
-        result["segment_waypoints"] = clean_waypoints
-    return result
 
 
 def _script_json(value) -> str:
