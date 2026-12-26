@@ -10,7 +10,7 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-ROUTE_COLORS = ["#9c443b", "#31594f", "#5c6074", "#9a7044", "#426477"]
+ROUTE_COLORS = ["#b23c32", "#176957", "#1f4f82", "#a8561e", "#6e385c"]
 
 
 def _bearing(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
@@ -157,6 +157,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       --vermilion: #9c443b;
       --pine: #31594f;
       --indigo: #496174;
+      --route-straight: #6b4c35;
+      --route-walk: #be342b;
+      --route-drive: #1b4d89;
       --shadow: 0 18px 48px rgba(39, 31, 22, .18);
       --font-journal: "Book Antiqua", "Palatino Linotype", "Garamond", "FangSong", "STFangsong", "Kaiti SC", "KaiTi", serif;
       --font-round: "Monotype Corsiva", "Gabriola", "French Script MT", "Garamond", "Palatino Linotype", "STKaiti", "KaiTi", serif;
@@ -180,7 +183,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       pointer-events: none;
       box-shadow: inset -12px 0 28px rgba(50, 39, 27, .08);
     }
-    .leaflet-tile { filter: grayscale(.18) saturate(.58) sepia(.06) contrast(.92) brightness(1.04); }
+    .leaflet-tile { filter: grayscale(.18) saturate(.58) sepia(.06) contrast(.92) brightness(1.04); transition: filter .35s ease; }
+    body.has-active-route .leaflet-tile { filter: grayscale(.32) saturate(.42) sepia(.08) contrast(.88) brightness(1.06); }
     .leaflet-control-zoom a {
       color: var(--ink) !important;
       background: rgba(246, 241, 231, .92) !important;
@@ -564,6 +568,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       background: rgba(231, 221, 202, .52);
     }
     .route-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       min-height: 27px;
       padding: 3px 10px;
       border: 0;
@@ -576,20 +583,31 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       white-space: nowrap;
       transition: background .18s ease, color .18s ease, box-shadow .18s ease;
     }
+    .route-swatch {
+      display: inline-block;
+      width: 14px;
+      height: 0;
+      flex: none;
+      border-top: 2.5px solid var(--route-straight);
+      border-radius: 2px;
+    }
+    .route-swatch.is-walk { border-top: 2.5px dashed var(--route-walk); }
+    .route-swatch.is-drive { border-top: 3px solid var(--route-drive); }
     .route-btn:hover { background: rgba(255, 255, 255, .62); }
     .route-btn:focus-visible { outline: 2px solid var(--vermilion); outline-offset: 1px; }
     .route-btn[aria-pressed="true"] {
       color: #fffaf0;
-      background: var(--vermilion);
-      box-shadow: 0 2px 6px rgba(64, 34, 24, .2);
+      background: var(--route-straight);
+      box-shadow: 0 2px 6px rgba(64, 34, 24, .22);
     }
+    .route-btn[aria-pressed="true"] .route-swatch { border-top-color: #fffaf0; }
     .route-btn[data-route-mode="walking"][aria-pressed="true"],
     .route-btn[data-segment-mode="walking"][aria-pressed="true"] {
-      background: var(--pine);
+      background: var(--route-walk);
     }
     .route-btn[data-route-mode="driving"][aria-pressed="true"],
     .route-btn[data-segment-mode="driving"][aria-pressed="true"] {
-      background: var(--indigo);
+      background: var(--route-drive);
     }
     .route-btn:disabled { opacity: .55; cursor: wait; }
     .route-mini-btn {
@@ -686,6 +704,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       line-height: 1.45;
     }
     .route-tooltip {
+      max-width: 240px;
       padding: 4px 8px;
       border: 1px solid rgba(91, 75, 58, .25);
       border-radius: 4px;
@@ -693,6 +712,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       background: rgba(249, 245, 237, .96);
       box-shadow: 0 6px 16px rgba(50, 42, 31, .14);
       font: 12px/1.4 var(--font-journal);
+      white-space: normal;
     }
     dialog {
       max-width: min(92vw, 1100px); max-height: 92vh; padding: 0; border: 0; border-radius: 4px;
@@ -782,9 +802,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           <p class="segment-popover-endpoints" id="segment-endpoints"></p>
           <div class="segment-popover-controls">
             <div class="route-mode-group" role="group" aria-label="切换此段路线方式">
-              <button class="route-btn" type="button" data-segment-mode="straight" aria-pressed="true">直线</button>
-              <button class="route-btn" type="button" data-segment-mode="walking" aria-pressed="false">步行</button>
-              <button class="route-btn" type="button" data-segment-mode="driving" aria-pressed="false">驾车</button>
+              <button class="route-btn" type="button" data-segment-mode="straight" aria-pressed="true"><span class="route-swatch" aria-hidden="true"></span>直线</button>
+              <button class="route-btn" type="button" data-segment-mode="walking" aria-pressed="false"><span class="route-swatch is-walk" aria-hidden="true"></span>步行</button>
+              <button class="route-btn" type="button" data-segment-mode="driving" aria-pressed="false"><span class="route-swatch is-drive" aria-hidden="true"></span>驾车</button>
             </div>
             <button class="route-mini-btn" id="segment-retry" type="button" hidden>重试</button>
           </div>
@@ -795,9 +815,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           <div class="route-toolbar-row">
             <span class="route-toolbar-label">连线</span>
             <div class="route-mode-group" role="group" aria-label="整段旅程连线方式">
-              <button class="route-btn" type="button" data-route-mode="straight" aria-pressed="true">直线</button>
-              <button class="route-btn" type="button" data-route-mode="walking" aria-pressed="false">步行</button>
-              <button class="route-btn" type="button" data-route-mode="driving" aria-pressed="false">驾车</button>
+              <button class="route-btn" type="button" data-route-mode="straight" aria-pressed="true"><span class="route-swatch" aria-hidden="true"></span>直线</button>
+              <button class="route-btn" type="button" data-route-mode="walking" aria-pressed="false"><span class="route-swatch is-walk" aria-hidden="true"></span>步行</button>
+              <button class="route-btn" type="button" data-route-mode="driving" aria-pressed="false"><span class="route-swatch is-drive" aria-hidden="true"></span>驾车</button>
             </div>
             <button class="route-mini-btn danger" id="route-cancel" type="button" hidden>停止</button>
             <button class="route-mini-btn" id="route-info-toggle" type="button" aria-expanded="false" aria-controls="route-privacy-note">说明</button>
@@ -1527,9 +1547,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       segments.forEach(function(seg) {
         if (seg.key !== selectedSegmentKey && seg.key !== hoveredSegmentKey) return;
         L.polyline(seg.coords, {
-          color: "#9c443b",
-          weight: seg.key === selectedSegmentKey ? 10 : 8,
-          opacity: seg.key === selectedSegmentKey ? .26 : .16,
+          color: "#d9822b",
+          weight: seg.key === selectedSegmentKey ? 15 : 13,
+          opacity: seg.key === selectedSegmentKey ? .38 : .24,
           lineCap: "round",
           lineJoin: "round",
           interactive: false
@@ -1641,30 +1661,41 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       arrowLayer.clearLayers();
       const segments = buildSegments();
       if (!segments.length) {
+        document.body.classList.remove("has-active-route");
         routeToolbarEl.hidden = true;
         segmentPopoverEl.hidden = true;
         selectedSegmentKey = null;
         return;
       }
+      let hasRoadRoute = false;
       segments.forEach(function(seg) {
         const res = seg.result;
         const effectiveMode = res ? res.effective_mode : "straight";
         if (effectiveMode === "walking") {
-          L.polyline(seg.coords, { color: "#faf7ef", weight: 5.8, opacity: .72, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
-          L.polyline(seg.coords, { color: seg.color, weight: 3.4, opacity: .9, dashArray: "5 8", lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
+          hasRoadRoute = true;
+          L.polyline(seg.coords, { color: "#1d1815", weight: 11.2, opacity: .26, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, { color: "#fffdf7", weight: 8.4, opacity: .96, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, { color: "#be342b", weight: 4.8, opacity: .26, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, { color: "#be342b", weight: 4.8, opacity: .98, dashArray: "12 7", lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
         } else if (effectiveMode === "driving") {
-          L.polyline(seg.coords, { color: "#faf7ef", weight: 7.2, opacity: .8, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
-          L.polyline(seg.coords, { color: seg.color, weight: 4.2, opacity: .9, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
+          hasRoadRoute = true;
+          L.polyline(seg.coords, { color: "#161d26", weight: 12.2, opacity: .28, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, { color: "#fffdf7", weight: 9.2, opacity: .97, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, { color: "#1b4d89", weight: 5.4, opacity: .98, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, { color: "#fff8eb", weight: 1.3, opacity: .65, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
         } else if (res && res.status === "fallback") {
-          L.polyline(seg.coords, { color: seg.color, weight: 2.8, opacity: .68, dashArray: "2 6", lineCap: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, { color: "#fffdf7", weight: 6.4, opacity: .88, lineCap: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, { color: "#a84438", weight: 3.4, opacity: .9, dashArray: "3 7", lineCap: "round", interactive: false }).addTo(routeLayer);
         } else if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
-          L.polyline(seg.coords, { color: seg.color, weight: 2.8, opacity: .45, dashArray: "6 6", lineCap: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, { color: "#fffdf7", weight: 6.0, opacity: .75, lineCap: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, { color: seg.requestedMode === "driving" ? "#1b4d89" : "#be342b", weight: 3.2, opacity: .55, dashArray: "6 6", lineCap: "round", interactive: false }).addTo(routeLayer);
         } else {
-          L.polyline(seg.coords, { color: seg.color, weight: 3, opacity: .74, lineCap: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, { color: "#fffdf7", weight: 6.0, opacity: .82, lineCap: "round", interactive: false }).addTo(routeLayer);
+          L.polyline(seg.coords, { color: seg.color, weight: 3.6, opacity: .88, lineCap: "round", interactive: false }).addTo(routeLayer);
         }
         if (config.routingEnabled) {
           const hitLine = L.polyline(seg.coords, { color: seg.color, weight: 16, opacity: 0, interactive: true }).addTo(routeHitLayer);
-          hitLine.bindTooltip(buildSegmentTooltip(seg), { sticky: true, direction: "top", opacity: .96, className: "route-tooltip" });
+          hitLine.bindTooltip(buildSegmentTooltip(seg), { sticky: true, direction: "auto", opacity: .96, className: "route-tooltip" });
           hitLine.on("mouseover", function() {
             hoveredSegmentKey = seg.key;
             map.getContainer().style.cursor = "pointer";
@@ -1681,6 +1712,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           });
         }
       });
+      document.body.classList.toggle("has-active-route", hasRoadRoute);
       drawSegmentHighlight(segments);
       const step = Math.max(1, Math.ceil(segments.length / 90));
       for (let index = 0; index < segments.length; index += step) {
