@@ -201,14 +201,33 @@ class TestIndexManager:
         assert delete_entry(tmp_path, jid, second_id) is True
         assert get_journey(tmp_path, jid)["route_preferences"]["segments"] == {}
 
-        # 支持骑行模式偏好持久化
+        # 支持骑行模式偏好持久化与隐藏途经点生命周期（保留、切换直线清空、删点清理）
         cycling_saved = update_journey_route_preferences(
-            tmp_path, jid, default_mode="cycling", reset_segments=True
+            tmp_path,
+            jid,
+            default_mode="cycling",
+            waypoint_updates={seg_key: [[30.253, 120.154], [30.257, 120.158]]},
+            reset_segments=True,
         )
-        assert cycling_saved == {"default_mode": "cycling", "segments": {}}
+        assert cycling_saved == {
+            "default_mode": "cycling",
+            "segments": {},
+            "segment_waypoints": {seg_key: [[30.253, 120.154], [30.257, 120.158]]},
+        }
+        # 切换该段为直线时自动清除其隐藏途经点，且空 map 不冗余输出
+        cleared_on_straight = update_journey_route_preferences(
+            tmp_path, jid, segment_updates={seg_key: "straight"}
+        )
+        assert cleared_on_straight == {
+            "default_mode": "cycling",
+            "segments": {seg_key: "straight"},
+        }
+        assert "segment_waypoints" not in cleared_on_straight
 
         # 非法模式或键名应报错
         with pytest.raises(ValueError):
             update_journey_route_preferences(tmp_path, jid, default_mode="flying")
+        with pytest.raises(ValueError):
+            update_journey_route_preferences(tmp_path, jid, waypoint_updates={seg_key: [[999, 0]]})
         with pytest.raises(ValueError):
             update_journey_route_preferences(tmp_path, jid, segment_updates={"bad": "walking"})

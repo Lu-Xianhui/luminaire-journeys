@@ -477,3 +477,66 @@ def test_amap_cycling_v4_converts_gcj02_and_osrm_bike_fallback_and_guardrail(tmp
     assert far_bike["status"] == "fallback"
     assert "400 公里" in far_bike["fallback_reason"]
     assert len(osrm_urls) == 1
+
+
+def test_waypoints_split_into_independent_cached_sublegs_and_stitch(tmp_path: Path, monkeypatch):
+    seen_pairs = []
+
+    def fake_osrm(url, params=None, headers=None, timeout=None):
+        # URL 末段形如 lng1,lat1;lng2,lat2
+        coords_part = url.rsplit("/", 1)[-1]
+        a_str, b_str = coords_part.split(";")
+        lng1, lat1 = map(float, a_str.split(","))
+        lng2, lat2 = map(float, b_str.split(","))
+        seen_pairs.append(((round(lat1, 4), round(lng1, 4)), (round(lat2, 4), round(lng2, 4))))
+        mid_lat = round((lat1 + lat2) / 2.0, 6)
+        mid_lng = round((lng1 + lng2) / 2.0, 6)
+        return _mock_response(
+            {
+                "code": "Ok",
+                "routes": [
+                    {
+                        "distance": 600.0,
+                        "duration": 420.0,
+                        "geometry": {
+                            "type": "LineString",
+                            "coordinates": [[lng1, lat1], [mid_lng, mid_lat], [lng2, lat2]],
+                        },
+                    }
+                ],
+            }
+        )
+
+    monkeypatch.setattr("app.services.routing_service.requests.get", fake_osrm)
+    a = (35.0116, 135.7681)
+    wp1 = (35.0080, 135.7720)
+    wp2 = (35.0020, 135.7790)
+    b = (34.9949, 135.7850)
+
+    first = route_segment(a[0], a[1], b[0], b[1], "walking", waypoints=[wp1, wp2], cache_dir=tmp_path)
+    assert first["status"] == "ok"
+    assert first["effective_mode"] == "walking"
+    assert first["distance_m"] == 1800.0
+    assert first["duration_s"] == 1260.0
+    assert first["cached"] is False
+    # 拆成 3 个独立 2 点子段，绝不一次性把整串坐标发给云端
+    assert len(seen_pairs) == 3
+    assert first["points"][0] == [35.0116, 135.7681]
+    assert first["points"][-1] == [34.9949, 135.785]
+
+    # 拖动第 2 个途经点时，第 1 子段 (a->wp1) 应直接命中磁盘缓存，仅重新请求变动的 2 个子段
+    wp2_moved = (35.0010, 135.7810)
+    second = route_segment(a[0], a[1], b[0], b[1], "walking", waypoints=[wp1, wp2_moved], cache_dir=tmp_path)
+    assert second["status"] == "ok"
+    assert len(seen_pairs) == 5
+
+    # 完全相同的途经点序列应全子段命中缓存且零网络请求
+    cached = route_segment(
+        a[0], a[1], b[0], b[1], "walking", waypoints=[wp1, wp2_moved], cache_dir=tmp_path, cache_only=True
+    )
+    assert cached["status"] == "ok" and cached["cached"] is True and cached["needs_fetch"] is False
+    assert len(seen_pairs) == 5
+
+    # 超过 50 个途经点或非法坐标应拒绝
+    with pytest.raises(ValueError):
+        route_segment(a[0], a[1], b[0], b[1], "walking", waypoints=[(35.0, 135.7)] * 51)

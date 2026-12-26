@@ -277,6 +277,10 @@ def test_map_exposes_route_controls_only_when_routing_api_is_configured():
     assert 'id="route-toolbar"' in editable
     assert 'id="segment-popover"' in editable
     assert 'id="segment-confirm"' in editable
+    assert 'id="segment-waypoint-bar"' in editable
+    assert 'id="segment-waypoint-toggle"' in editable
+    assert 'map.createPane("routeWaypointPane")' in editable
+    assert 'function insertWaypointSmart(' in editable
     assert 'data-route-mode="walking"' in editable
     assert 'data-route-mode="cycling"' in editable
     assert 'data-route-mode="driving"' in editable

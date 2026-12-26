@@ -560,8 +560,9 @@ def api_journey_route_preferences(journey_id: str):
         return source
     default_mode = data.get("default_mode") if "default_mode" in data else None
     segment_updates = data.get("segments") if "segments" in data else None
+    waypoint_updates = data.get("segment_waypoints") if "segment_waypoints" in data else None
     reset_segments = bool(data.get("reset_segments", False))
-    if default_mode is None and segment_updates is None and not reset_segments:
+    if default_mode is None and segment_updates is None and waypoint_updates is None and not reset_segments:
         return jsonify({"error": "没有可保存的路线偏好"}), 400
     try:
         preferences = update_journey_route_preferences(
@@ -569,6 +570,7 @@ def api_journey_route_preferences(journey_id: str):
             journey_id,
             default_mode=default_mode,
             segment_updates=segment_updates,
+            waypoint_updates=waypoint_updates,
             reset_segments=reset_segments,
         )
     except ValueError as exc:
@@ -619,6 +621,9 @@ def api_journey_routes_resolve(journey_id: str):
             or end_entry.get("lng") is None
         ):
             return jsonify({"error": "路段起终点缺少有效坐标"}), 400
+        raw_waypoints = item.get("waypoints")
+        if raw_waypoints is not None and not isinstance(raw_waypoints, list):
+            return jsonify({"error": "途经点格式不正确"}), 400
         specs.append(
             {
                 "segment_key": f"{from_id}-->{to_id}",
@@ -627,6 +632,7 @@ def api_journey_routes_resolve(journey_id: str):
                 "end_lat": end_entry["lat"],
                 "end_lng": end_entry["lng"],
                 "mode": mode,
+                "waypoints": raw_waypoints,
             }
         )
 

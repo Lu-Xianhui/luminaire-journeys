@@ -54,6 +54,8 @@ function loadRouteHelpers() {
       segmentKeyOf,
       normaliseRoutePreferences,
       requestedSegmentMode,
+      segmentWaypointsOf,
+      insertWaypointSmart,
       routeCacheKey,
       haversineMeters,
       bearing,
@@ -98,6 +100,29 @@ test('normaliseRoutePreferences validates modes and strips redundant overrides',
   assert.equal(
     helpers.requestedSegmentMode('p1-->p2', { default_mode: 'walking', segments: {} }),
     'walking',
+  );
+  const withWps = helpers.normaliseRoutePreferences({
+    default_mode: 'straight',
+    segments: { 'p1-->p2': 'cycling' },
+    segment_waypoints: {
+      'p1-->p2': [[22.304, 114.170], [22.306, 114.172]],
+      'p2-->p3': [[22.309, 114.175]], // p2-->p3 为直线，应自动剔除途经点
+    },
+  });
+  assert.deepEqual(withWps.segment_waypoints, {
+    'p1-->p2': [[22.304, 114.17], [22.306, 114.172]],
+  });
+  assert.deepEqual(helpers.segmentWaypointsOf('p1-->p2', withWps), [[22.304, 114.17], [22.306, 114.172]]);
+  // 智能插入：点击靠前半段应插在第 0 位，点击靠后半段应插在后半段，不破坏原顺序
+  const fromPt = { lat: 0, lng: 0 };
+  const toPt = { lat: 0, lng: 3 };
+  const afterMid = helpers.insertWaypointSmart(fromPt, toPt, [[0, 2]], { lat: 0.1, lng: 1 });
+  assert.deepEqual(afterMid, [[0.1, 1], [0, 2]]);
+  const afterEnd = helpers.insertWaypointSmart(fromPt, toPt, [[0, 1]], { lat: 0.1, lng: 2.2 });
+  assert.deepEqual(afterEnd, [[0, 1], [0.1, 2.2]]);
+  assert.notEqual(
+    helpers.routeCacheKey('p1-->p2', 'cycling', fromPt, toPt, []),
+    helpers.routeCacheKey('p1-->p2', 'cycling', fromPt, toPt, [[0.1, 1]]),
   );
 });
 

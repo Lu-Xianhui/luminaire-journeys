@@ -131,7 +131,32 @@ def _clean_route_preferences(raw: Optional[dict]) -> dict:
                 and seg_mode != default_mode
             ):
                 clean_segments[seg_key] = seg_mode
-    return {"default_mode": default_mode, "segments": clean_segments}
+    clean_waypoints: dict[str, list[list[float]]] = {}
+    raw_waypoints = raw.get("segment_waypoints")
+    if isinstance(raw_waypoints, dict):
+        for seg_key, raw_list in raw_waypoints.items():
+            if not (isinstance(seg_key, str) and "-->" in seg_key and len(seg_key) <= 128):
+                continue
+            if not isinstance(raw_list, list):
+                continue
+            effective_mode = clean_segments.get(seg_key, default_mode)
+            if effective_mode == "straight":
+                continue
+            pts: list[list[float]] = []
+            for pair in raw_list[:50]:
+                if isinstance(pair, (list, tuple)) and len(pair) == 2:
+                    try:
+                        lat, lng = float(pair[0]), float(pair[1])
+                    except (TypeError, ValueError):
+                        continue
+                    if math.isfinite(lat) and math.isfinite(lng) and -90 <= lat <= 90 and -180 <= lng <= 180:
+                        pts.append([round(lat, 6), round(lng, 6)])
+            if pts:
+                clean_waypoints[seg_key] = pts
+    result: dict = {"default_mode": default_mode, "segments": clean_segments}
+    if clean_waypoints:
+        result["segment_waypoints"] = clean_waypoints
+    return result
 
 
 def _script_json(value) -> str:
@@ -936,6 +961,71 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       line-height: 1.55;
     }
     .segment-popover-detail.is-warn { color: var(--vermilion); }
+    .segment-waypoint-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 7px 8px;
+      border: 1px dashed rgba(91, 75, 58, .24);
+      border-radius: 4px;
+      background: rgba(235, 226, 209, .36);
+    }
+    .segment-waypoint-bar[hidden] { display: none; }
+    .segment-waypoint-bar.is-editing {
+      border-style: solid;
+      border-color: rgba(49, 89, 79, .45);
+      background: rgba(49, 89, 79, .08);
+    }
+    .segment-waypoint-count {
+      color: var(--muted);
+      font-size: 11px;
+      margin-right: auto;
+    }
+    .segment-waypoint-help {
+      flex: 1 0 100%;
+      margin: 2px 0 0;
+      color: var(--pine);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+    .segment-waypoint-help[hidden] { display: none; }
+    #map.is-waypoint-editing,
+    #map.is-waypoint-editing .leaflet-grab,
+    #map.is-waypoint-editing .leaflet-interactive {
+      cursor: crosshair !important;
+    }
+    .waypoint-marker {
+      display: grid !important;
+      place-items: center;
+      border: 0 !important;
+      background: transparent !important;
+    }
+    .waypoint-pin {
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2.5px solid var(--wp-color, var(--pine));
+      border-radius: 50%;
+      background: #fffdf8;
+      color: var(--wp-color, var(--pine));
+      box-shadow: 0 0 0 1.5px rgba(255, 253, 248, .96), 0 3px 8px rgba(42, 28, 16, .3);
+      font-family: var(--font-badge-num);
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      font-variant-numeric: lining-nums tabular-nums;
+      cursor: grab;
+      transition: transform .16s ease, box-shadow .16s ease;
+    }
+    .waypoint-marker:hover .waypoint-pin {
+      transform: scale(1.16);
+      box-shadow: 0 0 0 2px #ffffff, 0 5px 12px rgba(42, 28, 16, .38);
+    }
+    .waypoint-pin:active { cursor: grabbing; }
     .segment-popover-actions {
       display: flex;
       align-items: center;
@@ -1086,6 +1176,13 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             <button class="route-mini-btn" id="segment-retry" type="button" hidden>重试</button>
           </div>
           <p class="segment-popover-detail" id="segment-detail" role="status"></p>
+          <div class="segment-waypoint-bar" id="segment-waypoint-bar" hidden>
+            <button class="route-mini-btn" id="segment-waypoint-toggle" type="button" aria-pressed="false">调整走法</button>
+            <span class="segment-waypoint-count" id="segment-waypoint-count">按推荐路网规划</span>
+            <button class="route-mini-btn" id="segment-waypoint-undo" type="button" hidden>撤销</button>
+            <button class="route-mini-btn danger" id="segment-waypoint-clear" type="button" hidden>恢复推荐</button>
+            <p class="segment-waypoint-help" id="segment-waypoint-help" hidden>点击地图任意处添加隐藏途经点 · 拖动圆环改道 · 右键圆环删除；点「确认」后圆环自动隐藏。</p>
+          </div>
           <div class="segment-popover-actions">
             <p class="segment-popover-foot" id="segment-save-hint">可单独调整此段，更改自动保存在本机</p>
             <button class="segment-confirm-btn" id="segment-confirm" type="button">确认</button>
@@ -1249,7 +1346,30 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           cleanSegments[key] = mode;
         }
       });
-      return { default_mode: defaultMode, segments: cleanSegments };
+      const cleanWaypoints = {};
+      const rawWaypoints = raw && raw.segment_waypoints && typeof raw.segment_waypoints === "object"
+        ? raw.segment_waypoints
+        : {};
+      Object.keys(rawWaypoints).forEach(function(key) {
+        if (typeof key !== "string" || key.indexOf("-->") <= 0) return;
+        const effectiveMode = Object.prototype.hasOwnProperty.call(cleanSegments, key) ? cleanSegments[key] : defaultMode;
+        if (effectiveMode === "straight") return;
+        const list = rawWaypoints[key];
+        if (!Array.isArray(list)) return;
+        const pts = [];
+        for (let i = 0; i < list.length && pts.length < 50; i += 1) {
+          const pair = list[i];
+          if (!Array.isArray(pair) || pair.length !== 2) continue;
+          const lat = Number(pair[0]), lng = Number(pair[1]);
+          if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+            pts.push([Number(lat.toFixed(6)), Number(lng.toFixed(6))]);
+          }
+        }
+        if (pts.length) cleanWaypoints[key] = pts;
+      });
+      const out = { default_mode: defaultMode, segments: cleanSegments };
+      if (Object.keys(cleanWaypoints).length > 0) out.segment_waypoints = cleanWaypoints;
+      return out;
     }
     function requestedSegmentMode(segKey, prefs) {
       if (prefs && prefs.segments && Object.prototype.hasOwnProperty.call(prefs.segments, segKey)) {
@@ -1257,15 +1377,56 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       }
       return prefs && prefs.default_mode ? prefs.default_mode : "straight";
     }
-    function routeCacheKey(segKey, mode, fromPoint, toPoint) {
-      return [
+    function segmentWaypointsOf(segKey, prefs) {
+      if (prefs && prefs.segment_waypoints && Array.isArray(prefs.segment_waypoints[segKey])) {
+        return prefs.segment_waypoints[segKey].map(function(pair) { return [pair[0], pair[1]]; });
+      }
+      return [];
+    }
+    function insertWaypointSmart(fromPoint, toPoint, existingWaypoints, newLatLng) {
+      const nextPt = [Number(Number(newLatLng.lat).toFixed(6)), Number(Number(newLatLng.lng).toFixed(6))];
+      const current = Array.isArray(existingWaypoints)
+        ? existingWaypoints.map(function(pair) { return [pair[0], pair[1]]; })
+        : [];
+      if (!current.length) return [nextPt];
+      const chain = [[fromPoint.lat, fromPoint.lng]].concat(current, [[toPoint.lat, toPoint.lng]]);
+      let bestIdx = current.length;
+      let bestDistSq = Infinity;
+      for (let i = 0; i < chain.length - 1; i += 1) {
+        const a = chain[i], b = chain[i + 1];
+        const cosLat = Math.cos(((a[0] + b[0]) / 2) * Math.PI / 180);
+        const ax = a[1] * cosLat, ay = a[0];
+        const bx = b[1] * cosLat, by = b[0];
+        const px = nextPt[1] * cosLat, py = nextPt[0];
+        const dx = bx - ax, dy = by - ay;
+        const lenSq = dx * dx + dy * dy;
+        let t = 0;
+        if (lenSq > 0) t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+        const projX = ax + t * dx, projY = ay + t * dy;
+        const distSq = (px - projX) * (px - projX) + (py - projY) * (py - projY);
+        if (distSq < bestDistSq) {
+          bestDistSq = distSq;
+          bestIdx = i;
+        }
+      }
+      current.splice(bestIdx, 0, nextPt);
+      return current;
+    }
+    function routeCacheKey(segKey, mode, fromPoint, toPoint, waypoints) {
+      const parts = [
         segKey,
         mode,
         Number(fromPoint.lat).toFixed(5),
         Number(fromPoint.lng).toFixed(5),
         Number(toPoint.lat).toFixed(5),
         Number(toPoint.lng).toFixed(5)
-      ].join("|");
+      ];
+      if (Array.isArray(waypoints) && waypoints.length > 0) {
+        parts.push(waypoints.map(function(pair) {
+          return Number(pair[0]).toFixed(5) + "," + Number(pair[1]).toFixed(5);
+        }).join(";"));
+      }
+      return parts.join("|");
     }
     function haversineMeters(a, b) {
       const toRad = Math.PI / 180;
@@ -1674,6 +1835,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     map.createPane("routeArrowPane");
     map.getPane("routeArrowPane").style.zIndex = "420";
     map.getPane("routeArrowPane").style.pointerEvents = "none";
+    map.createPane("routeWaypointPane");
+    map.getPane("routeWaypointPane").style.zIndex = "560";
     const routeBaseRenderer = L.canvas({ pane: "routeBasePane" });
     const routeActiveRenderer = L.canvas({ pane: "routeActivePane" });
     const routeHitRenderer = L.canvas({ pane: "routeHitPane" });
@@ -2207,6 +2370,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const highlightLayer = L.layerGroup().addTo(map);
     const routeLayer = L.layerGroup().addTo(map);
     const routeHitLayer = L.layerGroup().addTo(map);
+    const waypointLayer = L.layerGroup().addTo(map);
     const arrowLayer = L.layerGroup();
     let activePoint = null;
     let pendingLocation = null;
@@ -2221,6 +2385,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const routeCache = new Map();
     let selectedSegmentKey = null;
     let hoveredSegmentKey = null;
+    let waypointEditMode = false;
     let routeJobId = 0;
     let activeRouteAbort = null;
     let routeProgressState = null;
@@ -2240,6 +2405,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const segmentRetryBtn = document.getElementById("segment-retry");
     const segmentConfirmBtn = document.getElementById("segment-confirm");
     const segmentSaveHintEl = document.getElementById("segment-save-hint");
+    const segmentWaypointBarEl = document.getElementById("segment-waypoint-bar");
+    const segmentWaypointToggleBtn = document.getElementById("segment-waypoint-toggle");
+    const segmentWaypointCountEl = document.getElementById("segment-waypoint-count");
+    const segmentWaypointUndoBtn = document.getElementById("segment-waypoint-undo");
+    const segmentWaypointClearBtn = document.getElementById("segment-waypoint-clear");
+    const segmentWaypointHelpEl = document.getElementById("segment-waypoint-help");
     let segmentConfirmTimer = null;
     L.DomEvent.disableClickPropagation(routeToolbarEl);
     L.DomEvent.disableScrollPropagation(routeToolbarEl);
@@ -2406,7 +2577,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const first = route[index], second = route[index + 1];
         const key = segmentKeyOf(first.id, second.id);
         const requestedMode = config.routingEnabled ? requestedSegmentMode(key, routePreferences) : "straight";
-        const cKey = routeCacheKey(key, requestedMode, first, second);
+        const waypoints = (config.routingEnabled && requestedMode !== "straight")
+          ? segmentWaypointsOf(key, routePreferences)
+          : [];
+        const cKey = routeCacheKey(key, requestedMode, first, second, waypoints);
         const straightDistanceM = haversineMeters(first, second);
         const cachedResult = requestedMode === "straight"
           ? {
@@ -2423,9 +2597,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
               fallback_reason: ""
             }
           : (routeCache.get(cKey) || null);
+        const fallbackCoords = waypoints.length
+          ? [[first.lat, first.lng]].concat(waypoints, [[second.lat, second.lng]])
+          : [[first.lat, first.lng], [second.lat, second.lng]];
         const coords = cachedResult && Array.isArray(cachedResult.points) && cachedResult.points.length >= 2
           ? cachedResult.points
-          : [[first.lat, first.lng], [second.lat, second.lng]];
+          : fallbackCoords;
         const colorIndex = Math.floor(index / (chunkSize - 1));
         segments.push({
           index: index,
@@ -2434,6 +2611,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           to: second,
           color: config.routeColors[colorIndex % config.routeColors.length],
           requestedMode: requestedMode,
+          waypoints: waypoints,
           cacheKey: cKey,
           straightDistanceM: straightDistanceM,
           result: cachedResult,
@@ -2586,6 +2764,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         ];
         const dur = formatDuration(res.duration_s);
         if (dur) meta.push(dur);
+        if (seg.waypoints && seg.waypoints.length) meta.push("含 " + seg.waypoints.length + " 个途经点");
         meta.push(providerDisplayName(res.provider) + (res.cached ? " · 已缓存" : ""));
         segmentDetailEl.textContent = meta.join(" · ");
       } else if (res.status === "short_distance") {
@@ -2597,7 +2776,117 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           segmentRetryBtn.hidden = false;
         }
       }
+      const canEditWaypoints = config.editable && seg.requestedMode !== "straight";
+      if (!canEditWaypoints && waypointEditMode) setWaypointEditMode(false);
+      segmentWaypointBarEl.hidden = !canEditWaypoints;
+      if (canEditWaypoints) {
+        const wpCount = seg.waypoints ? seg.waypoints.length : 0;
+        segmentWaypointBarEl.classList.toggle("is-editing", waypointEditMode);
+        segmentWaypointToggleBtn.setAttribute("aria-pressed", waypointEditMode ? "true" : "false");
+        segmentWaypointToggleBtn.setAttribute("aria-expanded", waypointEditMode ? "true" : "false");
+        segmentWaypointToggleBtn.textContent = waypointEditMode ? "完成加点" : "调整走法";
+        segmentWaypointCountEl.textContent = wpCount ? ("已设 " + wpCount + " 个隐藏途经点") : "按推荐路网规划";
+        segmentWaypointUndoBtn.hidden = wpCount === 0;
+        segmentWaypointClearBtn.hidden = wpCount === 0;
+        segmentWaypointHelpEl.hidden = !waypointEditMode && wpCount === 0;
+        segmentWaypointHelpEl.textContent = waypointEditMode
+          ? "点击地图任意处插入途经点 · 拖动圆环改道 · 右键圆环删除；点「确认」后圆环自动隐藏。"
+          : "拖动地图上的圆环可改道，右键圆环删除；关闭或点「确认」后圆环自动隐藏。";
+      }
       segmentPopoverEl.hidden = false;
+    }
+    function setWaypointEditMode(enabled) {
+      waypointEditMode = Boolean(enabled);
+      const mapEl = map.getContainer();
+      if (mapEl) mapEl.classList.toggle("is-waypoint-editing", waypointEditMode);
+    }
+    function waypointAccentForMode(mode) {
+      if (mode === "driving") return "#1458b3";
+      if (mode === "cycling") return "#c26916";
+      if (mode === "walking") return "#be342b";
+      return "#31594f";
+    }
+    function renderSegmentWaypoints(segments) {
+      waypointLayer.clearLayers();
+      if (!config.routingEnabled || !selectedSegmentKey) return;
+      const seg = segments.find(function(item) { return item.key === selectedSegmentKey; });
+      if (!seg || seg.requestedMode === "straight" || !seg.waypoints || !seg.waypoints.length) return;
+      const accent = waypointAccentForMode(seg.requestedMode);
+      seg.waypoints.forEach(function(pair, wpIdx) {
+        const marker = L.marker([pair[0], pair[1]], {
+          pane: "routeWaypointPane",
+          draggable: Boolean(config.editable),
+          keyboard: true,
+          title: "途经点 " + (wpIdx + 1) + " · 拖动改道 · 右键删除",
+          icon: L.divIcon({
+            html: '<span class="waypoint-pin" style="--wp-color:' + accent + '">' + (wpIdx + 1) + '</span>',
+            className: "waypoint-marker",
+            iconSize: [22, 22],
+            iconAnchor: [11, 11]
+          })
+        }).addTo(waypointLayer);
+        marker.bindTooltip("途经点 " + (wpIdx + 1) + " · 拖动改道 · 右键删除", {
+          direction: "top",
+          offset: [0, -12],
+          className: "route-tooltip"
+        });
+        marker.on("click", function(evt) {
+          L.DomEvent.stopPropagation(evt);
+        });
+        marker.on("dragend", function(evt) {
+          const ll = evt.target.getLatLng();
+          const current = segmentWaypointsOf(seg.key, routePreferences);
+          if (wpIdx < 0 || wpIdx >= current.length) return;
+          current[wpIdx] = [Number(ll.lat.toFixed(6)), Number(ll.lng.toFixed(6))];
+          updateSegmentWaypoints(seg.key, current);
+        });
+        marker.on("contextmenu", function(evt) {
+          L.DomEvent.stopPropagation(evt);
+          if (evt.originalEvent) L.DomEvent.preventDefault(evt.originalEvent);
+          const current = segmentWaypointsOf(seg.key, routePreferences);
+          if (wpIdx < 0 || wpIdx >= current.length) return;
+          current.splice(wpIdx, 1);
+          updateSegmentWaypoints(seg.key, current);
+        });
+      });
+    }
+    function updateSegmentWaypoints(segKey, nextWaypoints) {
+      if (!config.routingEnabled || !segKey) return;
+      const cleanList = Array.isArray(nextWaypoints)
+        ? nextWaypoints.slice(0, 50).map(function(pair) {
+            return [Number(Number(pair[0]).toFixed(6)), Number(Number(pair[1]).toFixed(6))];
+          })
+        : [];
+      const nextMap = Object.assign({}, routePreferences.segment_waypoints || {});
+      if (cleanList.length) nextMap[segKey] = cleanList;
+      else delete nextMap[segKey];
+      routePreferences = normaliseRoutePreferences({
+        default_mode: routePreferences.default_mode,
+        segments: routePreferences.segments,
+        segment_waypoints: nextMap
+      });
+      routeNotice = "";
+      routeNoticeWarn = false;
+      saveRoutePreferences({ segment_waypoints: { [segKey]: cleanList } });
+      renderRoute();
+      const allSegments = buildSegments();
+      const target = allSegments.find(function(seg) { return seg.key === segKey; });
+      if (target && target.requestedMode !== "straight" && !target.result) {
+        resolveSegmentsAsync([target], { cacheOnly: false, labelMode: target.requestedMode });
+      }
+    }
+    function addWaypointToSelectedSegment(latlng) {
+      if (!selectedSegmentKey || !latlng) return;
+      const seg = buildSegments().find(function(item) { return item.key === selectedSegmentKey; });
+      if (!seg || seg.requestedMode === "straight") return;
+      if (seg.waypoints.length >= 50) {
+        routeNotice = "单段最多支持 50 个隐藏途经点";
+        routeNoticeWarn = true;
+        updateRouteToolbar(buildSegments());
+        return;
+      }
+      const nextList = insertWaypointSmart(seg.from, seg.to, seg.waypoints, latlng);
+      updateSegmentWaypoints(seg.key, nextList);
     }
     function resetSegmentConfirmState() {
       if (segmentConfirmTimer !== null) {
@@ -2614,23 +2903,34 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     function openSegmentPopover(segKey) {
       resetSegmentConfirmState();
+      if (selectedSegmentKey !== segKey) setWaypointEditMode(false);
       selectedSegmentKey = segKey;
       const segments = buildSegments();
       drawSegmentHighlight(segments);
+      renderSegmentWaypoints(segments);
       refreshSegmentPopover(segments);
     }
     function closeSegmentPopover() {
       resetSegmentConfirmState();
+      setWaypointEditMode(false);
       if (!selectedSegmentKey) return;
       selectedSegmentKey = null;
       segmentPopoverEl.hidden = true;
-      drawSegmentHighlight(buildSegments());
+      const segments = buildSegments();
+      drawSegmentHighlight(segments);
+      renderSegmentWaypoints(segments);
     }
     function confirmSegmentPopover() {
       if (!selectedSegmentKey) return;
+      setWaypointEditMode(false);
       if (routeNoticeWarn) {
         const current = buildSegments().find(function(seg) { return seg.key === selectedSegmentKey; });
-        if (current) saveRoutePreferences({ segments: { [current.key]: current.requestedMode } });
+        if (current) {
+          saveRoutePreferences({
+            segments: { [current.key]: current.requestedMode },
+            segment_waypoints: { [current.key]: current.waypoints || [] }
+          });
+        }
       }
       if (segmentConfirmBtn) {
         segmentConfirmBtn.classList.add("is-confirmed");
@@ -2657,6 +2957,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         routeToolbarEl.hidden = true;
         segmentPopoverEl.hidden = true;
         selectedSegmentKey = null;
+        setWaypointEditMode(false);
+        waypointLayer.clearLayers();
         return;
       }
       let hasRoadRoute = false;
@@ -2698,22 +3000,27 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           hitLine.bindTooltip(buildSegmentTooltip(seg), { sticky: true, direction: "auto", opacity: .96, className: "route-tooltip" });
           hitLine.on("mouseover", function() {
             hoveredSegmentKey = seg.key;
-            map.getContainer().style.cursor = "pointer";
+            if (!waypointEditMode) map.getContainer().style.cursor = "pointer";
             drawSegmentHighlight(segments);
           });
           hitLine.on("mouseout", function() {
             if (hoveredSegmentKey === seg.key) hoveredSegmentKey = null;
-            map.getContainer().style.cursor = "";
+            if (!waypointEditMode) map.getContainer().style.cursor = "";
             drawSegmentHighlight(segments);
           });
           hitLine.on("click", function(event) {
             L.DomEvent.stopPropagation(event);
+            if (waypointEditMode && selectedSegmentKey === seg.key) {
+              addWaypointToSelectedSegment(event.latlng);
+              return;
+            }
             openSegmentPopover(seg.key);
           });
         }
       });
       document.body.classList.toggle("has-active-route", hasRoadRoute);
       drawSegmentHighlight(segments);
+      renderSegmentWaypoints(segments);
       const step = Math.max(1, Math.ceil(segments.length / 90));
       for (let index = 0; index < segments.length; index += step) {
         const seg = segments[index];
@@ -2781,7 +3088,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             source: config.source,
             cache_only: cacheOnly,
             segments: chunk.map(function(seg) {
-              return { from_id: seg.from.id, to_id: seg.to.id, mode: seg.requestedMode };
+              const item = { from_id: seg.from.id, to_id: seg.to.id, mode: seg.requestedMode };
+              if (seg.waypoints && seg.waypoints.length) item.waypoints = seg.waypoints;
+              return item;
             })
           };
           const response = await fetch(config.routeApi, {
@@ -2845,7 +3154,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       routeProgressState = null;
       routeNotice = "";
       routeNoticeWarn = false;
-      routePreferences = { default_mode: mode, segments: {} };
+      const preservedWaypoints = mode === "straight" ? {} : (routePreferences.segment_waypoints || {});
+      routePreferences = normaliseRoutePreferences({
+        default_mode: mode,
+        segments: {},
+        segment_waypoints: preservedWaypoints
+      });
       saveRoutePreferences({ default_mode: mode, reset_segments: true });
       renderRoute();
       if (mode !== "straight") {
@@ -2858,9 +3172,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const nextSegments = Object.assign({}, routePreferences.segments);
       if (mode === routePreferences.default_mode) delete nextSegments[segKey];
       else nextSegments[segKey] = mode;
+      const nextWaypoints = Object.assign({}, routePreferences.segment_waypoints || {});
+      if (mode === "straight") delete nextWaypoints[segKey];
       routePreferences = normaliseRoutePreferences({
         default_mode: routePreferences.default_mode,
-        segments: nextSegments
+        segments: nextSegments,
+        segment_waypoints: nextWaypoints
       });
       routeNotice = "";
       routeNoticeWarn = false;
@@ -3011,6 +3328,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       if (editorCloseTimer !== null) window.clearTimeout(editorCloseTimer);
       editorCloseTimer = null;
       clearDraftMarker();
+      setWaypointEditMode(false);
       editor.classList.remove("closing");
       if (!editor.classList.contains("open")) editorTrigger = document.activeElement;
       activePoint = point; pendingLocation = located ? { lat: point.lat, lng: point.lng } : null;
@@ -3133,7 +3451,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     map.on("zoomend", syncArrowVisibility);
     map.on("click", function(event) {
       if (activePoint && !isLocated(activePoint)) placeUnlocatedPhoto(activePoint, event.latlng);
-      else if (config.editable && editor.classList.contains("open") && !activePoint && captionInput.value.trim()) {
+      else if (config.editable && waypointEditMode && selectedSegmentKey) {
+        addWaypointToSelectedSegment(event.latlng);
+      } else if (config.editable && editor.classList.contains("open") && !activePoint && captionInput.value.trim()) {
         pendingLocation = { lat: event.latlng.lat, lng: event.latlng.lng };
         coordinates.textContent = event.latlng.lat.toFixed(5) + ", " + event.latlng.lng.toFixed(5);
         showDraftMarker(event.latlng);
@@ -3169,6 +3489,22 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     });
     segmentCloseBtn.addEventListener("click", closeSegmentPopover);
     segmentConfirmBtn.addEventListener("click", confirmSegmentPopover);
+    segmentWaypointToggleBtn.addEventListener("click", function() {
+      if (!selectedSegmentKey || !config.editable) return;
+      setWaypointEditMode(!waypointEditMode);
+      refreshSegmentPopover(buildSegments());
+    });
+    segmentWaypointUndoBtn.addEventListener("click", function() {
+      if (!selectedSegmentKey) return;
+      const current = segmentWaypointsOf(selectedSegmentKey, routePreferences);
+      if (!current.length) return;
+      current.pop();
+      updateSegmentWaypoints(selectedSegmentKey, current);
+    });
+    segmentWaypointClearBtn.addEventListener("click", function() {
+      if (!selectedSegmentKey) return;
+      updateSegmentWaypoints(selectedSegmentKey, []);
+    });
     document.getElementById("editor-close").addEventListener("click", closeEditor);
     document.getElementById("cancel-entry").addEventListener("click", closeEditor);
     document.addEventListener("keydown", function(event) {

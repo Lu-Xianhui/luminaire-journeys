@@ -455,6 +455,24 @@ def test_journey_route_preferences_and_resolve_use_server_coordinates(app, clien
     assert bike_res.get_json()["results"][0]["effective_mode"] == "cycling"
     assert "/route/v1/bike/" in seen[-1]
 
+    # 隐藏途经点偏好保存与分片规划接口
+    wp_pref = client.patch(
+        f"/journal/api/journey/{jid}/route-preferences",
+        json={"source": str(tmp_path), "segment_waypoints": {seg_key: [[35.003, 135.776]]}},
+    )
+    assert wp_pref.status_code == 200
+    assert wp_pref.get_json()["route_preferences"]["segment_waypoints"][seg_key] == [[35.003, 135.776]]
+    wp_res = client.post(
+        f"/journal/api/journey/{jid}/routes/resolve",
+        json={
+            "source": str(tmp_path),
+            "segments": [{"from_id": a_id, "to_id": b_id, "mode": "cycling", "waypoints": [[35.003, 135.776]]}],
+        },
+    )
+    assert wp_res.status_code == 200
+    assert wp_res.get_json()["results"][0]["status"] == "ok"
+    assert wp_res.get_json()["results"][0]["distance_m"] == 4820.0
+
     # 无坐标照片、不存在条目、非法模式、越界显式 source 均被拒绝
     assert client.post(
         f"/journal/api/journey/{jid}/routes/resolve",

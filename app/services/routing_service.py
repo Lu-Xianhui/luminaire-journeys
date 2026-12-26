@@ -40,8 +40,10 @@ MAX_CYCLING_STRAIGHT_METERS = 400_000.0
 MAX_DRIVING_STRAIGHT_METERS = 6_000_000.0
 MAX_SNAP_ANCHOR_METERS = 350.0
 MAX_BATCH_SEGMENTS = 25
+MAX_SEGMENT_WAYPOINTS = 50
 MAX_CONCURRENT_REQUESTS = 2
 MAX_SIMPLIFIED_POINTS = 500
+MAX_STITCHED_POINTS = 2_000
 
 AMAP_WALKING_URL = "https://restapi.amap.com/v3/direction/walking"
 AMAP_CYCLING_URL = "https://restapi.amap.com/v4/direction/bicycling"
@@ -133,6 +135,7 @@ def route_segment(
     end_lng: float,
     mode: str,
     *,
+    waypoints: Iterable[Iterable[float]] | None = None,
     cache_dir: Path | None = None,
     amap_api_key: str = "",
     provider: str = "auto",
@@ -142,11 +145,28 @@ def route_segment(
     cache_only: bool = False,
     segment_key: str = "",
 ) -> dict:
-    """为单段起终点规划直线/步行/骑行/驾车路线。"""
+    """为单段起终点规划直线/步行/骑行/驾车路线；有隐藏途经点时按子段分片独立缓存并无缝拼接。"""
     if not is_valid_mode(mode):
         raise ValueError(f"不支持的路线模式: {mode}")
     lat1, lng1 = _validate_coordinate(start_lat, start_lng)
     lat2, lng2 = _validate_coordinate(end_lat, end_lng)
+    clean_waypoints = _validate_waypoints(waypoints)
+
+    if clean_waypoints and mode != "straight":
+        return _route_segment_with_waypoints(
+            (lat1, lng1),
+            (lat2, lng2),
+            clean_waypoints,
+            mode,
+            cache_dir=cache_dir,
+            amap_api_key=amap_api_key,
+            provider=provider,
+            osrm_walking_base_url=osrm_walking_base_url,
+            osrm_cycling_base_url=osrm_cycling_base_url,
+            osrm_driving_base_url=osrm_driving_base_url,
+            cache_only=cache_only,
+            segment_key=segment_key,
+        )
 
     straight_points = [[round(lat1, 6), round(lng1, 6)], [round(lat2, 6), round(lng2, 6)]]
     straight_distance = round(haversine_meters(lat1, lng1, lat2, lng2), 1)
@@ -354,6 +374,166 @@ def route_segment(
     )
 
 
+def _validate_waypoints(waypoints: Iterable[Iterable[float]] | None) -> list[tuple[float, float]]:
+    if waypoints is None:
+        return []
+    raw_list = list(waypoints)
+    if len(raw_list) > MAX_SEGMENT_WAYPOINTS:
+        raise ValueError(f"单段最多设置 {MAX_SEGMENT_WAYPOINTS} 个途经点")
+    cleaned: list[tuple[float, float]] = []
+    for item in raw_list:
+        if not isinstance(item, (list, tuple)) or len(item) != 2:
+            raise ValueError("途经点坐标格式无效")
+        lat, lng = _validate_coordinate(item[0], item[1])
+        cleaned.append((round(lat, 6), round(lng, 6)))
+    return cleaned
+
+
+def _route_segment_with_waypoints(
+    start: tuple[float, float],
+    end: tuple[float, float],
+    waypoints: list[tuple[float, float]],
+    mode: str,
+    *,
+    cache_dir: Path | None,
+    amap_api_key: str,
+    provider: str,
+    osrm_walking_base_url: str,
+    osrm_cycling_base_url: str,
+    osrm_driving_base_url: str,
+    cache_only: bool,
+    segment_key: str,
+) -> dict:
+    """将含多个隐藏途经点的整段拆成相邻子段，逐段命中磁盘缓存/独立请求后再无缝拼接。"""
+    chain = [start, *waypoints, end]
+    leg_pairs = [(chain[i], chain[i + 1]) for i in range(len(chain) - 1)]
+    fallback_points = [[round(lat, 6), round(lng, 6)] for lat, lng in chain]
+    total_chain_distance = round(_polyline_length_meters(fallback_points), 1)
+
+    leg_results: list[dict | None] = [None] * len(leg_pairs)
+    pending_by_sig: dict[tuple, list[int]] = {}
+    pending_coords: dict[tuple, tuple[float, float, float, float]] = {}
+
+    for idx, (pt_a, pt_b) in enumerate(leg_pairs):
+        local = route_segment(
+            pt_a[0],
+            pt_a[1],
+            pt_b[0],
+            pt_b[1],
+            mode,
+            cache_dir=cache_dir,
+            amap_api_key=amap_api_key,
+            provider=provider,
+            osrm_walking_base_url=osrm_walking_base_url,
+            osrm_cycling_base_url=osrm_cycling_base_url,
+            osrm_driving_base_url=osrm_driving_base_url,
+            cache_only=True,
+        )
+        if not local["needs_fetch"]:
+            leg_results[idx] = local
+            continue
+        if cache_only:
+            return _result_dict(
+                segment_key=segment_key,
+                mode=mode,
+                effective_mode="straight",
+                status="uncached",
+                provider="direct",
+                points=fallback_points,
+                distance_m=total_chain_distance,
+                duration_s=None,
+                cached=False,
+                needs_fetch=True,
+                fallback_reason="",
+            )
+        sig = (round(pt_a[0], 5), round(pt_a[1], 5), round(pt_b[0], 5), round(pt_b[1], 5))
+        pending_by_sig.setdefault(sig, []).append(idx)
+        pending_coords.setdefault(sig, (pt_a[0], pt_a[1], pt_b[0], pt_b[1]))
+
+    if pending_coords:
+        def _fetch_leg(sig: tuple) -> tuple[tuple, dict]:
+            a_lat, a_lng, b_lat, b_lng = pending_coords[sig]
+            return sig, route_segment(
+                a_lat,
+                a_lng,
+                b_lat,
+                b_lng,
+                mode,
+                cache_dir=cache_dir,
+                amap_api_key=amap_api_key,
+                provider=provider,
+                osrm_walking_base_url=osrm_walking_base_url,
+                osrm_cycling_base_url=osrm_cycling_base_url,
+                osrm_driving_base_url=osrm_driving_base_url,
+                cache_only=False,
+            )
+
+        workers = min(MAX_CONCURRENT_REQUESTS, len(pending_coords))
+        if workers == 1:
+            fetched = [_fetch_leg(sig) for sig in pending_coords]
+        else:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                fetched = list(pool.map(_fetch_leg, pending_coords.keys()))
+        for sig, res in fetched:
+            for idx in pending_by_sig[sig]:
+                leg_results[idx] = res
+
+    resolved_legs = [item for item in leg_results if item is not None]
+    road_legs = [leg for leg in resolved_legs if leg["status"] == "ok"]
+    if not road_legs:
+        first_reason = next((leg["fallback_reason"] for leg in resolved_legs if leg["fallback_reason"]), "")
+        return _result_dict(
+            segment_key=segment_key,
+            mode=mode,
+            effective_mode="straight",
+            status="fallback",
+            provider="direct",
+            points=fallback_points,
+            distance_m=total_chain_distance,
+            duration_s=None,
+            cached=False,
+            needs_fetch=False,
+            fallback_reason=first_reason or "途经路段暂无可用路线，已暂按途经点直连",
+        )
+
+    stitched: list[list[float]] = []
+    total_distance = 0.0
+    total_duration = 0.0
+    has_duration = False
+    for leg in resolved_legs:
+        total_distance += float(leg.get("distance_m") or 0.0)
+        if leg.get("duration_s") is not None:
+            total_duration += float(leg["duration_s"])
+            has_duration = True
+        for pt in leg["points"]:
+            pair = [round(float(pt[0]), 6), round(float(pt[1]), 6)]
+            if not stitched or stitched[-1] != pair:
+                stitched.append(pair)
+
+    point_budget = min(MAX_STITCHED_POINTS, max(MAX_SIMPLIFIED_POINTS, 220 + 80 * len(waypoints)))
+    if len(stitched) > point_budget:
+        stitched = _simplify_polyline(stitched, tolerance=0.000025, max_points=point_budget)
+
+    all_cached = all(leg["cached"] or leg["status"] == "short_distance" for leg in resolved_legs)
+    providers = [leg["provider"] for leg in road_legs if leg["provider"] != "direct"]
+    primary_provider = providers[0] if providers else "osrm"
+    partial_fallback = sum(1 for leg in resolved_legs if leg["status"] == "fallback")
+    note = f"含 {partial_fallback} 个途经子段暂按直连" if partial_fallback else ""
+    return _result_dict(
+        segment_key=segment_key,
+        mode=mode,
+        effective_mode=mode,
+        status="ok",
+        provider=primary_provider,
+        points=stitched if len(stitched) >= 2 else fallback_points,
+        distance_m=round(total_distance, 1),
+        duration_s=round(total_duration, 1) if has_duration else None,
+        cached=all_cached,
+        needs_fetch=False,
+        fallback_reason=note,
+    )
+
+
 def resolve_route_segments(
     segments: Iterable[Mapping],
     *,
@@ -365,7 +545,7 @@ def resolve_route_segments(
     osrm_driving_base_url: str = DEFAULT_OSRM_DRIVING_BASE_URL,
     cache_only: bool = False,
 ) -> list[dict]:
-    """批量规划多段路线；相同起终点与模式去重，远程请求限流并发。"""
+    """批量规划多段路线；相同起终点、模式与途经点去重，远程请求限流并发。"""
     items = list(segments)
     if len(items) > MAX_BATCH_SEGMENTS:
         raise ValueError(f"单次最多请求 {MAX_BATCH_SEGMENTS} 段路线")
@@ -374,7 +554,7 @@ def resolve_route_segments(
 
     results: list[dict | None] = [None] * len(items)
     pending_by_signature: dict[tuple, list[tuple[int, str]]] = {}
-    pending_specs: dict[tuple, tuple[float, float, float, float, str]] = {}
+    pending_specs: dict[tuple, tuple[float, float, float, float, str, tuple[tuple[float, float], ...]]] = {}
 
     for index, item in enumerate(items):
         seg_key = str(item.get("segment_key") or "")
@@ -383,6 +563,7 @@ def resolve_route_segments(
             raise ValueError(f"不支持的路线模式: {mode}")
         lat1, lng1 = _validate_coordinate(item.get("start_lat"), item.get("start_lng"))
         lat2, lng2 = _validate_coordinate(item.get("end_lat"), item.get("end_lng"))
+        waypoints = tuple(_validate_waypoints(item.get("waypoints")))
 
         # 先尝试零网络开销解析（直线、短距、超距、或已命中磁盘缓存）
         local_result = route_segment(
@@ -391,6 +572,7 @@ def resolve_route_segments(
             lat2,
             lng2,
             mode,
+            waypoints=waypoints,
             cache_dir=cache_dir,
             amap_api_key=amap_api_key,
             provider=provider,
@@ -404,19 +586,21 @@ def resolve_route_segments(
             results[index] = local_result
             continue
 
-        signature = (mode, round(lat1, 5), round(lng1, 5), round(lat2, 5), round(lng2, 5))
+        wp_sig = tuple((round(lat, 5), round(lng, 5)) for lat, lng in waypoints)
+        signature = (mode, round(lat1, 5), round(lng1, 5), round(lat2, 5), round(lng2, 5), wp_sig)
         pending_by_signature.setdefault(signature, []).append((index, seg_key))
-        pending_specs.setdefault(signature, (lat1, lng1, lat2, lng2, mode))
+        pending_specs.setdefault(signature, (lat1, lng1, lat2, lng2, mode, waypoints))
 
     if pending_specs:
         def _fetch_one(signature: tuple) -> tuple[tuple, dict]:
-            lat1, lng1, lat2, lng2, mode = pending_specs[signature]
+            lat1, lng1, lat2, lng2, mode, waypoints = pending_specs[signature]
             resolved = route_segment(
                 lat1,
                 lng1,
                 lat2,
                 lng2,
                 mode,
+                waypoints=waypoints,
                 cache_dir=cache_dir,
                 amap_api_key=amap_api_key,
                 provider=provider,
