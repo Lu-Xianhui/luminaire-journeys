@@ -212,6 +212,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       font-size: 13px;
       letter-spacing: .06em;
       pointer-events: none;
+      transition: opacity .22s ease;
       animation: hintIn .8s cubic-bezier(.2,.8,.2,1) both;
     }
     .map-network-state {
@@ -228,9 +229,16 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       box-shadow: 0 7px 20px rgba(50,42,31,.1);
       font: 12px/1.55 var(--font-journal);
       pointer-events: none;
-      transition: opacity .45s ease;
+      transition: opacity .45s ease, transform .35s ease;
     }
-    .map-network-state.is-ready { opacity: 0; }
+    .map-network-state.is-ready { opacity: 0; transform: translateY(4px); }
+    @media (min-width: 761px) and (max-width: 1180px) {
+      #map:has(.route-toolbar:not([hidden])) .map-network-state:not(.is-error) {
+        left: 20px;
+        right: auto;
+        bottom: 102px;
+      }
+    }
     .map-network-state.is-error {
       right: auto;
       bottom: auto;
@@ -778,8 +786,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       letter-spacing: .04em;
       cursor: pointer;
       white-space: nowrap;
-      transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+      transition: transform .14s ease, background .18s ease, color .18s ease, box-shadow .18s ease;
     }
+    .route-btn:active:not(:disabled) { transform: scale(.97); }
     .route-swatch {
       display: inline-block;
       width: 14px;
@@ -787,6 +796,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       flex: none;
       border-top: 2.5px solid var(--route-straight);
       border-radius: 2px;
+      transition: border-color .18s ease;
     }
     .route-swatch.is-walk { border-top: 2.5px dashed var(--route-walk); }
     .route-swatch.is-cycle { border-top: 2.5px dotted var(--route-cycle); }
@@ -838,8 +848,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       font-size: 11px;
       cursor: pointer;
       white-space: nowrap;
-      transition: border-color .18s ease, color .18s ease, background .18s ease, filter .18s ease;
+      transition: transform .15s ease, border-color .18s ease, color .18s ease, background .18s ease, filter .18s ease;
     }
+    .route-mini-btn:active { transform: scale(.96); }
     .route-mini-btn:hover {
       color: var(--ink);
       border-color: rgba(156, 68, 59, .45);
@@ -875,6 +886,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       background: rgba(49, 89, 79, .055);
       font-size: 11px;
       line-height: 1.55;
+      animation: entryIn .18s cubic-bezier(.22, .72, .22, 1) both;
     }
     .route-privacy-note[hidden] { display: none; }
     .segment-popover {
@@ -890,23 +902,35 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       border: 1px solid rgba(91, 75, 58, .28);
       border-radius: 6px;
       color: var(--ink);
-      background: #f9f5ed;
+      background:
+        radial-gradient(circle at 92% 6%, rgba(156, 68, 59, .035), transparent 28%),
+        linear-gradient(112deg, rgba(255, 255, 255, .24), transparent 44%),
+        #f9f5ed;
       box-shadow: var(--shadow), inset 0 0 0 3px rgba(114, 87, 57, .03);
-      animation: entryIn .22s cubic-bezier(.2, .8, .2, 1) both;
+      animation: popoverSlideIn .24s cubic-bezier(.22, .72, .22, 1) both;
+    }
+    .segment-popover.is-transit {
+      background:
+        radial-gradient(circle at 92% 6%, rgba(20, 108, 86, .048), transparent 30%),
+        linear-gradient(112deg, rgba(255, 255, 255, .24), transparent 44%),
+        #f9f5ed;
+    }
+    .segment-popover.closing {
+      animation: popoverSlideOut .18s cubic-bezier(.4, 0, .7, .2) both;
+      pointer-events: none;
     }
     .segment-popover[hidden] { display: none; }
-    #map:has(.segment-popover:not([hidden])) .map-hint { visibility: hidden; }
     @media (min-width: 761px) {
-      /* Let the reader compare the station list to the full line on the map. */
-      .segment-popover.is-transit {
+      /* Dock all segment modes cleanly in the right sidebar slot so the map stays unobstructed and switching modes never jumps. */
+      .segment-popover {
         position: fixed;
-        right: 10px;
+        right: 12px;
         bottom: 12px;
-        width: 334px;
+        width: 332px;
         max-height: calc(100dvh - 24px);
       }
-      .segment-popover.is-transit .route-mode-group { width: 100%; }
-      .segment-popover.is-transit .route-btn {
+      .segment-popover .route-mode-group { flex: 1 1 250px; width: 100%; }
+      .segment-popover .route-btn {
         flex: 1;
         justify-content: center;
         padding-inline: 4px;
@@ -939,13 +963,14 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       background: rgba(255, 253, 248, .72);
       font: 600 15px/1 var(--font-badge-num);
       cursor: pointer;
-      transition: background .16s ease, border-color .16s ease, color .16s ease;
+      transition: transform .15s ease, background .16s ease, border-color .16s ease, color .16s ease;
     }
     .segment-nav-btn:hover:not(:disabled) {
       border-color: rgba(156, 68, 59, .5);
       background: #ffffff;
       color: var(--vermilion);
     }
+    .segment-nav-btn:active:not(:disabled) { transform: scale(.93); }
     .segment-nav-btn:disabled { opacity: .35; cursor: default; }
     .segment-popover-title {
       margin: 0;
@@ -965,6 +990,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       border: 1px solid rgba(91, 75, 58, .18);
       border-radius: 4px;
       background: rgba(235, 226, 209, .45);
+      animation: entryIn .18s cubic-bezier(.22, .72, .22, 1) both;
     }
     .segment-overlap-bar[hidden] { display: none; }
     .segment-overlap-label {
@@ -986,12 +1012,13 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       font-weight: 600;
       line-height: 1.35;
       cursor: pointer;
-      transition: background .16s ease, border-color .16s ease, color .16s ease;
+      transition: transform .15s ease, background .16s ease, border-color .16s ease, color .16s ease;
     }
     .segment-overlap-pill:hover {
       background: #ffffff;
       border-color: rgba(156, 68, 59, .5);
     }
+    .segment-overlap-pill:active { transform: scale(.96); }
     .segment-overlap-pill[aria-pressed="true"] {
       color: #fffaf0;
       border-color: var(--vermilion);
@@ -1028,9 +1055,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       line-height: 1.15;
       white-space: nowrap;
       font-variant-numeric: lining-nums tabular-nums;
+      animation: badgePop .22s cubic-bezier(.2, .9, .25, 1.2) both;
     }
     .seg-endpoint-tag.is-end {
       background: #b34436;
+      animation-delay: 40ms;
     }
     .segment-popover-endpoints {
       margin: 0 0 9px;
@@ -1070,11 +1099,21 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       text-align: left;
       font-family: var(--font-journal);
       cursor: pointer;
-      transition: border-color .16s, background .16s;
+      transition: transform .18s cubic-bezier(.22, .72, .22, 1), border-color .18s ease, background .18s ease, box-shadow .18s ease;
+      animation: entryIn .26s cubic-bezier(.22, .72, .22, 1) both;
     }
-    .transit-plan:hover, .transit-plan:focus-visible { border-color: var(--route-transit); }
+    .transit-plan:hover, .transit-plan:focus-visible {
+      border-color: var(--route-transit);
+      transform: translateY(-1px);
+      box-shadow: 0 5px 14px rgba(20, 108, 86, .11);
+    }
+    .transit-plan:active { transform: translateY(0) scale(.992); }
     .transit-plan:focus-visible { outline: 2px solid var(--route-transit); outline-offset: 1px; }
-    .transit-plan[aria-pressed="true"] { border-color: var(--route-transit); background: #edf3e9; }
+    .transit-plan[aria-pressed="true"] {
+      border-color: var(--route-transit);
+      background: #edf3e9;
+      box-shadow: 0 4px 12px rgba(20, 108, 86, .14), inset 0 0 0 1px rgba(20, 108, 86, .18);
+    }
     .transit-stub {
       display: flex;
       flex-direction: column;
@@ -1085,6 +1124,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       color: var(--pine);
       font-size: 11px;
       line-height: 1.3;
+      transition: background .18s ease, color .18s ease, border-color .18s ease;
     }
     .transit-stub strong { font: 600 12px/1.4 var(--font-journal); }
     .transit-plan[aria-pressed="true"] .transit-stub {
@@ -1112,6 +1152,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       background: transparent;
       border: 0;
       cursor: pointer;
+      transition: opacity .18s ease;
     }
     .transit-stop::before {
       content: "";
@@ -1122,8 +1163,16 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       background: white;
       border-radius: 50%;
       outline: 1.5px solid white;
+      transform: scale(1);
+      transition: transform .18s cubic-bezier(.2, .9, .25, 1.2), border-color .18s ease, box-shadow .18s ease;
     }
-    .transit-stop:hover::before, .transit-stop:focus-visible::before { width: 13px; height: 13px; }
+    .transit-stop.is-entering::before {
+      animation: stopPop .24s cubic-bezier(.2, .9, .25, 1.2) var(--stop-delay, 0ms) both;
+    }
+    .transit-stop:hover::before, .transit-stop:focus-visible::before {
+      transform: scale(1.32);
+      box-shadow: 0 2px 6px rgba(20, 48, 40, .28);
+    }
     .leaflet-tooltip.transit-stop-tip {
       width: max-content;
       max-width: min(310px, 45vw);
@@ -1144,6 +1193,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       border: 1px dashed rgba(91, 75, 58, .24);
       border-radius: 4px;
       background: rgba(235, 226, 209, .36);
+      transition: background .2s ease, border-color .2s ease;
     }
     .segment-waypoint-bar[hidden] { display: none; }
     .segment-waypoint-bar.is-editing {
@@ -1193,6 +1243,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       font-variant-numeric: lining-nums tabular-nums;
       cursor: grab;
       transition: transform .16s ease, box-shadow .16s ease;
+      animation: badgePop .22s cubic-bezier(.2, .9, .25, 1.2) both;
     }
     .waypoint-marker:hover .waypoint-pin {
       transform: scale(1.16);
@@ -1257,9 +1308,14 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .lightbox-close { position: absolute; top: 10px; right: 10px; color: white; background: rgba(0,0,0,.45); }
     @keyframes markerIn { from { opacity: 0; translate: 0 10px; scale: .7; } to { opacity: 1; translate: 0 0; scale: 1; } }
     @keyframes entryIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes popoverSlideIn { from { opacity: 0; transform: translate3d(0, 22px, 0) scale(.985); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+    @keyframes popoverSlideOut { from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } to { opacity: 0; transform: translate3d(0, 22px, 0) scale(.985); } }
+    @keyframes badgePop { from { opacity: 0; transform: translateY(5px) scale(.84); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes stopPop { from { opacity: 0; transform: scale(.45); } to { opacity: 1; transform: scale(1); } }
     @keyframes hintIn { from { opacity: 0; transform: translate(-50%,-10px); } to { opacity: 1; transform: translate(-50%,0); } }
     @keyframes postcardStackClose { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(0,calc(100% + 36px),0) scale(.975); } }
     @media (max-width: 760px) {
+      #map:has(.segment-popover:not([hidden]):not(.closing)) .map-hint { opacity: 0; }
       .shell { grid-template-columns: 1fr; grid-template-rows: minmax(50%, 1fr) 42%; }
       .sidebar { border-top: 1px solid var(--line); border-left: 0; }
       .sidebar::before { display: none; }
@@ -1340,7 +1396,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
       .editor, .editor-paper, .editor-stack-sheet { transition: none !important; transition-delay: 0s !important; }
-      .editor.closing { animation: none !important; }
+      .editor.closing, .segment-popover.closing { animation: none !important; }
     }
     @media (prefers-contrast: more), (forced-colors: active) {
       .sidebar::before { display: none; }
@@ -2050,6 +2106,73 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         });
       });
     }
+    function polylineSegmentWeight(a, b) {
+      const cosLat = Math.cos(((a[0] + b[0]) * 0.5) * Math.PI / 180);
+      return Math.hypot(b[0] - a[0], (b[1] - a[1]) * cosLat);
+    }
+    function slicePolylineByProgress(coords, progress) {
+      if (!Array.isArray(coords) || coords.length < 2) return coords || [];
+      const clamped = Math.max(0, Math.min(1, Number(progress)));
+      if (clamped >= 1) return coords;
+      const lengths = [];
+      let total = 0;
+      for (let i = 0; i < coords.length - 1; i += 1) {
+        const len = polylineSegmentWeight(coords[i], coords[i + 1]);
+        lengths.push(len);
+        total += len;
+      }
+      if (total <= 0) return coords.slice(0, 2);
+      const target = Math.max(total * clamped, 1e-12);
+      const out = [coords[0]];
+      let accum = 0;
+      for (let i = 0; i < lengths.length; i += 1) {
+        const len = lengths[i];
+        const nextPt = coords[i + 1];
+        if (accum + len >= target) {
+          const ratio = len > 0 ? Math.max(0, Math.min(1, (target - accum) / len)) : 1;
+          const prevPt = coords[i];
+          out.push([
+            prevPt[0] + (nextPt[0] - prevPt[0]) * ratio,
+            prevPt[1] + (nextPt[1] - prevPt[1]) * ratio
+          ]);
+          return out;
+        }
+        out.push(nextPt);
+        accum += len;
+      }
+      return coords;
+    }
+    function sliceDisplayLegsByProgress(displayLegs, progress) {
+      if (!Array.isArray(displayLegs) || !displayLegs.length) return [];
+      const clamped = Math.max(0, Math.min(1, Number(progress)));
+      if (clamped >= 1) return displayLegs;
+      const legTotals = displayLegs.map(function(entry) {
+        const coords = entry && Array.isArray(entry.coords) ? entry.coords : [];
+        let sum = 0;
+        for (let i = 0; i < coords.length - 1; i += 1) {
+          sum += polylineSegmentWeight(coords[i], coords[i + 1]);
+        }
+        return sum;
+      });
+      const grandTotal = legTotals.reduce(function(acc, value) { return acc + value; }, 0);
+      if (grandTotal <= 0) return displayLegs.slice(0, 1);
+      const target = Math.max(grandTotal * clamped, 1e-12);
+      const sliced = [];
+      let accum = 0;
+      for (let i = 0; i < displayLegs.length; i += 1) {
+        const entry = displayLegs[i];
+        const len = legTotals[i];
+        if (!entry || !Array.isArray(entry.coords) || entry.coords.length < 2) continue;
+        if (accum + len >= target) {
+          const localProgress = len > 0 ? Math.max(0.01, Math.min(1, (target - accum) / len)) : 1;
+          sliced.push({ leg: entry.leg, coords: slicePolylineByProgress(entry.coords, localProgress) });
+          break;
+        }
+        sliced.push(entry);
+        accum += len;
+      }
+      return sliced.length ? sliced : displayLegs.slice(0, 1);
+    }
     /* ROUTE_HELPERS_END */
     const mapNetworkState = document.getElementById("map-network-state");
     function setMapNetworkState(kind, message) {
@@ -2329,6 +2452,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     map.createPane("routeActivePane");
     map.getPane("routeActivePane").style.zIndex = "414";
     map.getPane("routeActivePane").style.pointerEvents = "none";
+    map.getPane("routeActivePane").style.transition = "opacity .16s ease";
     map.createPane("routeHitPane");
     map.getPane("routeHitPane").style.zIndex = "418";
     map.createPane("routeStopPane");
@@ -2926,6 +3050,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const segmentWaypointHelpEl = document.getElementById("segment-waypoint-help");
     let segmentConfirmTimer = null;
     let segmentConfirmVersion = 0;
+    let segmentCloseTimer = null;
+    let routeRevealRaf = null;
+    let routeRevealToken = 0;
+    function prefersReducedMotion() {
+      return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    }
     L.DomEvent.disableClickPropagation(routeToolbarEl);
     L.DomEvent.disableScrollPropagation(routeToolbarEl);
     L.DomEvent.disableClickPropagation(segmentPopoverEl);
@@ -3217,7 +3347,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         }
       }
     }
-    function drawTransitStops(seg, segments) {
+    function drawTransitStops(seg, segments, animateStops) {
       const stops = [];
       for (const { leg, coords } of seg.displayLegs) {
         if (leg.kind === "walk") continue;
@@ -3236,16 +3366,21 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           }
         }
       }
-      for (const stop of stops) {
+      const shouldPop = Boolean(animateStops && !prefersReducedMotion());
+      stops.forEach(function(stop, stopIndex) {
         const tip = document.createElement("span");
         tip.textContent = stop.labels.join("\n");
         const marker = L.marker(stop.coord, {
           pane: "routeStopPane", keyboard: true, riseOnHover: true, bubblingMouseEvents: false,
-          icon: L.divIcon({ className: "transit-stop", iconSize: [16, 16], iconAnchor: [8, 8] })
+          icon: L.divIcon({ className: shouldPop ? "transit-stop is-entering" : "transit-stop", iconSize: [16, 16], iconAnchor: [8, 8] })
         }).addTo(transitStopLayer);
         marker.segmentKey = seg.key;
         marker.routeTone = seg.routeColor;
-        marker.getElement().setAttribute("aria-label", tip.textContent);
+        const el = marker.getElement();
+        if (el) {
+          el.setAttribute("aria-label", tip.textContent);
+          if (shouldPop) el.style.setProperty("--stop-delay", Math.min(stopIndex * 28, 168) + "ms");
+        }
         marker.bindTooltip(tip, { direction: "auto", opacity: 1, className: "transit-stop-tip" });
         marker.on("click", function(evt) {
           L.DomEvent.stopPropagation(evt);
@@ -3259,7 +3394,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           if (hoveredSegmentKey === seg.key) hoveredSegmentKey = null;
           drawSegmentHighlight(segments);
         });
-      }
+      });
     }
     function drawActiveSegment(seg, isSelected) {
       const res = seg.result;
@@ -3303,7 +3438,24 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 4.6 : 4.2, opacity: 1 })).addTo(highlightLayer);
       }
     }
-    function drawSegmentHighlight(segments) {
+    function slicedSegmentForProgress(seg, progress) {
+      if (progress >= 1) return seg;
+      const effectiveMode = seg.result ? seg.result.effective_mode : "straight";
+      if (effectiveMode === "transit" && Array.isArray(seg.displayLegs) && seg.displayLegs.length) {
+        return Object.assign({}, seg, { displayLegs: sliceDisplayLegsByProgress(seg.displayLegs, progress) });
+      }
+      const lineCoords = seg.displayCoords || seg.coords;
+      return Object.assign({}, seg, { displayCoords: slicePolylineByProgress(lineCoords, progress) });
+    }
+    function cancelRouteRevealAnimation() {
+      routeRevealToken += 1;
+      if (routeRevealRaf !== null && typeof window.cancelAnimationFrame === "function") {
+        window.cancelAnimationFrame(routeRevealRaf);
+        routeRevealRaf = null;
+      }
+    }
+    function drawSegmentHighlight(segments, options) {
+      cancelRouteRevealAnimation();
       highlightLayer.clearLayers();
       endpointLayer.clearLayers();
       const basePane = map.getPane("routeBasePane");
@@ -3313,7 +3465,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const active = marker.segmentKey === selectedSegmentKey || marker.segmentKey === hoveredSegmentKey;
         marker.setOpacity(faded && !active ? .32 : 1);
         const el = marker.getElement();
-        el.style.setProperty("--stop-ink", active ? brightenHex(marker.routeTone, .08) : marker.routeTone);
+        if (el) el.style.setProperty("--stop-ink", active ? brightenHex(marker.routeTone, .08) : marker.routeTone);
       });
       let hoveredSeg = null;
       let selectedSeg = null;
@@ -3323,7 +3475,34 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       });
       if (hoveredSeg) drawActiveSegment(hoveredSeg, false);
       if (selectedSeg) {
-        drawActiveSegment(selectedSeg, true);
+        const shouldAnimate = Boolean(
+          options && options.animate
+          && !prefersReducedMotion()
+          && typeof window.requestAnimationFrame === "function"
+          && !(selectedSeg.requestedMode !== "straight" && (!selectedSeg.result || selectedSeg.result.status === "uncached"))
+        );
+        if (shouldAnimate) {
+          const token = routeRevealToken;
+          const duration = (selectedSeg.result && selectedSeg.result.effective_mode === "transit") ? 310 : 250;
+          const startedAt = (window.performance && typeof window.performance.now === "function") ? window.performance.now() : Date.now();
+          function step(now) {
+            if (token !== routeRevealToken) return;
+            const elapsed = Math.max(0, now - startedAt);
+            const t = Math.min(1, elapsed / duration);
+            const eased = Math.max(0.08, 1 - Math.pow(1 - t, 3));
+            highlightLayer.clearLayers();
+            if (hoveredSeg) drawActiveSegment(hoveredSeg, false);
+            drawActiveSegment(slicedSegmentForProgress(selectedSeg, eased), true);
+            if (t < 1) {
+              routeRevealRaf = window.requestAnimationFrame(step);
+            } else {
+              routeRevealRaf = null;
+            }
+          }
+          step(startedAt);
+        } else {
+          drawActiveSegment(selectedSeg, true);
+        }
         const startNo = String(selectedSeg.index + 1).padStart(2, "0");
         const endNo = String(selectedSeg.index + 2).padStart(2, "0");
         L.marker([selectedSeg.from.lat, selectedSeg.from.lng], {
@@ -3446,7 +3625,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       routeNotice = "";
       routeNoticeWarn = false;
       // The browser already holds all the alternatives. Only the index needs saving.
-      renderRoute();
+      renderRoute({ animateSegmentKey: key });
       saveRoutePreferences({ segment_plans: { [key]: index } });
     }
     function transitCardSpan(className, text) {
@@ -3475,6 +3654,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           card.type = "button";
           card.className = "transit-plan";
           card.dataset.planIndex = String(index);
+          card.style.animationDelay = Math.min(index * 45, 180) + "ms";
           const view = describeTransitPlan(plan);
           const stub = transitCardSpan("transit-stub", "");
           const number = document.createElement("strong");
@@ -3508,15 +3688,29 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     function refreshSegmentPopover(segments) {
       if (!config.routingEnabled || !selectedSegmentKey) {
-        segmentPopoverEl.hidden = true;
+        if (segmentCloseTimer === null) {
+          segmentPopoverEl.classList.remove("closing");
+          segmentPopoverEl.hidden = true;
+        }
         return;
       }
       const seg = segments.find(function(item) { return item.key === selectedSegmentKey; });
       if (!seg) {
         selectedSegmentKey = null;
+        if (segmentCloseTimer !== null) {
+          window.clearTimeout(segmentCloseTimer);
+          segmentCloseTimer = null;
+        }
+        segmentPopoverEl.classList.remove("closing");
         segmentPopoverEl.hidden = true;
         return;
       }
+      if (segmentCloseTimer !== null) {
+        window.clearTimeout(segmentCloseTimer);
+        segmentCloseTimer = null;
+      }
+      segmentPopoverEl.classList.remove("closing");
+      segmentPopoverEl.removeAttribute("aria-hidden");
       segmentTitleEl.textContent = "第 " + String(seg.index + 1).padStart(2, "0") + " → " + String(seg.index + 2).padStart(2, "0") + " 站";
       segmentPopoverEl.classList.toggle("is-transit", seg.requestedMode === "transit");
       segmentPrevBtn.disabled = seg.index <= 0;
@@ -3690,9 +3884,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       routeNotice = "";
       routeNoticeWarn = false;
       saveRoutePreferences({ segment_waypoints: { [segKey]: cleanList } });
-      renderRoute();
-      const allSegments = buildSegments();
-      const target = allSegments.find(function(seg) { return seg.key === segKey; });
+      const previewSegments = buildSegments();
+      const target = previewSegments.find(function(seg) { return seg.key === segKey; });
+      const readyNow = Boolean(target && (target.requestedMode === "straight" || target.result));
+      renderRoute(readyNow ? { animateSegmentKey: segKey } : undefined);
       if (target && target.requestedMode !== "straight" && !target.result) {
         resolveSegmentsAsync([target], { cacheOnly: false, labelMode: target.requestedMode });
       }
@@ -3726,7 +3921,15 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     function openSegmentPopover(segKey, options) {
       resetSegmentConfirmState();
-      if (selectedSegmentKey !== segKey) setWaypointEditMode(false);
+      if (segmentCloseTimer !== null) {
+        window.clearTimeout(segmentCloseTimer);
+        segmentCloseTimer = null;
+      }
+      segmentPopoverEl.classList.remove("closing");
+      segmentPopoverEl.removeAttribute("aria-hidden");
+      if (editor.classList.contains("open")) closeEditor();
+      const switched = selectedSegmentKey !== segKey;
+      if (switched) setWaypointEditMode(false);
       selectedSegmentKey = segKey;
       const segments = buildSegments();
       if (options && Array.isArray(options.overlapKeys)) {
@@ -3734,7 +3937,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       } else if (!(options && options.keepOverlaps)) {
         overlappingSegmentKeys = [];
       }
-      drawSegmentHighlight(segments);
+      drawSegmentHighlight(segments, { animate: switched });
       renderSegmentWaypoints(segments);
       refreshSegmentPopover(segments);
     }
@@ -3756,12 +3959,30 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       resetSegmentConfirmState();
       setWaypointEditMode(false);
       overlappingSegmentKeys = [];
-      if (!selectedSegmentKey) return;
+      if (!selectedSegmentKey && segmentPopoverEl.hidden) return;
       selectedSegmentKey = null;
-      segmentPopoverEl.hidden = true;
+      if (segmentCloseTimer !== null) {
+        window.clearTimeout(segmentCloseTimer);
+        segmentCloseTimer = null;
+      }
       const segments = buildSegments();
       drawSegmentHighlight(segments);
       renderSegmentWaypoints(segments);
+      if (segmentPopoverEl.hidden) return;
+      if (prefersReducedMotion()) {
+        segmentPopoverEl.classList.remove("closing");
+        segmentPopoverEl.hidden = true;
+        return;
+      }
+      segmentPopoverEl.classList.add("closing");
+      segmentPopoverEl.setAttribute("aria-hidden", "true");
+      segmentCloseTimer = window.setTimeout(function() {
+        segmentCloseTimer = null;
+        if (!selectedSegmentKey) {
+          segmentPopoverEl.classList.remove("closing");
+          segmentPopoverEl.hidden = true;
+        }
+      }, 185);
     }
     async function confirmSegmentPopover() {
       if (!selectedSegmentKey) return;
@@ -3787,7 +4008,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         closeSegmentPopover();
       }, delay);
     }
-    function renderRoute() {
+    function renderRoute(options) {
+      const animateSegmentKey = options && options.animateSegmentKey ? options.animateSegmentKey : null;
       routeLayer.clearLayers();
       routeHitLayer.clearLayers();
       transitStopLayer.clearLayers();
@@ -3797,6 +4019,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       if (!segments.length) {
         document.body.classList.remove("has-active-route");
         routeToolbarEl.hidden = true;
+        if (segmentCloseTimer !== null) {
+          window.clearTimeout(segmentCloseTimer);
+          segmentCloseTimer = null;
+        }
+        segmentPopoverEl.classList.remove("closing");
         segmentPopoverEl.hidden = true;
         selectedSegmentKey = null;
         overlappingSegmentKeys = [];
@@ -3815,7 +4042,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         if (effectiveMode === "transit") {
           hasRoadRoute = true;
           drawTransitLines(seg, routeLayer, baseOpts, segTone, false);
-          drawTransitStops(seg, segments);
+          drawTransitStops(seg, segments, animateSegmentKey === seg.key);
         } else if (effectiveMode === "walking") {
           hasRoadRoute = true;
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#1d1815", weight: 11.0, opacity: .24 })).addTo(routeLayer);
@@ -3863,6 +4090,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           });
           hitLine.on("click", function(event) {
             L.DomEvent.stopPropagation(event);
+            if (activePoint && !isLocated(activePoint)) {
+              placeUnlocatedPhoto(activePoint, event.latlng);
+              return;
+            }
             if (waypointEditMode && selectedSegmentKey === seg.key) {
               addWaypointToSelectedSegment(event.latlng);
               return;
@@ -3874,7 +4105,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         }
       });
       document.body.classList.toggle("has-active-route", hasRoadRoute);
-      drawSegmentHighlight(segments);
+      drawSegmentHighlight(segments, { animate: Boolean(animateSegmentKey && animateSegmentKey === selectedSegmentKey) });
       renderSegmentWaypoints(segments);
       const step = Math.max(1, Math.ceil(segments.length / 90));
       for (let index = 0; index < segments.length; index += step) {
@@ -3979,6 +4210,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           if (jobId !== routeJobId) return;
           if (!response.ok) throw new Error(data.error || "路线规划请求失败");
           const results = Array.isArray(data.results) ? data.results : [];
+          let resolvedSelected = false;
           for (let i = 0; i < chunk.length; i += 1) {
             const seg = chunk[i];
             const res = results[i];
@@ -3987,18 +4219,20 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
               uncachedFollowUp.push(seg);
             } else {
               routeCache.set(seg.cacheKey, res);
+              if (seg.key === selectedSegmentKey) resolvedSelected = true;
             }
           }
           completed += chunk.length;
-          if (!cacheOnly) {
+          const isLastChunk = c === chunks.length - 1;
+          if (isLastChunk) {
+            routeProgressState = null;
+            if (activeRouteAbort === controller) activeRouteAbort = null;
+          } else if (!cacheOnly) {
             routeProgressState = { done: completed, total: segmentsToResolve.length, mode: labelMode };
           }
-          renderRoute();
+          renderRoute(resolvedSelected ? { animateSegmentKey: selectedSegmentKey } : undefined);
         }
         if (jobId !== routeJobId) return;
-        routeProgressState = null;
-        if (activeRouteAbort === controller) activeRouteAbort = null;
-        renderRoute();
         if (cacheOnly && uncachedFollowUp.length > 0) {
           resolveSegmentsAsync(uncachedFollowUp, { cacheOnly: false, labelMode: uncachedFollowUp[0].requestedMode });
         }
@@ -4058,10 +4292,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         if (current) routeCache.delete(current.cacheKey);
       }
       saveRoutePreferences({ segments: { [segKey]: mode } });
-      renderRoute();
+      const allSegments = buildSegments();
+      const target = allSegments.find(function(seg) { return seg.key === segKey; });
+      const readyNow = Boolean(mode === "straight" || (target && target.result && !forceRetry));
+      renderRoute(readyNow ? { animateSegmentKey: segKey } : undefined);
       if (mode !== "straight") {
-        const allSegments = buildSegments();
-        const target = allSegments.find(function(seg) { return seg.key === segKey; });
         const pendingOthers = allSegments.filter(function(seg) {
           return seg.key !== segKey && seg.requestedMode !== "straight" && !seg.result;
         });
@@ -4200,6 +4435,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       if (editorCloseTimer !== null) window.clearTimeout(editorCloseTimer);
       editorCloseTimer = null;
       clearDraftMarker();
+      closeSegmentPopover();
       setWaypointEditMode(false);
       editor.classList.remove("closing");
       if (!editor.classList.contains("open")) editorTrigger = document.activeElement;
@@ -4218,6 +4454,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       if (!config.editable) return;
       if (editorCloseTimer !== null) window.clearTimeout(editorCloseTimer);
       editorCloseTimer = null;
+      closeSegmentPopover();
       editor.classList.remove("closing");
       lastMarkerPointId = null;
       activePoint = null; pendingLocation = { lat: latlng.lat, lng: latlng.lng };
@@ -4409,7 +4646,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         event.preventDefault(); closeEditor();
         return;
       }
-      if (!segmentPopoverEl.hidden) {
+      if (selectedSegmentKey || (!segmentPopoverEl.hidden && !segmentPopoverEl.classList.contains("closing"))) {
         event.preventDefault(); closeSegmentPopover();
         return;
       }

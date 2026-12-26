@@ -321,5 +321,12 @@ def test_map_exposes_route_controls_only_when_routing_api_is_configured():
     assert 'vintage_footbridge_shadow' in editable
     assert 'vintage_steps' in editable
     assert 'function showDraftMarker(latlng)' in editable
+    assert '@keyframes popoverSlideIn' in editable
+    assert '@keyframes popoverSlideOut' in editable
+    assert '@keyframes badgePop' in editable
+    assert '@keyframes stopPop' in editable
+    assert '.segment-popover.closing' in editable
+    assert 'function slicePolylineByProgress(' in editable
+    assert 'function sliceDisplayLegsByProgress(' in editable
 
     assert '"routingEnabled":false' in readonly

@@ -71,6 +71,8 @@ function loadRouteHelpers() {
       routeSegmentColor,
       brightenHex,
       computeParallelDisplayCoords,
+      slicePolylineByProgress,
+      sliceDisplayLegsByProgress,
     };
   `;
   return new Function(snippet)();
@@ -362,4 +364,32 @@ test('transit interchange stays on the rendered parallel lane after line densifi
   assert.equal(ride.coords[0][1], 64);
   assert.notEqual(ride.coords[0][0], 0);
   assert.deepEqual([...walk.coords, ...ride.coords.slice(1)], lane);
+});
+
+test('slicePolylineByProgress and sliceDisplayLegsByProgress reveal paths proportionally', () => {
+  const line = [[0, 0], [0, 10], [0, 20]];
+  assert.deepEqual(helpers.slicePolylineByProgress(line, 1), line);
+  const half = helpers.slicePolylineByProgress(line, 0.5);
+  assert.equal(half.length, 2);
+  assert.deepEqual(half[0], [0, 0]);
+  assert.ok(Math.abs(half[1][1] - 10) < 1e-6);
+
+  const quarter = helpers.slicePolylineByProgress(line, 0.25);
+  assert.equal(quarter.length, 2);
+  assert.ok(Math.abs(quarter[1][1] - 5) < 1e-6);
+
+  const legs = [
+    { leg: { kind: 'walk' }, coords: [[0, 0], [0, 10]] },
+    { leg: { kind: 'rail' }, coords: [[0, 10], [0, 30]] },
+  ];
+  // Total length = 30. At progress 0.5 (target 15), full walk leg (10) + 1/4 of rail leg (to 15)
+  const midLegs = helpers.sliceDisplayLegsByProgress(legs, 0.5);
+  assert.equal(midLegs.length, 2);
+  assert.deepEqual(midLegs[0].coords, [[0, 0], [0, 10]]);
+  assert.ok(Math.abs(midLegs[1].coords.at(-1)[1] - 15) < 1e-6);
+  // At progress 0.2 (target 6), still inside walk leg
+  const earlyLegs = helpers.sliceDisplayLegsByProgress(legs, 0.2);
+  assert.equal(earlyLegs.length, 1);
+  assert.equal(earlyLegs[0].leg.kind, 'walk');
+  assert.ok(Math.abs(earlyLegs[0].coords.at(-1)[1] - 6) < 1e-6);
 });
