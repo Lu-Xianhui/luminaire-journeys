@@ -929,15 +929,120 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       margin-bottom: 4px;
     }
+    .segment-nav-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+    .segment-nav-btn {
+      width: 24px;
+      height: 24px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 1px solid rgba(91, 75, 58, .24);
+      border-radius: 50%;
+      color: var(--ink);
+      background: rgba(255, 253, 248, .72);
+      font: 600 15px/1 var(--font-badge-num);
+      cursor: pointer;
+      transition: background .16s ease, border-color .16s ease, color .16s ease;
+    }
+    .segment-nav-btn:hover:not(:disabled) {
+      border-color: rgba(156, 68, 59, .5);
+      background: #ffffff;
+      color: var(--vermilion);
+    }
+    .segment-nav-btn:disabled { opacity: .35; cursor: default; }
     .segment-popover-title {
       margin: 0;
       font-family: var(--font-round);
       font-size: 17px;
       font-weight: 500;
       letter-spacing: .03em;
+      white-space: nowrap;
+    }
+    .segment-overlap-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin: 0 0 7px;
+      padding: 6px 8px;
+      border: 1px solid rgba(91, 75, 58, .18);
+      border-radius: 4px;
+      background: rgba(235, 226, 209, .45);
+    }
+    .segment-overlap-bar[hidden] { display: none; }
+    .segment-overlap-label {
+      color: var(--muted);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .segment-overlap-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border: 1px solid rgba(91, 75, 58, .25);
+      border-radius: 999px;
+      color: var(--ink);
+      background: rgba(255, 253, 248, .86);
+      font-family: var(--font-badge-num);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.35;
+      cursor: pointer;
+      transition: background .16s ease, border-color .16s ease, color .16s ease;
+    }
+    .segment-overlap-pill:hover {
+      background: #ffffff;
+      border-color: rgba(156, 68, 59, .5);
+    }
+    .segment-overlap-pill[aria-pressed="true"] {
+      color: #fffaf0;
+      border-color: var(--vermilion);
+      background: var(--vermilion);
+    }
+    .segment-overlap-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex: none;
+      background: var(--pill-color, var(--route-straight));
+    }
+    .segment-overlap-pill[aria-pressed="true"] .segment-overlap-dot {
+      background: #fffaf0;
+    }
+    .seg-endpoint-marker {
+      border: 0 !important;
+      background: transparent !important;
+      pointer-events: none !important;
+    }
+    .seg-endpoint-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 6px;
+      border: 1.5px solid #fffdf8;
+      border-radius: 999px;
+      color: #fffdf8;
+      background: var(--pine);
+      box-shadow: 0 3px 9px rgba(42, 28, 16, .34);
+      font-family: var(--font-badge-num);
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1.15;
+      white-space: nowrap;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    .seg-endpoint-tag.is-end {
+      background: #b34436;
     }
     .segment-popover-endpoints {
       margin: 0 0 9px;
@@ -1162,9 +1267,14 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       <div class="route-dock" id="route-dock">
         <div class="segment-popover" id="segment-popover" role="dialog" aria-label="单段路线设置" hidden>
           <div class="segment-popover-head">
-            <h2 class="segment-popover-title" id="segment-title">路段连线</h2>
+            <div class="segment-nav-group">
+              <button class="segment-nav-btn" id="segment-prev" type="button" aria-label="上一段路线" title="上一段路线">‹</button>
+              <h2 class="segment-popover-title" id="segment-title">路段连线</h2>
+              <button class="segment-nav-btn" id="segment-next" type="button" aria-label="下一段路线" title="下一段路线">›</button>
+            </div>
             <button class="close" id="segment-close" type="button" aria-label="关闭路段面板">×</button>
           </div>
+          <div class="segment-overlap-bar" id="segment-overlap-bar" hidden></div>
           <p class="segment-popover-endpoints" id="segment-endpoints"></p>
           <div class="segment-popover-controls">
             <div class="route-mode-group" role="group" aria-label="切换此段路线方式">
@@ -1837,6 +1947,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     map.getPane("routeArrowPane").style.pointerEvents = "none";
     map.createPane("routeWaypointPane");
     map.getPane("routeWaypointPane").style.zIndex = "560";
+    map.createPane("routeEndpointPane");
+    map.getPane("routeEndpointPane").style.zIndex = "640";
+    map.getPane("routeEndpointPane").style.pointerEvents = "none";
     const routeBaseRenderer = L.canvas({ pane: "routeBasePane" });
     const routeActiveRenderer = L.canvas({ pane: "routeActivePane" });
     const routeHitRenderer = L.canvas({ pane: "routeHitPane" });
@@ -2371,6 +2484,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const routeLayer = L.layerGroup().addTo(map);
     const routeHitLayer = L.layerGroup().addTo(map);
     const waypointLayer = L.layerGroup().addTo(map);
+    const endpointLayer = L.layerGroup().addTo(map);
     const arrowLayer = L.layerGroup();
     let activePoint = null;
     let pendingLocation = null;
@@ -2385,6 +2499,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const routeCache = new Map();
     let selectedSegmentKey = null;
     let hoveredSegmentKey = null;
+    let overlappingSegmentKeys = [];
     let waypointEditMode = false;
     let routeJobId = 0;
     let activeRouteAbort = null;
@@ -2399,6 +2514,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const routePrivacyNote = document.getElementById("route-privacy-note");
     const segmentPopoverEl = document.getElementById("segment-popover");
     const segmentTitleEl = document.getElementById("segment-title");
+    const segmentPrevBtn = document.getElementById("segment-prev");
+    const segmentNextBtn = document.getElementById("segment-next");
+    const segmentOverlapBarEl = document.getElementById("segment-overlap-bar");
     const segmentEndpointsEl = document.getElementById("segment-endpoints");
     const segmentDetailEl = document.getElementById("segment-detail");
     const segmentCloseBtn = document.getElementById("segment-close");
@@ -2677,9 +2795,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     function drawSegmentHighlight(segments) {
       highlightLayer.clearLayers();
+      endpointLayer.clearLayers();
       const basePane = map.getPane("routeBasePane");
       if (basePane) {
-        basePane.style.opacity = selectedSegmentKey ? "0.46" : (hoveredSegmentKey ? "0.82" : "1");
+        basePane.style.opacity = selectedSegmentKey ? "0.32" : (hoveredSegmentKey ? "0.78" : "1");
       }
       let hoveredSeg = null;
       let selectedSeg = null;
@@ -2688,7 +2807,72 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         else if (seg.key === hoveredSegmentKey) hoveredSeg = seg;
       });
       if (hoveredSeg) drawActiveSegment(hoveredSeg, false);
-      if (selectedSeg) drawActiveSegment(selectedSeg, true);
+      if (selectedSeg) {
+        drawActiveSegment(selectedSeg, true);
+        const startNo = String(selectedSeg.index + 1).padStart(2, "0");
+        const endNo = String(selectedSeg.index + 2).padStart(2, "0");
+        L.marker([selectedSeg.from.lat, selectedSeg.from.lng], {
+          pane: "routeEndpointPane",
+          interactive: false,
+          keyboard: false,
+          icon: L.divIcon({
+            html: '<span class="seg-endpoint-tag is-start">起 ' + startNo + '</span>',
+            className: "seg-endpoint-marker",
+            iconSize: [44, 20],
+            iconAnchor: [22, 66]
+          })
+        }).addTo(endpointLayer);
+        L.marker([selectedSeg.to.lat, selectedSeg.to.lng], {
+          pane: "routeEndpointPane",
+          interactive: false,
+          keyboard: false,
+          icon: L.divIcon({
+            html: '<span class="seg-endpoint-tag is-end">终 ' + endNo + '</span>',
+            className: "seg-endpoint-marker",
+            iconSize: [44, 20],
+            iconAnchor: [22, 66]
+          })
+        }).addTo(endpointLayer);
+        const activeArrow = polylineMidpointAndBearing(selectedSeg.coords);
+        L.marker(activeArrow.midpoint, {
+          pane: "routeArrowPane",
+          interactive: false,
+          keyboard: false,
+          icon: L.divIcon({
+            html: '<span class="route-arrow" style="--bearing:' + activeArrow.bearing.toFixed(2) + 'deg"></span>',
+            className: "direction-arrow",
+            iconSize: [12, 14],
+            iconAnchor: [6, 7]
+          })
+        }).addTo(endpointLayer);
+      }
+    }
+    function pointToSegmentDistPx(px, py, ax, ay, bx, by) {
+      const dx = bx - ax, dy = by - ay;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq <= 0) return Math.hypot(px - ax, py - ay);
+      const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+      return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+    }
+    function findOverlappingSegmentKeys(segments, latlng, tolerancePx) {
+      const clickPt = map.latLngToContainerPoint(latlng);
+      const limit = Number.isFinite(tolerancePx) ? tolerancePx : 18;
+      const matched = [];
+      segments.forEach(function(seg) {
+        const coords = seg.coords;
+        if (!Array.isArray(coords) || coords.length < 2) return;
+        let minDist = Infinity;
+        let prevPt = map.latLngToContainerPoint(coords[0]);
+        for (let i = 1; i < coords.length; i += 1) {
+          const curPt = map.latLngToContainerPoint(coords[i]);
+          const dist = pointToSegmentDistPx(clickPt.x, clickPt.y, prevPt.x, prevPt.y, curPt.x, curPt.y);
+          if (dist < minDist) minDist = dist;
+          prevPt = curPt;
+          if (minDist <= 4) break;
+        }
+        if (minDist <= limit) matched.push(seg.key);
+      });
+      return matched;
     }
     function updateRouteToolbar(segments) {
       const visible = config.routingEnabled && segments.length > 0;
@@ -2746,6 +2930,55 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         return;
       }
       segmentTitleEl.textContent = "第 " + String(seg.index + 1).padStart(2, "0") + " → " + String(seg.index + 2).padStart(2, "0") + " 站";
+      segmentPrevBtn.disabled = seg.index <= 0;
+      segmentNextBtn.disabled = seg.index >= segments.length - 1;
+      const validOverlaps = overlappingSegmentKeys
+        .map(function(key) { return segments.find(function(item) { return item.key === key; }); })
+        .filter(Boolean);
+      if (validOverlaps.length >= 2 && validOverlaps.some(function(item) { return item.key === seg.key; })) {
+        segmentOverlapBarEl.replaceChildren();
+        const label = document.createElement("span");
+        label.className = "segment-overlap-label";
+        label.textContent = "此处重合 " + validOverlaps.length + " 段：";
+        segmentOverlapBarEl.appendChild(label);
+        validOverlaps.forEach(function(item) {
+          const pill = document.createElement("button");
+          pill.type = "button";
+          pill.className = "segment-overlap-pill";
+          pill.setAttribute("aria-pressed", item.key === seg.key ? "true" : "false");
+          const dot = document.createElement("span");
+          dot.className = "segment-overlap-dot";
+          dot.style.setProperty("--pill-color", waypointAccentForMode(item.requestedMode));
+          const text = document.createTextNode(
+            String(item.index + 1).padStart(2, "0") + "→" + String(item.index + 2).padStart(2, "0")
+            + " " + (ROUTE_MODE_LABELS[item.requestedMode] || "")
+          );
+          pill.append(dot, text);
+          pill.addEventListener("mouseenter", function() {
+            if (item.key !== selectedSegmentKey) {
+              hoveredSegmentKey = item.key;
+              drawSegmentHighlight(buildSegments());
+            }
+          });
+          pill.addEventListener("mouseleave", function() {
+            if (hoveredSegmentKey === item.key) {
+              hoveredSegmentKey = null;
+              drawSegmentHighlight(buildSegments());
+            }
+          });
+          pill.addEventListener("mousedown", function(evt) {
+            L.DomEvent.stopPropagation(evt);
+          });
+          pill.addEventListener("click", function(evt) {
+            L.DomEvent.stopPropagation(evt);
+            openSegmentPopover(item.key, { keepOverlaps: true });
+          });
+          segmentOverlapBarEl.appendChild(pill);
+        });
+        segmentOverlapBarEl.hidden = false;
+      } else {
+        segmentOverlapBarEl.hidden = true;
+      }
       segmentEndpointsEl.textContent = segmentLabelShort(seg.from, seg.index + 1) + " → " + segmentLabelShort(seg.to, seg.index + 2);
       segmentPopoverEl.querySelectorAll("[data-segment-mode]").forEach(function(btn) {
         btn.setAttribute("aria-pressed", btn.getAttribute("data-segment-mode") === seg.requestedMode ? "true" : "false");
@@ -2901,18 +3134,38 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         segmentSaveHintEl.textContent = "可单独调整此段，更改自动保存在本机";
       }
     }
-    function openSegmentPopover(segKey) {
+    function openSegmentPopover(segKey, options) {
       resetSegmentConfirmState();
       if (selectedSegmentKey !== segKey) setWaypointEditMode(false);
       selectedSegmentKey = segKey;
       const segments = buildSegments();
+      if (options && Array.isArray(options.overlapKeys)) {
+        overlappingSegmentKeys = options.overlapKeys.length >= 2 ? options.overlapKeys : [];
+      } else if (!(options && options.keepOverlaps)) {
+        overlappingSegmentKeys = [];
+      }
       drawSegmentHighlight(segments);
       renderSegmentWaypoints(segments);
       refreshSegmentPopover(segments);
     }
+    function stepSelectedSegment(delta) {
+      const segments = buildSegments();
+      if (!segments.length || !selectedSegmentKey) return;
+      const idx = segments.findIndex(function(item) { return item.key === selectedSegmentKey; });
+      if (idx === -1) return;
+      const nextIdx = idx + delta;
+      if (nextIdx < 0 || nextIdx >= segments.length) return;
+      const nextSeg = segments[nextIdx];
+      openSegmentPopover(nextSeg.key, { keepOverlaps: overlappingSegmentKeys.indexOf(nextSeg.key) !== -1 });
+      const arrowSpec = polylineMidpointAndBearing(nextSeg.coords);
+      if (arrowSpec && arrowSpec.midpoint && !map.getBounds().contains(arrowSpec.midpoint)) {
+        map.panTo(arrowSpec.midpoint, { animate: true, duration: .32 });
+      }
+    }
     function closeSegmentPopover() {
       resetSegmentConfirmState();
       setWaypointEditMode(false);
+      overlappingSegmentKeys = [];
       if (!selectedSegmentKey) return;
       selectedSegmentKey = null;
       segmentPopoverEl.hidden = true;
@@ -2957,8 +3210,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         routeToolbarEl.hidden = true;
         segmentPopoverEl.hidden = true;
         selectedSegmentKey = null;
+        overlappingSegmentKeys = [];
         setWaypointEditMode(false);
         waypointLayer.clearLayers();
+        endpointLayer.clearLayers();
         return;
       }
       let hasRoadRoute = false;
@@ -3014,7 +3269,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
               addWaypointToSelectedSegment(event.latlng);
               return;
             }
-            openSegmentPopover(seg.key);
+            const overlaps = findOverlappingSegmentKeys(segments, event.latlng, 18);
+            if (overlaps.indexOf(seg.key) === -1) overlaps.push(seg.key);
+            openSegmentPopover(seg.key, { overlapKeys: overlaps });
           });
         }
       });
@@ -3489,6 +3746,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     });
     segmentCloseBtn.addEventListener("click", closeSegmentPopover);
     segmentConfirmBtn.addEventListener("click", confirmSegmentPopover);
+    segmentPrevBtn.addEventListener("click", function() { stepSelectedSegment(-1); });
+    segmentNextBtn.addEventListener("click", function() { stepSelectedSegment(1); });
     segmentWaypointToggleBtn.addEventListener("click", function() {
       if (!selectedSegmentKey || !config.editable) return;
       setWaypointEditMode(!waypointEditMode);

@@ -290,8 +290,13 @@ def test_map_exposes_route_controls_only_when_routing_api_is_configured():
     assert "L.DomEvent.disableClickPropagation(routeToolbarEl)" in editable
     assert "polylineMidpointAndBearing" in editable
     assert "data:image" not in editable
-    open_segment = editable.split("function openSegmentPopover(segKey)", 1)[1].split("function closeSegmentPopover", 1)[0]
+    open_segment = editable.split("function openSegmentPopover(", 1)[1].split("function closeSegmentPopover", 1)[0]
     assert "hasRoadRoute" not in open_segment
+    assert 'id="segment-overlap-bar"' in editable
+    assert 'id="segment-prev"' in editable
+    assert 'id="segment-next"' in editable
+    assert 'function findOverlappingSegmentKeys(' in editable
+    assert 'seg-endpoint-tag' in editable
     assert 'direction: "auto"' in editable
     assert "/osmfr/" not in editable
     assert "tiles.openfreemap.org/styles/liberty" in editable
