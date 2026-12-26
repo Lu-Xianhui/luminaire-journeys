@@ -65,6 +65,8 @@ function loadRouteHelpers() {
       providerDisplayName,
       chunkArray,
       summarizeRouteSegments,
+      routeSegmentColor,
+      brightenHex,
       computeParallelDisplayCoords,
     };
   `;
@@ -264,4 +266,19 @@ test('computeParallelDisplayCoords separates overlapping forward/reverse corrido
   const [ha] = helpers.computeParallelDisplayCoords([hairpinA, hairpinB], proj, unproj);
   const apex = ha.reduce((best, pt) => (pt[1] > best[1] ? pt : best), ha[0]);
   assert.ok(Math.hypot(apex[0] - 0, apex[1] - 120) < 4.0, `hairpin apex should pinch cleanly, got ${apex}`);
+});
+
+test('routeSegmentColor provides distinct chronological light-to-deep progression per mode', () => {
+  for (const mode of ['straight', 'walking', 'cycling', 'driving']) {
+    const early = helpers.routeSegmentColor(mode, 0);
+    const mid = helpers.routeSegmentColor(mode, 0.5);
+    const late = helpers.routeSegmentColor(mode, 1);
+    assert.notEqual(early, mid);
+    assert.notEqual(mid, late);
+    assert.notEqual(early, late);
+    assert.notEqual(helpers.brightenHex(mid, 0.2), mid);
+  }
+  // 不同交通方式的色系起点不应撞色
+  assert.notEqual(helpers.routeSegmentColor('walking', 0.5), helpers.routeSegmentColor('cycling', 0.5));
+  assert.notEqual(helpers.routeSegmentColor('cycling', 0.5), helpers.routeSegmentColor('driving', 0.5));
 });

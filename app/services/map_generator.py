@@ -710,9 +710,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .direction-arrow { border: 0 !important; background: transparent !important; }
     .route-arrow {
       display: block; width: 0; height: 0;
-      border-right: 5px solid transparent; border-bottom: 13px solid var(--vermilion); border-left: 5px solid transparent;
-      filter: drop-shadow(0 1px 1px rgba(255,255,255,.8));
-      transform: rotate(var(--bearing)); transform-origin: 50% 55%; opacity: .88;
+      border-right: 5px solid transparent; border-bottom: 13px solid var(--arrow-color, var(--vermilion)); border-left: 5px solid transparent;
+      filter: drop-shadow(0 1px 1px rgba(255,255,255,.88));
+      transform: rotate(var(--bearing)); transform-origin: 50% 55%; opacity: .94;
     }
     .cluster-mark {
       position: relative;
@@ -1661,6 +1661,60 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         mixed: Object.keys(requestedModes).length > 1
       };
     }
+    // 各交通方式同色系时间顺序色阶（由浅明→深沉表达先→后，且各方式色相严格区隔）
+    const ROUTE_MODE_RAMPS = {
+      straight: [
+        { t: 0.00, rgb: [166, 122, 82] },
+        { t: 0.50, rgb: [122, 77, 50] },
+        { t: 1.00, rgb: [78, 46, 30] }
+      ],
+      walking: [
+        { t: 0.00, rgb: [232, 102, 74] },
+        { t: 0.34, rgb: [206, 58, 46] },
+        { t: 0.68, rgb: [164, 34, 52] },
+        { t: 1.00, rgb: [108, 24, 56] }
+      ],
+      cycling: [
+        { t: 0.00, rgb: [226, 146, 34] },
+        { t: 0.50, rgb: [188, 98, 20] },
+        { t: 1.00, rgb: [128, 60, 14] }
+      ],
+      driving: [
+        { t: 0.00, rgb: [48, 126, 214] },
+        { t: 0.50, rgb: [27, 77, 137] },
+        { t: 1.00, rgb: [19, 43, 94] }
+      ]
+    };
+    function routeSegmentColor(mode, t) {
+      const stops = ROUTE_MODE_RAMPS[mode] || ROUTE_MODE_RAMPS.straight;
+      const clamped = Math.max(0, Math.min(1, Number.isFinite(t) ? t : 0.5));
+      for (let i = 0; i < stops.length - 1; i += 1) {
+        const left = stops[i], right = stops[i + 1];
+        if (clamped >= left.t && clamped <= right.t) {
+          const span = right.t - left.t || 1;
+          const r = (clamped - left.t) / span;
+          return rgbToHex([
+            left.rgb[0] + (right.rgb[0] - left.rgb[0]) * r,
+            left.rgb[1] + (right.rgb[1] - left.rgb[1]) * r,
+            left.rgb[2] + (right.rgb[2] - left.rgb[2]) * r
+          ]);
+        }
+      }
+      return rgbToHex(stops[stops.length - 1].rgb);
+    }
+    function brightenHex(hex, ratio) {
+      const clean = String(hex || "").replace("#", "");
+      if (clean.length !== 6) return hex;
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      const k = Math.max(0, Math.min(0.45, Number(ratio) || 0.16));
+      return rgbToHex([
+        r + (255 - r) * k,
+        g + (255 - g) * k,
+        b + (255 - b) * k
+      ]);
+    }
     function densifyProjectedPoints(projPts, maxStepPx, maxPoints) {
       if (!Array.isArray(projPts) || projPts.length < 2) return projPts || [];
       const out = [projPts[0]];
@@ -2595,7 +2649,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         fillOpacity: .14
       },
       spiderfyOnMaxZoom: true,
-      spiderfyDistanceMultiplier: 2.1,
+      spiderfyDistanceMultiplier: 2.35,
       spiderLegPolylineOptions: { weight: 1.5, color: "#7a5b3e", opacity: .65, dashArray: "3 4" },
       zoomToBoundsOnClick: true,
       animate: true,
@@ -2894,9 +2948,29 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           straightDistanceM: straightDistanceM,
           result: cachedResult,
           coords: coords,
-          displayCoords: coords
+          displayCoords: coords,
+          routeColor: config.routeColors[colorIndex % config.routeColors.length]
         });
       }
+      // 按同交通方式的先后次序分配由浅至深的同色系渐变，清晰区分早晚路段与折返去回程
+      const byModeBucket = {};
+      segments.forEach(function(seg) {
+        const res = seg.result;
+        const bucketMode = (res && res.status === "ok")
+          ? res.effective_mode
+          : (res && res.status === "short_distance" ? seg.requestedMode : (seg.requestedMode || "straight"));
+        if (!byModeBucket[bucketMode]) byModeBucket[bucketMode] = [];
+        byModeBucket[bucketMode].push(seg);
+      });
+      Object.keys(byModeBucket).forEach(function(bucketMode) {
+        const list = byModeBucket[bucketMode];
+        const count = list.length;
+        list.forEach(function(seg, rank) {
+          const t = count > 1 ? rank / (count - 1) : 0.42;
+          seg.chronologyT = t;
+          seg.routeColor = routeSegmentColor(bucketMode, t);
+        });
+      });
       if (segments.length >= 2 && map && typeof map.getZoom === "function") {
         const zoom = map.getZoom();
         const displayList = computeParallelDisplayCoords(
@@ -2937,36 +3011,40 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const res = seg.result;
       const effectiveMode = res ? res.effective_mode : "straight";
       const lineCoords = seg.displayCoords || seg.coords;
+      const activeTone = brightenHex(seg.routeColor || routeSegmentColor(effectiveMode, 0.45), isSelected ? 0.2 : 0.12);
       const opts = { pane: "routeActivePane", renderer: routeActiveRenderer, lineCap: "round", lineJoin: "round", interactive: false };
-      // 克制的纸面墨线提亮：不加霓虹外发光，只保持细影+白边并提亮原色本身
+      // 克制的纸面墨线提亮：不加霓虹外发光，只保持细影+白边并沿原色阶提亮
       if (effectiveMode === "driving") {
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#161d26", weight: isSelected ? 12.8 : 12.2, opacity: isSelected ? .30 : .26 })).addTo(highlightLayer);
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 9.8 : 9.4, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: isSelected ? "#2b72cc" : "#2463b0", weight: isSelected ? 6.0 : 5.6, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 6.0 : 5.6, opacity: 1 })).addTo(highlightLayer);
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 1.5 : 1.4, opacity: isSelected ? .90 : .82 })).addTo(highlightLayer);
       } else if (effectiveMode === "cycling") {
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1711", weight: isSelected ? 12.2 : 11.6, opacity: isSelected ? .28 : .24 })).addTo(highlightLayer);
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 9.4 : 8.8, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: isSelected ? "#e07c18" : "#d47418", weight: isSelected ? 5.6 : 5.2, opacity: .30 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: isSelected ? "#e07c18" : "#d47418", weight: isSelected ? 5.6 : 5.2, opacity: 1, dashArray: "10 5 2 5" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 5.6 : 5.2, opacity: .30 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 5.6 : 5.2, opacity: 1, dashArray: "10 5 2 5" })).addTo(highlightLayer);
       } else if (effectiveMode === "walking") {
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 11.8 : 11.2, opacity: isSelected ? .28 : .24 })).addTo(highlightLayer);
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 9.0 : 8.6, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: isSelected ? "#e34436" : "#d63d32", weight: isSelected ? 5.4 : 5.0, opacity: .30 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: isSelected ? "#e34436" : "#d63d32", weight: isSelected ? 5.4 : 5.0, opacity: 1, dashArray: "12 7" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 5.4 : 5.0, opacity: .30 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 5.4 : 5.0, opacity: 1, dashArray: "12 7" })).addTo(highlightLayer);
+      } else if (res && res.status === "short_distance" && seg.requestedMode !== "straight") {
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 8.6 : 8.0, opacity: .20 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.2 : 6.6, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 4.4 : 3.9, opacity: 1, dashArray: "3 5" })).addTo(highlightLayer);
       } else if (res && res.status === "fallback") {
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 8.6 : 8.0, opacity: .20 })).addTo(highlightLayer);
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.2 : 6.8, opacity: 1 })).addTo(highlightLayer);
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#d64536", weight: isSelected ? 4.2 : 3.8, opacity: 1, dashArray: "4 7" })).addTo(highlightLayer);
       } else if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
-        const pendingColor = seg.requestedMode === "driving" ? "#286ec4" : (seg.requestedMode === "cycling" ? "#d47418" : "#dc3f32");
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 8.4 : 7.8, opacity: .18 })).addTo(highlightLayer);
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.0 : 6.6, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: pendingColor, weight: isSelected ? 4.2 : 3.8, opacity: .94, dashArray: "6 6" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 4.2 : 3.8, opacity: .94, dashArray: "6 6" })).addTo(highlightLayer);
       } else {
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 9.0 : 8.4, opacity: .22 })).addTo(highlightLayer);
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.4 : 6.8, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: isSelected ? "#d65136" : "#c4563a", weight: isSelected ? 4.6 : 4.2, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 4.6 : 4.2, opacity: 1 })).addTo(highlightLayer);
       }
     }
     function drawSegmentHighlight(segments) {
@@ -3010,12 +3088,13 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           })
         }).addTo(endpointLayer);
         const activeArrow = polylineMidpointAndBearing(selectedSeg.displayCoords || selectedSeg.coords);
+        const arrowColor = selectedSeg.routeColor || "var(--vermilion)";
         L.marker(activeArrow.midpoint, {
           pane: "routeArrowPane",
           interactive: false,
           keyboard: false,
           icon: L.divIcon({
-            html: '<span class="route-arrow" style="--bearing:' + activeArrow.bearing.toFixed(2) + 'deg"></span>',
+            html: '<span class="route-arrow" style="--bearing:' + activeArrow.bearing.toFixed(2) + 'deg;--arrow-color:' + arrowColor + '"></span>',
             className: "direction-arrow",
             iconSize: [12, 14],
             iconAnchor: [6, 7]
@@ -3124,7 +3203,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           pill.setAttribute("aria-pressed", item.key === seg.key ? "true" : "false");
           const dot = document.createElement("span");
           dot.className = "segment-overlap-dot";
-          dot.style.setProperty("--pill-color", waypointAccentForMode(item.requestedMode));
+          dot.style.setProperty("--pill-color", item.routeColor || waypointAccentForMode(item.requestedMode));
           const text = document.createTextNode(
             String(item.index + 1).padStart(2, "0") + "→" + String(item.index + 2).padStart(2, "0")
             + " " + (ROUTE_MODE_LABELS[item.requestedMode] || "")
@@ -3398,34 +3477,38 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const res = seg.result;
         const effectiveMode = res ? res.effective_mode : "straight";
         const lineCoords = seg.displayCoords || seg.coords;
+        const segTone = seg.routeColor || seg.color;
         if (effectiveMode === "walking") {
           hasRoadRoute = true;
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#1d1815", weight: 11.0, opacity: .24 })).addTo(routeLayer);
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 8.2, opacity: .96 })).addTo(routeLayer);
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#be342b", weight: 4.6, opacity: .26 })).addTo(routeLayer);
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#be342b", weight: 4.6, opacity: .98, dashArray: "12 7" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 4.6, opacity: .26 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 4.6, opacity: .98, dashArray: "12 7" })).addTo(routeLayer);
         } else if (effectiveMode === "cycling") {
           hasRoadRoute = true;
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#1d1711", weight: 11.4, opacity: .24 })).addTo(routeLayer);
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 8.6, opacity: .96 })).addTo(routeLayer);
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#b86214", weight: 4.8, opacity: .28 })).addTo(routeLayer);
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#b86214", weight: 4.8, opacity: .98, dashArray: "10 5 2 5" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 4.8, opacity: .28 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 4.8, opacity: .98, dashArray: "10 5 2 5" })).addTo(routeLayer);
         } else if (effectiveMode === "driving") {
           hasRoadRoute = true;
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#161d26", weight: 12.0, opacity: .26 })).addTo(routeLayer);
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 9.0, opacity: .97 })).addTo(routeLayer);
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#1b4d89", weight: 5.2, opacity: .98 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 5.2, opacity: .98 })).addTo(routeLayer);
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fff8eb", weight: 1.3, opacity: .65 })).addTo(routeLayer);
+        } else if (res && res.status === "short_distance" && seg.requestedMode !== "straight") {
+          // 距离不足 30 米的同点短距移动：用对应交通方式同色系细密点线衔接，明确区分于纯直线模式
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.2, opacity: .92 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 3.4, opacity: .92, dashArray: "3 5" })).addTo(routeLayer);
         } else if (res && res.status === "fallback") {
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.4, opacity: .88 })).addTo(routeLayer);
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#a84438", weight: 3.4, opacity: .9, dashArray: "3 7" })).addTo(routeLayer);
         } else if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
-          const pendingBase = seg.requestedMode === "driving" ? "#1b4d89" : (seg.requestedMode === "cycling" ? "#b86214" : "#be342b");
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.0, opacity: .75 })).addTo(routeLayer);
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: pendingBase, weight: 3.2, opacity: .55, dashArray: "6 6" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 3.2, opacity: .55, dashArray: "6 6" })).addTo(routeLayer);
         } else {
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.0, opacity: .82 })).addTo(routeLayer);
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: seg.color, weight: 3.6, opacity: .88 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 3.6, opacity: .88 })).addTo(routeLayer);
         }
         if (config.routingEnabled) {
           const hitLine = L.polyline(lineCoords, { pane: "routeHitPane", renderer: routeHitRenderer, color: seg.color, weight: 16, opacity: 0, interactive: true }).addTo(routeHitLayer);
@@ -3460,7 +3543,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const seg = segments[index];
         const arrowSpec = polylineMidpointAndBearing(seg.displayCoords || seg.coords);
         const angle = arrowSpec.bearing.toFixed(2) + "deg";
-        L.marker(arrowSpec.midpoint, { pane: "routeArrowPane", interactive: false, keyboard: false, icon: L.divIcon({ html: '<span class="route-arrow" style="--bearing:' + angle + '"></span>', className: "direction-arrow", iconSize: [12, 14], iconAnchor: [6, 7] }) }).addTo(arrowLayer);
+        const arrowTone = seg.routeColor || "var(--vermilion)";
+        L.marker(arrowSpec.midpoint, { pane: "routeArrowPane", interactive: false, keyboard: false, icon: L.divIcon({ html: '<span class="route-arrow" style="--bearing:' + angle + ';--arrow-color:' + arrowTone + '"></span>', className: "direction-arrow", iconSize: [12, 14], iconAnchor: [6, 7] }) }).addTo(arrowLayer);
       }
       syncArrowVisibility();
       updateRouteToolbar(segments);
@@ -3885,16 +3969,31 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     map.on("zoomend", function() {
       renderRoute();
     });
+    // 分层取消选择状态机：在任何点击事件触发前先捕获当前是否处于圆章蜘蛛网展开态，
+    // 确保点击空白处优先逐层收起（收起蜘蛛网 / 取消选中路段 / 关闭当前详情），无选中态时才弹出「新」手记
+    let clusterWasSpiderfiedOnClick = false;
+    map.on("preclick", function() {
+      clusterWasSpiderfiedOnClick = Boolean(markers._spiderfied);
+    });
     map.on("click", function(event) {
       if (activePoint && !isLocated(activePoint)) placeUnlocatedPhoto(activePoint, event.latlng);
       else if (config.editable && waypointEditMode && selectedSegmentKey) {
+        clusterWasSpiderfiedOnClick = false;
         addWaypointToSelectedSegment(event.latlng);
-      } else if (config.editable && editor.classList.contains("open") && !activePoint && captionInput.value.trim()) {
-        pendingLocation = { lat: event.latlng.lat, lng: event.latlng.lng };
-        coordinates.textContent = event.latlng.lat.toFixed(5) + ", " + event.latlng.lng.toFixed(5);
-        showDraftMarker(event.latlng);
-      } else {
+      } else if (clusterWasSpiderfiedOnClick || markers._spiderfied) {
+        clusterWasSpiderfiedOnClick = false;
+        if (markers._spiderfied && typeof markers.unspiderfy === "function") markers.unspiderfy();
+      } else if (selectedSegmentKey) {
         closeSegmentPopover();
+      } else if (editor.classList.contains("open")) {
+        if (config.editable && !activePoint && captionInput.value.trim()) {
+          pendingLocation = { lat: event.latlng.lat, lng: event.latlng.lng };
+          coordinates.textContent = event.latlng.lat.toFixed(5) + ", " + event.latlng.lng.toFixed(5);
+          showDraftMarker(event.latlng);
+        } else {
+          closeEditor();
+        }
+      } else {
         openNew(event.latlng);
       }
     });
@@ -3953,6 +4052,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       }
       if (!segmentPopoverEl.hidden) {
         event.preventDefault(); closeSegmentPopover();
+        return;
+      }
+      if (markers._spiderfied && typeof markers.unspiderfy === "function") {
+        event.preventDefault(); markers.unspiderfy();
       }
     });
     document.getElementById("delete-entry").addEventListener("click", removeEntry);
