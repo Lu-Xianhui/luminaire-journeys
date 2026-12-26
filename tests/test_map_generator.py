@@ -133,20 +133,20 @@ def test_photo_marker_opens_journal_then_large_preview_and_stays_keyboard_access
     assert "markers.zoomToShowLayer(marker" in online
     assert "L.markerClusterGroup({" in online
 
-    # Photo pins use a circular teardrop medallion unified with the continuous
-    # warm mineral-pigment cluster scale, plus zoom-adaptive progressive clustering.
-    assert 'html: \'<div class="marker-pin \' + markerKind + \'" style="\' + pinVars + \'"><span>\'' in online
+    # Photo pins use a miniature Polaroid photo frame with lazy thumbnail + Palette 3 badge,
+    # unified with the continuous amber-to-lacquer postal-seal cluster scale.
+    assert '<div class="polaroid-card">' in online
+    assert 'thumb.className = "polaroid-thumb";' in online
     assert 'class="cluster-unit">张照片</span>' in online
-    assert ".cluster-unit { align-self: start; margin-top: 1px; font-size: var(--cluster-unit-size, 10px);" in output
-    assert "圆签标号为单张照片 · 圆章由浅至深代表照片数量 · 点击空白处写手记" in online
+    assert ".cluster-unit { position: relative; z-index: 1; align-self: start; margin-top: 1px; font-size: var(--cluster-unit-size, 10px);" in output
+    assert "拍立得相签为单张照片 · 邮戳圆章由浅至深代表照片数量 · 点击空白处写手记" in online
     assert "#91d7cf" not in output
     assert "clip-path: polygon(12% 0,88% 0,98% 30%" not in output
-    assert "border-radius: 50% 50% 50% 4px;" in output
     assert "maxClusterRadius: clusterRadiusForZoom," in online
     assert "disableClusteringAtZoom: 17" not in online
     assert "spiderfyOnMaxZoom: true," in online
     assert "var(--font-numeral)" in output
-    assert 'className: "custom-marker", iconSize: [38, 40]' in online
+    assert 'className: "custom-marker", iconSize: [40, 46]' in online
     assert 'const manualMarkers = L.layerGroup().addTo(map);' in online
     assert 'manualMarkers.clearLayers();' in online
     assert 'markers.addLayers(photoBatch);' in online

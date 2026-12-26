@@ -180,17 +180,17 @@ test('unified photo pigment scale deepens smoothly with count and preserves acce
   }
 });
 
-test('clusterRadiusForZoom tightens progressively without a hard cliff and respects single-pin visual diameter', () => {
-  assert.equal(helpers.clusterRadiusForZoom(6), 76);
-  assert.equal(helpers.clusterRadiusForZoom(9), 76);
-  assert.equal(helpers.clusterRadiusForZoom(19), 30);
-  assert.equal(helpers.clusterRadiusForZoom(20), 30);
+test('clusterRadiusForZoom tightens progressively without a hard cliff and respects Polaroid pin width', () => {
+  assert.equal(helpers.clusterRadiusForZoom(6), 80);
+  assert.equal(helpers.clusterRadiusForZoom(9), 80);
+  assert.equal(helpers.clusterRadiusForZoom(19), 36);
+  assert.equal(helpers.clusterRadiusForZoom(20), 36);
 
   let prev = helpers.clusterRadiusForZoom(9);
   for (let z = 10; z <= 19; z += 1) {
     const cur = helpers.clusterRadiusForZoom(z);
     assert.ok(cur < prev, `expected radius to decrease at zoom ${z}: ${cur} vs ${prev}`);
-    assert.ok(cur >= 30, `expected pin-diameter-safe minimum radius at zoom ${z}: ${cur}`);
+    assert.ok(cur >= 36, `expected Polaroid-width-safe minimum radius at zoom ${z}: ${cur}`);
     prev = cur;
   }
 });

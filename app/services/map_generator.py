@@ -469,33 +469,73 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .marker-pin {
       position: relative; display: grid; place-items: center;
       animation: markerIn .42s cubic-bezier(.2,.9,.25,1.2) both;
-      transition: transform .18s ease, box-shadow .18s ease;
     }
     .marker-pin.photo {
-      width: 26px; height: 26px; margin-top: 4px;
-      color: var(--pin-fg, #3a2614);
-      background: var(--pin-bg, #f3ead8);
-      border: 1.8px solid var(--pin-border, #8c6b44);
-      border-radius: 50% 50% 50% 4px;
-      transform: rotate(-45deg);
-      box-shadow:
-        0 0 0 2px rgba(255, 253, 247, .94),
-        inset 0 0 0 1.5px rgba(255, 252, 244, .58),
-        0 4px 11px rgba(48, 34, 20, .28);
+      width: 40px; height: 46px;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
     }
-    .custom-marker:hover .marker-pin.photo {
-      transform: translateY(-2px) scale(1.07) rotate(-45deg);
+    .polaroid-card {
+      position: relative;
+      width: 36px; height: 39px;
+      padding: 3px 3px 8px;
+      border: 1.4px solid var(--pin-border, #7c5321);
+      border-radius: 2.5px;
+      background: #fffdf8;
       box-shadow:
-        0 0 0 2.5px rgba(255, 253, 247, .98),
-        inset 0 0 0 1.5px rgba(255, 252, 244, .7),
-        0 7px 16px rgba(48, 34, 20, .34);
+        0 0 0 1.5px rgba(255, 253, 247, .92),
+        0 5px 12px rgba(42, 28, 16, .32);
+      transform: rotate(-3.5deg);
+      transition: transform .18s ease, box-shadow .18s ease;
     }
-    .marker-pin.photo span {
-      position: relative; z-index: 1;
-      display: inline-block;
-      transform: rotate(45deg);
-      color: var(--pin-fg, #3a2614);
-      font: italic 700 12px/1 var(--font-numeral); letter-spacing: -.02em;
+    .polaroid-window {
+      position: relative;
+      width: 100%; height: 100%;
+      overflow: hidden;
+      display: grid; place-items: center;
+      border-radius: 1px;
+      background: var(--pin-bg, #c8924e);
+      color: var(--pin-fg, #2b180a);
+    }
+    .polaroid-fallback {
+      font: italic 700 13px/1 var(--font-numeral);
+      letter-spacing: -.02em;
+    }
+    .polaroid-thumb {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .polaroid-window.has-thumb .polaroid-fallback { opacity: 0; }
+    .polaroid-badge {
+      position: absolute;
+      right: -5px; bottom: -4px;
+      min-width: 17px; height: 17px;
+      padding: 0 3.5px;
+      display: inline-grid; place-items: center;
+      border: 1.5px solid #fffdf8;
+      border-radius: 999px;
+      background: var(--pin-bg, #c8924e);
+      color: var(--pin-fg, #2b180a);
+      box-shadow: 0 2px 5px rgba(42, 28, 16, .34);
+      font: italic 700 10.5px/1 var(--font-numeral);
+      letter-spacing: -.02em;
+    }
+    .polaroid-tip {
+      width: 0; height: 0;
+      margin-top: -1px;
+      border-left: 4.5px solid transparent;
+      border-right: 4.5px solid transparent;
+      border-top: 7px solid var(--pin-border, #7c5321);
+      filter: drop-shadow(0 1px 1px rgba(255, 253, 247, .92));
+      transition: transform .18s ease;
+    }
+    .custom-marker:hover { z-index: 950 !important; }
+    .custom-marker:hover .polaroid-card {
+      transform: rotate(0deg) translateY(-3px) scale(1.12);
+      box-shadow:
+        0 0 0 2px rgba(255, 253, 247, .98),
+        0 9px 20px rgba(42, 28, 16, .42);
     }
     .marker-pin.manual {
       width: 28px; height: 28px; margin-top: 7px;
@@ -517,28 +557,35 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       transform: rotate(var(--bearing)); transform-origin: 50% 55%; opacity: .88;
     }
     .cluster-mark {
+      position: relative;
       display: grid; grid-template-rows: 1fr auto; place-items: center;
       padding: 5px 3px 4px;
-      border: 2px solid var(--cluster-border, #8c6b44);
+      border: 2px solid var(--cluster-border, #76431a);
       border-radius: 50%;
-      color: var(--cluster-fg, #3a2614);
-      background: var(--cluster-bg, #e8ce9e);
+      color: var(--cluster-fg, #fffbf2);
+      background: var(--cluster-bg, #ba753c);
       box-shadow:
-        0 0 0 2.5px rgba(255, 253, 247, .94),
-        inset 0 0 0 2px var(--cluster-ring, rgba(255, 250, 240, .35)),
-        0 6px 16px rgba(48, 34, 20, .26);
+        0 0 0 2.5px rgba(255, 253, 247, .95),
+        0 6px 16px rgba(42, 28, 16, .28);
       font-family: var(--font-journal); line-height: 1;
       transition: transform .18s ease, box-shadow .18s ease;
     }
+    .cluster-mark::before {
+      content: "";
+      position: absolute;
+      inset: 3px;
+      border: 1px dashed var(--cluster-ring, rgba(255, 251, 242, .45));
+      border-radius: 50%;
+      pointer-events: none;
+    }
     .cluster-shell:hover .cluster-mark {
-      transform: scale(1.06);
+      transform: scale(1.07);
       box-shadow:
         0 0 0 3px rgba(255, 253, 247, .98),
-        inset 0 0 0 2px var(--cluster-ring, rgba(255, 250, 240, .42)),
-        0 8px 20px rgba(48, 34, 20, .34);
+        0 9px 22px rgba(42, 28, 16, .36);
     }
-    .cluster-count { align-self: end; font: italic 600 var(--cluster-count-size, 17px)/1 var(--font-numeral); }
-    .cluster-unit { align-self: start; margin-top: 1px; font-size: var(--cluster-unit-size, 10px); font-weight: 600; letter-spacing: -.04em; opacity: .92; }
+    .cluster-count { position: relative; z-index: 1; align-self: end; font: italic 600 var(--cluster-count-size, 17px)/1 var(--font-numeral); }
+    .cluster-unit { position: relative; z-index: 1; align-self: start; margin-top: 1px; font-size: var(--cluster-unit-size, 10px); font-weight: 600; letter-spacing: -.04em; opacity: .94; }
     .cluster-shell { border: 0 !important; background: transparent !important; }
     .route-dock {
       position: absolute;
@@ -810,7 +857,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
 <body>
   <div class="shell">
     <div id="map" aria-label="旅程地图">
-      <div class="map-hint" id="map-hint">圆签标号为单张照片 · 圆章由浅至深代表照片数量 · 点击空白处写手记</div>
+      <div class="map-hint" id="map-hint">拍立得相签为单张照片 · 邮戳圆章由浅至深代表照片数量 · 点击空白处写手记</div>
       <div class="route-dock" id="route-dock">
         <div class="segment-popover" id="segment-popover" role="dialog" aria-label="单段路线设置" hidden>
           <div class="segment-popover-head">
@@ -890,13 +937,13 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const config = __CONFIG_JSON__;
     /* ROUTE_HELPERS_START */
     const ROUTE_MODE_LABELS = { straight: "直线", walking: "步行", driving: "驾车" };
-    // 和纸矿彩统一色阶（1 张浅宣暖沙 → 浅麦金 → 琥珀金 → 秋柿陶 → 60+ 绛红印泥）
+    // 色卡 3：暖麦赭金 → 焦糖金棕 → 秋柿赤陶 → 沉朱砂红 → 古漆枣红（1 张至 60+ 张统一连续渐变）
     const PHOTO_SCALE_STOPS = [
-      { t: 0.00, bg: [243, 234, 216], border: [140, 107, 68] },
-      { t: 0.28, bg: [232, 206, 158], border: [146, 102, 54] },
-      { t: 0.52, bg: [214, 160, 104], border: [138, 79, 41] },
-      { t: 0.76, bg: [172, 84, 58],   border: [114, 44, 32] },
-      { t: 1.00, bg: [134, 46, 44],   border: [82, 26, 26] }
+      { t: 0.00, bg: [200, 146, 78], border: [124, 83, 33] },
+      { t: 0.28, bg: [186, 117, 60], border: [118, 67, 26] },
+      { t: 0.52, bg: [171, 85, 54],  border: [109, 48, 27] },
+      { t: 0.76, bg: [143, 55, 52],  border: [89, 28, 27] },
+      { t: 1.00, bg: [92, 32, 38],   border: [56, 16, 20] }
     ];
     function clusterIntensity(count) {
       const safe = Math.max(1, Number(count) || 1);
@@ -941,17 +988,17 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const t = clusterIntensity(safe);
       const bgRgb = interpolateStopRgb(t, "bg");
       const borderRgb = interpolateStopRgb(t, "border");
-      const darkInk = [36, 20, 9];
+      const darkInk = [32, 18, 8];
       const lightInk = [255, 252, 245];
       const useLight = contrastRatio(bgRgb, lightInk) > contrastRatio(bgRgb, darkInk);
       const fgRgb = useLight ? lightInk : darkInk;
-      const diameter = safe === 1 ? 26 : Math.round(38 + 22 * t);
+      const diameter = safe === 1 ? 36 : Math.round(38 + 22 * t);
       return {
         t: t,
         bg: rgbToHex(bgRgb),
         border: rgbToHex(borderRgb),
         fg: rgbToHex(fgRgb),
-        ring: useLight ? "rgba(255, 250, 240, .32)" : "rgba(110, 74, 42, .16)",
+        ring: useLight ? "rgba(255, 251, 242, .45)" : "rgba(74, 44, 18, .28)",
         diameter: diameter,
         countFontSize: Math.round(15 + 5 * t),
         unitFontSize: safe >= 100 ? 9 : 10,
@@ -960,11 +1007,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     function clusterRadiusForZoom(zoom) {
       const z = Number.isFinite(zoom) ? zoom : 13;
-      if (z <= 9) return 76;
-      if (z >= 19) return 30;
-      // 下限锚定在单张圆签的视觉直径（30px），确保任何拆出的单签都不互相叠压；
-      // 间距小于一枚圆签的同地连拍点则始终保持成簇，点击时呈环形蜘蛛网清晰展开。
-      const table = [76, 68, 62, 56, 50, 45, 40, 36, 33, 31, 30];
+      if (z <= 9) return 80;
+      if (z >= 19) return 36;
+      // 下限锚定在单枚拍立得相签的视觉宽度（36px），确保拆出的相片框互不遮压；
+      // 间距小于一枚相签的同地连拍点则始终保持成簇，点击时呈环形蜘蛛网清晰展开。
+      const table = [80, 72, 65, 59, 53, 48, 44, 41, 39, 37, 36];
       const idx = z - 9;
       const lo = Math.floor(idx);
       const hi = Math.min(table.length - 1, lo + 1);
@@ -1518,7 +1565,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         fillOpacity: .14
       },
       spiderfyOnMaxZoom: true,
-      spiderfyDistanceMultiplier: 1.85,
+      spiderfyDistanceMultiplier: 2.1,
       spiderLegPolylineOptions: { weight: 1.5, color: "#7a5b3e", opacity: .65, dashArray: "3 4" },
       zoomToBoundsOnClick: true,
       animate: true,
@@ -1651,9 +1698,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const baseStyle = photoScaleStyle(1);
       const pinVars = "--pin-bg:" + baseStyle.bg + ";--pin-border:" + baseStyle.border + ";--pin-fg:" + baseStyle.fg;
       return L.divIcon({
-        html: '<div class="marker-pin ' + markerKind + '" style="' + pinVars + '"><span>' + index + '</span></div>',
-        className: "custom-marker", iconSize: [38, 40],
-        iconAnchor: [19, 36], popupAnchor: [0, -34]
+        html: '<div class="marker-pin ' + markerKind + '" style="' + pinVars + '"><div class="polaroid-card"><div class="polaroid-window"><span class="polaroid-fallback">' + index + '</span></div><span class="polaroid-badge">' + index + '</span></div><span class="polaroid-tip" aria-hidden="true"></span></div>',
+        className: "custom-marker", iconSize: [40, 46],
+        iconAnchor: [20, 45], popupAnchor: [0, -42]
       });
     }
     function markerLabel(point) {
@@ -1698,7 +1745,23 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         marker._pointIndex = index + 1;
         marker.on("add", function() {
           const markerElement = marker.getElement();
-          if (markerElement) markerElement.setAttribute("aria-label", label);
+          if (!markerElement) return;
+          markerElement.setAttribute("aria-label", label);
+          if (point.kind !== "manual" && point.imgUrl) {
+            const win = markerElement.querySelector(".polaroid-window");
+            if (win && !win.querySelector(".polaroid-thumb")) {
+              const thumb = document.createElement("img");
+              thumb.className = "polaroid-thumb";
+              thumb.src = point.imgUrl;
+              thumb.alt = "";
+              thumb.loading = "lazy";
+              thumb.decoding = "async";
+              thumb.addEventListener("load", function() { win.classList.add("has-thumb"); });
+              thumb.addEventListener("error", function() { thumb.remove(); win.classList.remove("has-thumb"); });
+              win.appendChild(thumb);
+              if (thumb.complete && thumb.naturalWidth > 0) win.classList.add("has-thumb");
+            }
+          }
         });
         marker.on("click", function(event) { activateMarker(point, event, false); });
         marker.on("dblclick", function(event) { activateMarker(point, event, true); });
@@ -2134,8 +2197,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         : "这本旅记还是一张白纸";
       if (config.editable) {
         document.getElementById("map-hint").textContent = unlocatedCount
-          ? "先点右侧待定位照片，再点地图定位 · 圆签为单张，圆章深浅表数量"
-          : "圆签标号为单张照片 · 圆章由浅至深代表照片数量 · 点击空白处写手记";
+          ? "先点右侧待定位照片，再点地图定位 · 拍立得为单张，圆章深浅表数量"
+          : "拍立得相签为单张照片 · 邮戳圆章由浅至深代表照片数量 · 点击空白处写手记";
       }
       if (!points.length) {
         const empty = document.createElement("div");
