@@ -583,20 +583,20 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .custom-marker.is-selected { z-index: 980 !important; }
     .custom-marker.is-selected .polaroid-card {
       transform: rotate(0deg) translateY(-4px) scale(1.16);
-      border-color: #c83326;
+      border-color: #9f3a2e;
       background: #ffffff;
       box-shadow:
-        0 0 0 2.5px #ffffff,
-        0 0 0 5px rgba(214, 62, 42, .85),
-        0 10px 24px rgba(42, 28, 16, .44);
+        0 0 0 2.5px #fffdf8,
+        0 0 0 4.5px rgba(179, 68, 54, .76),
+        0 10px 22px rgba(42, 28, 16, .38);
     }
     .custom-marker.is-selected .polaroid-badge {
-      background: #d43226;
-      color: #fffdf8;
-      border-color: #ffffff;
+      background: #b34436;
+      color: #fffaf0;
+      border-color: #fffdf8;
     }
     .custom-marker.is-selected .polaroid-tip {
-      border-top-color: #c83326;
+      border-top-color: #9f3a2e;
     }
     .marker-pin.manual {
       width: 28px; height: 28px; margin-top: 7px;
@@ -613,13 +613,68 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     .custom-marker.is-selected .marker-pin.manual {
       transform: rotate(0deg) translateY(-3px) scale(1.16);
-      color: #fffdf8;
-      background: #c83326;
-      border-color: #a1251b;
+      color: #fffaf0;
+      background: #b34436;
+      border-color: #892f25;
       box-shadow:
-        0 0 0 2.5px #ffffff,
-        0 0 0 5px rgba(214, 62, 42, .82),
-        0 9px 20px rgba(65,45,30,.38);
+        0 0 0 2.5px #fffdf8,
+        0 0 0 4.5px rgba(179, 68, 54, .74),
+        0 9px 18px rgba(65,45,30,.34);
+    }
+    .draft-marker {
+      display: grid !important; place-items: start center;
+      border: 0 !important; background: transparent !important;
+      z-index: 990 !important;
+    }
+    .marker-pin.draft {
+      position: relative;
+      width: 36px; height: 42px;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      animation: markerIn .26s cubic-bezier(.2,.9,.25,1.2) both;
+    }
+    .draft-stamp {
+      width: 28px; height: 28px;
+      display: grid; place-items: center;
+      border: 1.5px solid #892f25;
+      border-radius: 4px;
+      color: #fffaf0;
+      background: linear-gradient(155deg, #bf4f40, #a83c2f);
+      box-shadow:
+        0 0 0 2px rgba(255, 253, 248, .96),
+        inset 0 0 0 2px rgba(255, 239, 215, .20),
+        0 5px 12px rgba(62, 36, 26, .30);
+      font: 600 12px/1 "Noto Serif SC", "Songti SC", serif;
+      cursor: grab;
+    }
+    .draft-stamp:active { cursor: grabbing; }
+    .draft-tip {
+      width: 0; height: 0;
+      margin-top: -1px;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 8px solid #892f25;
+      filter: drop-shadow(0 1px 1px rgba(255, 253, 248, .95));
+    }
+    .draft-anchor-dot {
+      position: relative;
+      width: 8px; height: 8px;
+      margin-top: -2px;
+      border: 1.5px solid #fffdf8;
+      border-radius: 50%;
+      background: #b34436;
+      box-shadow: 0 1px 4px rgba(62, 36, 26, .32);
+    }
+    .draft-anchor-dot::after {
+      content: "";
+      position: absolute;
+      inset: -5px;
+      border: 1.5px solid rgba(179, 68, 54, .48);
+      border-radius: 50%;
+      animation: draftPulse 1.8s ease-out infinite;
+    }
+    @keyframes draftPulse {
+      0% { transform: scale(.7); opacity: .9; }
+      100% { transform: scale(1.9); opacity: 0; }
     }
     .marker-pin.manual span { font: 600 12px/1 "Noto Serif SC", "Songti SC", serif; }
     .custom-marker {
@@ -1793,22 +1848,139 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           ["road_minor", "bridge_street", "tunnel_minor", "road_service_track", "road_link"].forEach(function(id) {
             paint(id, "line-color", "#ffffff");
           });
-          // 人行步道与天桥去掉粗重棕虚线，改为纤细浅宣白实线：公园内如花园小径，街旁柔和不画框
-          paint("road_path_pedestrian", "line-color", "#faf6ed");
-          paint("road_path_pedestrian", "line-opacity", 0.78);
+          // 步行基础设施分层区分：普通人行道/步行街(清晰双边细石带) / 公园自然步道(榄绿细虚线) / 台阶(梯级横格) / 天桥(投影+古铜桥栏+亮桥面) / 地下通道(石板灰虚线)
+          const groundWalkFilter = [
+            "all",
+            ["match", ["geometry-type"], ["LineString", "MultiLineString"], true, false],
+            ["match", ["get", "brunnel"], ["bridge", "tunnel"], false, true],
+            ["match", ["get", "class"], ["path", "pedestrian"], true, false],
+            ["!=", ["get", "subclass"], "steps"],
+            ["!=", ["get", "subclass"], "path"]
+          ];
+          if (glMap.getLayer("road_path_pedestrian")) {
+            try { glMap.setFilter("road_path_pedestrian", groundWalkFilter); } catch (_err) {}
+            if (!glMap.getLayer("vintage_path_casing")) {
+              try {
+                glMap.addLayer({
+                  id: "vintage_path_casing",
+                  type: "line",
+                  source: "openmaptiles",
+                  "source-layer": "transportation",
+                  filter: groundWalkFilter,
+                  layout: { "line-cap": "round", "line-join": "round" },
+                  paint: {
+                    "line-color": ["match", ["get", "class"], "pedestrian", "#c9b28f", "#c0b096"],
+                    "line-width": ["interpolate", ["linear"], ["zoom"], 14, 1.3, 16, 2.3, 18, 3.7, 20, 5.5],
+                    "line-opacity": 0.9
+                  }
+                }, "road_path_pedestrian");
+              } catch (_err) {}
+            }
+          }
+          paint("road_path_pedestrian", "line-color", ["match", ["get", "class"], "pedestrian", "#faeed8", "#fdfaf3"]);
+          paint("road_path_pedestrian", "line-opacity", 0.98);
           paint("road_path_pedestrian", "line-dasharray", undefined);
-          paint("road_path_pedestrian", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 0.4, 17, 1.05, 20, 2.2]);
-          paint("bridge_path_pedestrian", "line-color", "#fbf8f1");
-          paint("bridge_path_pedestrian", "line-opacity", 0.88);
+          paint("road_path_pedestrian", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 0.55, 16, 1.2, 18, 2.2, 20, 3.5]);
+          if (!glMap.getLayer("vintage_park_trail") && glMap.getLayer("road_path_pedestrian")) {
+            try {
+              glMap.addLayer({
+                id: "vintage_park_trail",
+                type: "line",
+                source: "openmaptiles",
+                "source-layer": "transportation",
+                filter: [
+                  "all",
+                  ["match", ["geometry-type"], ["LineString", "MultiLineString"], true, false],
+                  ["match", ["get", "brunnel"], ["bridge", "tunnel"], false, true],
+                  ["==", ["get", "subclass"], "path"]
+                ],
+                layout: { "line-cap": "round", "line-join": "round" },
+                paint: {
+                  "line-color": "#6a8154",
+                  "line-dasharray": [2.6, 2.1],
+                  "line-width": ["interpolate", ["linear"], ["zoom"], 14, 0.9, 17, 1.7, 20, 2.8],
+                  "line-opacity": 0.85
+                }
+              }, "road_path_pedestrian");
+            } catch (_err) {}
+          }
+          if (!glMap.getLayer("vintage_steps") && glMap.getLayer("road_minor_casing")) {
+            try {
+              glMap.addLayer({
+                id: "vintage_steps",
+                type: "line",
+                source: "openmaptiles",
+                "source-layer": "transportation",
+                filter: [
+                  "all",
+                  ["match", ["geometry-type"], ["LineString", "MultiLineString"], true, false],
+                  ["match", ["get", "brunnel"], ["bridge", "tunnel"], false, true],
+                  ["==", ["get", "subclass"], "steps"]
+                ],
+                paint: {
+                  "line-color": "#7b654c",
+                  "line-dasharray": [0.55, 0.75],
+                  "line-width": ["interpolate", ["linear"], ["zoom"], 15, 1.8, 17, 3.6, 20, 6.2],
+                  "line-opacity": 0.9
+                }
+              }, "road_minor_casing");
+            } catch (_err) {}
+          }
+          if (!glMap.getLayer("vintage_footbridge_shadow") && glMap.getLayer("bridge_path_pedestrian_casing")) {
+            try {
+              glMap.addLayer({
+                id: "vintage_footbridge_shadow",
+                type: "line",
+                source: "openmaptiles",
+                "source-layer": "transportation",
+                filter: [
+                  "all",
+                  ["match", ["geometry-type"], ["LineString", "MultiLineString"], true, false],
+                  ["==", ["get", "brunnel"], "bridge"],
+                  ["match", ["get", "class"], ["path", "pedestrian"], true, false]
+                ],
+                paint: {
+                  "line-color": "#4c3b28",
+                  "line-opacity": 0.22,
+                  "line-translate": [1.5, 2.2],
+                  "line-width": ["interpolate", ["linear"], ["zoom"], 14, 2.2, 17, 5.2, 20, 9.2]
+                }
+              }, "bridge_path_pedestrian_casing");
+            } catch (_err) {}
+          }
+          paint("bridge_path_pedestrian_casing", "line-color", "#876744");
+          paint("bridge_path_pedestrian_casing", "line-opacity", 0.96);
+          paint("bridge_path_pedestrian_casing", "line-dasharray", undefined);
+          paint("bridge_path_pedestrian_casing", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 1.9, 17, 4.6, 20, 8.2]);
+          paint("bridge_path_pedestrian", "line-color", "#fffbf2");
+          paint("bridge_path_pedestrian", "line-opacity", 1);
           paint("bridge_path_pedestrian", "line-dasharray", undefined);
-          paint("bridge_path_pedestrian", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 0.55, 17, 1.35, 20, 2.6]);
-          paint("bridge_path_pedestrian_casing", "line-color", "#d2c6b4");
-          paint("bridge_path_pedestrian_casing", "line-opacity", 0.62);
-          paint("bridge_path_pedestrian_casing", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 0.9, 17, 2.1, 20, 3.8]);
-          paint("tunnel_path_pedestrian", "line-color", "#c4b9a8");
-          paint("tunnel_path_pedestrian", "line-opacity", 0.42);
-          paint("tunnel_path_pedestrian", "line-dasharray", [2, 2]);
-          paint("tunnel_path_pedestrian", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 0.4, 17, 0.9, 20, 1.6]);
+          paint("bridge_path_pedestrian", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 0.9, 17, 2.4, 20, 4.8]);
+          if (!glMap.getLayer("vintage_underpass_backing") && glMap.getLayer("tunnel_path_pedestrian")) {
+            try {
+              glMap.addLayer({
+                id: "vintage_underpass_backing",
+                type: "line",
+                source: "openmaptiles",
+                "source-layer": "transportation",
+                filter: [
+                  "all",
+                  ["match", ["geometry-type"], ["LineString", "MultiLineString"], true, false],
+                  ["==", ["get", "brunnel"], "tunnel"],
+                  ["match", ["get", "class"], ["path", "pedestrian"], true, false]
+                ],
+                paint: {
+                  "line-color": "#e6e1d7",
+                  "line-opacity": 0.65,
+                  "line-width": ["interpolate", ["linear"], ["zoom"], 14, 1.5, 17, 3.4, 20, 6.0]
+                }
+              }, "tunnel_path_pedestrian");
+            } catch (_err) {}
+          }
+          paint("tunnel_path_pedestrian", "line-color", "#667884");
+          paint("tunnel_path_pedestrian", "line-opacity", 0.82);
+          paint("tunnel_path_pedestrian", "line-dasharray", [2.4, 1.8]);
+          paint("tunnel_path_pedestrian", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 0.9, 17, 2.0, 20, 3.6]);
           ["tunnel_motorway_casing", "tunnel_motorway_link_casing", "tunnel_service_track_casing"].forEach(function(id) {
             paint(id, "line-opacity", 0.55);
           });
@@ -2197,37 +2369,37 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const res = seg.result;
       const effectiveMode = res ? res.effective_mode : "straight";
       const opts = { pane: "routeActivePane", renderer: routeActiveRenderer, lineCap: "round", lineJoin: "round", interactive: false };
+      // 克制的纸面墨线提亮：不加霓虹外发光，只保持细影+白边并提亮原色本身
       if (effectiveMode === "driving") {
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#3b92ff", weight: isSelected ? 18 : 15.5, opacity: isSelected ? .44 : .34 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 11.4 : 10.4, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#0b66e4" : "#1560cc", weight: isSelected ? 6.8 : 6.1, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 1.9 : 1.6, opacity: .94 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#161d26", weight: isSelected ? 12.8 : 12.2, opacity: isSelected ? .30 : .26 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 9.8 : 9.4, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#2b72cc" : "#2463b0", weight: isSelected ? 6.0 : 5.6, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 1.5 : 1.4, opacity: isSelected ? .90 : .82 })).addTo(highlightLayer);
       } else if (effectiveMode === "walking") {
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ff5c47", weight: isSelected ? 17 : 15, opacity: isSelected ? .42 : .32 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 10.6 : 9.6, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#f02c1e" : "#df3024", weight: isSelected ? 6.0 : 5.4, opacity: .34 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#f02c1e" : "#df3024", weight: isSelected ? 6.0 : 5.4, opacity: 1, dashArray: "13 7" })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 11.8 : 11.2, opacity: isSelected ? .28 : .24 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 9.0 : 8.6, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#e34436" : "#d63d32", weight: isSelected ? 5.4 : 5.0, opacity: .30 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#e34436" : "#d63d32", weight: isSelected ? 5.4 : 5.0, opacity: 1, dashArray: "12 7" })).addTo(highlightLayer);
       } else if (res && res.status === "fallback") {
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#f26d4b", weight: isSelected ? 14 : 12.5, opacity: isSelected ? .4 : .3 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 8.6 : 7.8, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#dc3a26", weight: isSelected ? 4.8 : 4.2, opacity: 1, dashArray: "4 7" })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 8.6 : 8.0, opacity: .20 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.2 : 6.8, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#d64536", weight: isSelected ? 4.2 : 3.8, opacity: 1, dashArray: "4 7" })).addTo(highlightLayer);
       } else if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
-        const pendingColor = seg.requestedMode === "driving" ? "#0f65dd" : "#e33124";
-        const pendingGlow = seg.requestedMode === "driving" ? "#4598ff" : "#ff6b57";
-        L.polyline(seg.coords, Object.assign({}, opts, { color: pendingGlow, weight: isSelected ? 14 : 12.5, opacity: isSelected ? .38 : .28 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 8.6 : 7.8, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: pendingColor, weight: isSelected ? 4.8 : 4.2, opacity: .94, dashArray: "7 6" })).addTo(highlightLayer);
+        const pendingColor = seg.requestedMode === "driving" ? "#286ec4" : "#dc3f32";
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 8.4 : 7.8, opacity: .18 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.0 : 6.6, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: pendingColor, weight: isSelected ? 4.2 : 3.8, opacity: .94, dashArray: "6 6" })).addTo(highlightLayer);
       } else {
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#f5a536", weight: isSelected ? 14.5 : 13, opacity: isSelected ? .42 : .32 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 8.8 : 8.0, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#d63f22" : "#c7482a", weight: isSelected ? 5.0 : 4.4, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 9.0 : 8.4, opacity: .22 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.4 : 6.8, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#d65136" : "#c4563a", weight: isSelected ? 4.6 : 4.2, opacity: 1 })).addTo(highlightLayer);
       }
     }
     function drawSegmentHighlight(segments) {
       highlightLayer.clearLayers();
       const basePane = map.getPane("routeBasePane");
       if (basePane) {
-        basePane.style.opacity = selectedSegmentKey ? "0.42" : (hoveredSegmentKey ? "0.78" : "1");
+        basePane.style.opacity = selectedSegmentKey ? "0.46" : (hoveredSegmentKey ? "0.82" : "1");
       }
       let hoveredSeg = null;
       let selectedSeg = null;
@@ -2652,10 +2824,48 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         else markers.zoomToShowLayer(marker, function() { map.panTo([point.lat, point.lng], { animate: true, duration: .32 }); });
       }
     }
+    let draftMarker = null;
+    function clearDraftMarker() {
+      if (draftMarker) {
+        map.removeLayer(draftMarker);
+        draftMarker = null;
+      }
+    }
+    function showDraftMarker(latlng) {
+      if (!latlng) { clearDraftMarker(); return; }
+      const pos = [latlng.lat, latlng.lng];
+      if (!draftMarker) {
+        draftMarker = L.marker(pos, {
+          draggable: true,
+          zIndexOffset: 990,
+          title: "新写手记的位置 · 可拖动微调",
+          icon: L.divIcon({
+            html: '<div class="marker-pin draft"><span class="draft-stamp">新</span><span class="draft-tip" aria-hidden="true"></span><span class="draft-anchor-dot" aria-hidden="true"></span></div>',
+            className: "draft-marker",
+            iconSize: [36, 42],
+            iconAnchor: [18, 39]
+          })
+        }).addTo(map);
+        draftMarker.bindTooltip("新注记位置 · 可拖动微调", { direction: "top", offset: [0, -38], className: "route-tooltip" });
+        draftMarker.on("drag", function(evt) {
+          const ll = evt.target.getLatLng();
+          pendingLocation = { lat: ll.lat, lng: ll.lng };
+          coordinates.textContent = ll.lat.toFixed(5) + ", " + ll.lng.toFixed(5);
+        });
+        draftMarker.on("dragend", function(evt) {
+          const ll = evt.target.getLatLng();
+          pendingLocation = { lat: ll.lat, lng: ll.lng };
+          coordinates.textContent = ll.lat.toFixed(5) + ", " + ll.lng.toFixed(5);
+        });
+      } else {
+        draftMarker.setLatLng(pos);
+      }
+    }
     function openExisting(point, focusEditor) {
       const located = isLocated(point);
       if (editorCloseTimer !== null) window.clearTimeout(editorCloseTimer);
       editorCloseTimer = null;
+      clearDraftMarker();
       editor.classList.remove("closing");
       if (!editor.classList.contains("open")) editorTrigger = document.activeElement;
       activePoint = point; pendingLocation = located ? { lat: point.lat, lng: point.lng } : null;
@@ -2676,6 +2886,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       editor.classList.remove("closing");
       lastMarkerPointId = null;
       activePoint = null; pendingLocation = { lat: latlng.lat, lng: latlng.lng };
+      showDraftMarker(latlng);
       editorTitle.textContent = "在这里写一笔";
       coordinates.textContent = latlng.lat.toFixed(5) + ", " + latlng.lng.toFixed(5);
       captionInput.value = ""; timeInput.value = toLocalInput(new Date().toISOString());
@@ -2688,6 +2899,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       if (editorFocusTimer !== null) window.clearTimeout(editorFocusTimer);
       editorFocusTimer = null;
       if (editorCloseTimer !== null) window.clearTimeout(editorCloseTimer);
+      clearDraftMarker();
       editor.classList.add("closing"); editor.setAttribute("inert", ""); editor.setAttribute("aria-hidden", "true"); editor.classList.remove("open"); document.body.classList.remove("editor-active");
       activePoint = null; pendingLocation = null; lastMarkerPointId = null; statusEl.textContent = ""; syncEntrySelection(null);
       if (editorTrigger && typeof editorTrigger.focus === "function") editorTrigger.focus({ preventScroll: true });
@@ -2744,6 +2956,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           activePoint = points[points.length - 1];
         }
         points.sort(function(a, b) { return (a.time || "9999").localeCompare(b.time || "9999"); });
+        clearDraftMarker();
         renderMarkers(); renderRoute(); renderEntries(); hydrateActiveRoutes(true);
         statusEl.textContent = "已收进旅记";
         window.parent.postMessage({ type: "luminaire:journey-changed" }, window.location.origin);
@@ -2775,7 +2988,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     map.on("zoomend", syncArrowVisibility);
     map.on("click", function(event) {
       if (activePoint && !isLocated(activePoint)) placeUnlocatedPhoto(activePoint, event.latlng);
-      else {
+      else if (config.editable && editor.classList.contains("open") && !activePoint && captionInput.value.trim()) {
+        pendingLocation = { lat: event.latlng.lat, lng: event.latlng.lng };
+        coordinates.textContent = event.latlng.lat.toFixed(5) + ", " + event.latlng.lng.toFixed(5);
+        showDraftMarker(event.latlng);
+      } else {
         closeSegmentPopover();
         openNew(event.latlng);
       }

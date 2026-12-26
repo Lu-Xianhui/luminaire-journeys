@@ -299,5 +299,9 @@ def test_map_exposes_route_controls_only_when_routing_api_is_configured():
     assert 'function drawActiveSegment(seg, isSelected)' in editable
     assert '.custom-marker.is-selected .polaroid-card' in editable
     assert 'layout("park_outline", "visibility", "none")' in editable
+    assert 'vintage_path_casing' in editable
+    assert 'vintage_footbridge_shadow' in editable
+    assert 'vintage_steps' in editable
+    assert 'function showDraftMarker(latlng)' in editable
 
     assert '"routingEnabled":false' in readonly
