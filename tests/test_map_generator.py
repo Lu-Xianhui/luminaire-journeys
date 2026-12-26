@@ -138,7 +138,8 @@ def test_photo_marker_opens_journal_then_large_preview_and_stays_keyboard_access
     assert '<div class="polaroid-card">' in online
     assert 'thumb.className = "polaroid-thumb";' in online
     assert 'class="cluster-unit">张照片</span>' in online
-    assert ".cluster-unit { position: relative; z-index: 1; align-self: start; margin-top: 1px; font-size: var(--cluster-unit-size, 10px);" in output
+    assert "font-variant-numeric: lining-nums tabular-nums;" in output
+    assert "function applyVintagePaperStyle()" in online
     assert "拍立得相签为单张照片 · 邮戳圆章由浅至深代表照片数量 · 点击空白处写手记" in online
     assert "#91d7cf" not in output
     assert "clip-path: polygon(12% 0,88% 0,98% 30%" not in output

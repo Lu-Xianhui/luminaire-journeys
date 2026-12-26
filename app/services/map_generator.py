@@ -166,6 +166,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       --font-journal: "Book Antiqua", "Palatino Linotype", "Garamond", "FangSong", "STFangsong", "Kaiti SC", "KaiTi", serif;
       --font-round: "Monotype Corsiva", "Gabriola", "French Script MT", "Garamond", "Palatino Linotype", "STKaiti", "KaiTi", serif;
       --font-numeral: "Monotype Corsiva", "French Script MT", "Gabriola", "Garamond", "Palatino Linotype", serif;
+      --font-badge-num: "Georgia", "Palatino Linotype", "Book Antiqua", "Times New Roman", serif;
     }
     * { box-sizing: border-box; }
     html, body { width: 100%; height: 100%; margin: 0; color: var(--ink); }
@@ -187,8 +188,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     .leaflet-tile { filter: grayscale(.14) saturate(.66) sepia(.05); transition: filter .35s ease; }
     body.has-active-route .leaflet-tile { filter: grayscale(.24) saturate(.54) sepia(.07); }
-    .maplibregl-canvas { filter: saturate(.82) sepia(.06); transition: filter .35s ease; }
-    body.has-active-route .maplibregl-canvas { filter: saturate(.66) sepia(.08); }
+    .maplibregl-canvas { transition: filter .35s ease; }
+    body.has-active-route .maplibregl-canvas { filter: saturate(.9); }
     .leaflet-control-zoom a {
       color: var(--ink) !important;
       background: rgba(246, 241, 231, .92) !important;
@@ -491,14 +492,18 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       position: relative;
       width: 100%; height: 100%;
       overflow: hidden;
-      display: grid; place-items: center;
+      display: flex; align-items: center; justify-content: center;
       border-radius: 1px;
       background: var(--pin-bg, #c8924e);
       color: var(--pin-fg, #2b180a);
     }
     .polaroid-fallback {
-      font: italic 700 13px/1 var(--font-numeral);
-      letter-spacing: -.02em;
+      font-family: var(--font-badge-num);
+      font-style: normal;
+      font-weight: 700;
+      font-size: 13px;
+      line-height: 1;
+      font-variant-numeric: lining-nums tabular-nums;
     }
     .polaroid-thumb {
       position: absolute; inset: 0;
@@ -509,17 +514,21 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .polaroid-window.has-thumb .polaroid-fallback { opacity: 0; }
     .polaroid-badge {
       position: absolute;
-      right: -5px; bottom: -4px;
-      min-width: 17px; height: 17px;
-      padding: 0 3.5px;
-      display: inline-grid; place-items: center;
+      right: -6px; bottom: -5px;
+      min-width: 19px; height: 19px;
+      padding: 0 4px;
+      display: flex; align-items: center; justify-content: center;
       border: 1.5px solid #fffdf8;
       border-radius: 999px;
       background: var(--pin-bg, #c8924e);
       color: var(--pin-fg, #2b180a);
-      box-shadow: 0 2px 5px rgba(42, 28, 16, .34);
-      font: italic 700 10.5px/1 var(--font-numeral);
-      letter-spacing: -.02em;
+      box-shadow: 0 2px 6px rgba(42, 28, 16, .34);
+      font-family: var(--font-badge-num);
+      font-style: normal;
+      font-weight: 700;
+      font-size: 11px;
+      line-height: 1;
+      font-variant-numeric: lining-nums tabular-nums;
     }
     .polaroid-tip {
       width: 0; height: 0;
@@ -558,8 +567,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     .cluster-mark {
       position: relative;
-      display: grid; grid-template-rows: 1fr auto; place-items: center;
-      padding: 5px 3px 4px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 2px; padding: 0;
       border: 2px solid var(--cluster-border, #76431a);
       border-radius: 50%;
       color: var(--cluster-fg, #fffbf2);
@@ -584,8 +593,23 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         0 0 0 3px rgba(255, 253, 247, .98),
         0 9px 22px rgba(42, 28, 16, .36);
     }
-    .cluster-count { position: relative; z-index: 1; align-self: end; font: italic 600 var(--cluster-count-size, 17px)/1 var(--font-numeral); }
-    .cluster-unit { position: relative; z-index: 1; align-self: start; margin-top: 1px; font-size: var(--cluster-unit-size, 10px); font-weight: 600; letter-spacing: -.04em; opacity: .94; }
+    .cluster-count {
+      position: relative; z-index: 1;
+      font-family: var(--font-badge-num);
+      font-style: normal;
+      font-weight: 700;
+      font-size: var(--cluster-count-size, 16px);
+      line-height: 1;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    .cluster-unit {
+      position: relative; z-index: 1;
+      font-size: var(--cluster-unit-size, 10px);
+      font-weight: 600;
+      line-height: 1;
+      letter-spacing: -.02em;
+      opacity: .94;
+    }
     .cluster-shell { border: 0 !important; background: transparent !important; }
     .route-dock {
       position: absolute;
@@ -1522,13 +1546,75 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           interactive: false
         }).addTo(map);
         const glMap = vectorLayer.getMaplibreMap();
-        glMap.on("styledata", function() {
-          if (glMap.getLayer("building-3d")) {
-            glMap.setLayoutProperty("building-3d", "visibility", "none");
+        let vintageApplied = false;
+        function applyVintagePaperStyle() {
+          if (vintageApplied) return;
+          if (!glMap.getLayer("background")) return;
+          vintageApplied = true;
+          function paint(id, prop, val) {
+            if (glMap.getLayer(id)) glMap.setPaintProperty(id, prop, val);
           }
-        });
+          function layout(id, prop, val) {
+            if (glMap.getLayer(id)) glMap.setLayoutProperty(id, prop, val);
+          }
+          layout("building-3d", "visibility", "none");
+          layout("poi_r1", "visibility", "none");
+          layout("poi_r7", "visibility", "none");
+          paint("poi_r20", "icon-opacity", 0.35);
+          paint("poi_r20", "text-color", "#5a4a3a");
+          paint("poi_r20", "text-halo-color", "#f2ecdf");
+          paint("poi_transit", "icon-opacity", 0.42);
+          paint("poi_transit", "text-color", "#46524b");
+          paint("poi_transit", "text-halo-color", "#f2ecdf");
+
+          paint("background", "background-color", "#efe8d8");
+          paint("landuse_residential", "fill-color", "#eae1cf");
+          paint("landcover_wood", "fill-color", "#d8dfcb");
+          paint("landcover_grass", "fill-color", "#dde4d1");
+          paint("park", "fill-color", "#d8e0cc");
+          paint("landuse_hospital", "fill-color", "#ebe0d6");
+          paint("landuse_school", "fill-color", "#e7dfcf");
+          paint("water", "fill-color", "#c7d4d2");
+          paint("waterway_river", "line-color", "#b8c8c6");
+          paint("waterway_other", "line-color", "#c0cecc");
+          paint("building", "fill-color", "#e3d9c5");
+          paint("building", "fill-outline-color", "#c6b79f");
+
+          ["road_motorway", "bridge_motorway", "tunnel_motorway", "road_motorway_link", "bridge_motorway_link"].forEach(function(id) {
+            paint(id, "line-color", "#e3cda4");
+          });
+          ["road_trunk_primary", "bridge_trunk_primary", "tunnel_trunk_primary"].forEach(function(id) {
+            paint(id, "line-color", "#ead9b6");
+          });
+          ["road_secondary_tertiary", "bridge_secondary_tertiary", "tunnel_secondary_tertiary"].forEach(function(id) {
+            paint(id, "line-color", "#f4ebd8");
+          });
+          ["road_minor", "bridge_street", "tunnel_minor", "road_service_track", "road_link"].forEach(function(id) {
+            paint(id, "line-color", "#f9f4e9");
+          });
+          ["road_motorway_casing", "road_trunk_primary_casing", "road_secondary_tertiary_casing", "road_minor_casing",
+           "bridge_motorway_casing", "bridge_trunk_primary_casing", "bridge_secondary_tertiary_casing", "bridge_street_casing"].forEach(function(id) {
+            paint(id, "line-color", "#c4b49a");
+          });
+          ["highway-name-path", "highway-name-minor", "highway-name-major"].forEach(function(id) {
+            paint(id, "text-color", "#57493a");
+            paint(id, "text-halo-color", "#f3ede0");
+            paint(id, "text-halo-width", 1.5);
+          });
+          ["label_other", "label_village", "label_town", "label_city", "label_city_capital", "label_state",
+           "label_country_1", "label_country_2", "label_country_3"].forEach(function(id) {
+            paint(id, "text-color", "#46392c");
+            paint(id, "text-halo-color", "#f3ede0");
+          });
+          ["water_name_point_label", "water_name_line_label", "waterway_line_label"].forEach(function(id) {
+            paint(id, "text-color", "#5a6e70");
+            paint(id, "text-halo-color", "#dde6e4");
+          });
+        }
+        glMap.on("styledata", applyVintagePaperStyle);
         glMap.on("load", function() {
           if (fellBack) return;
+          applyVintagePaperStyle();
           baseTilesReady = true;
           if (vectorFallbackTimer !== null) {
             window.clearTimeout(vectorFallbackTimer);
