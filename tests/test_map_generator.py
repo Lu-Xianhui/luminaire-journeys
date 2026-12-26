@@ -283,9 +283,14 @@ def test_map_exposes_route_controls_only_when_routing_api_is_configured():
     assert 'function insertWaypointSmart(' in editable
     assert 'data-route-mode="walking"' in editable
     assert 'data-route-mode="cycling"' in editable
+    assert 'data-route-mode="transit"' in editable
     assert 'data-route-mode="driving"' in editable
     assert 'data-segment-mode="walking"' in editable
     assert 'data-segment-mode="cycling"' in editable
+    assert 'data-segment-mode="transit"' in editable
+    assert 'id="segment-plans"' in editable
+    assert 'map.createPane("routeStopPane")' in editable
+    assert "Transitous" in editable.split('id="route-privacy-note"', 1)[1].split("</p>", 1)[0]
     assert 'data-segment-mode="driving"' in editable
     assert "L.DomEvent.disableClickPropagation(routeToolbarEl)" in editable
     assert "polylineMidpointAndBearing" in editable

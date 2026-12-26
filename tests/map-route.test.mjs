@@ -26,7 +26,7 @@ function renderGeneratedMapHtml() {
         '))',
       ].join('\n'),
     ],
-    { cwd: rootDir, encoding: 'utf8' },
+    { cwd: rootDir, encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } },
   );
 }
 
@@ -53,6 +53,9 @@ function loadRouteHelpers() {
       clusterRadiusForZoom,
       segmentKeyOf,
       normaliseRoutePreferences,
+      selectTransitPlan,
+      describeTransitPlan,
+      transitDisplayLegs,
       requestedSegmentMode,
       segmentWaypointsOf,
       insertWaypointSmart,
@@ -269,7 +272,7 @@ test('computeParallelDisplayCoords separates overlapping forward/reverse corrido
 });
 
 test('routeSegmentColor provides distinct chronological light-to-deep progression per mode', () => {
-  for (const mode of ['straight', 'walking', 'cycling', 'driving']) {
+  for (const mode of ['straight', 'walking', 'cycling', 'transit', 'driving']) {
     const early = helpers.routeSegmentColor(mode, 0);
     const mid = helpers.routeSegmentColor(mode, 0.5);
     const late = helpers.routeSegmentColor(mode, 1);
@@ -281,4 +284,64 @@ test('routeSegmentColor provides distinct chronological light-to-deep progressio
   // 不同交通方式的色系起点不应撞色
   assert.notEqual(helpers.routeSegmentColor('walking', 0.5), helpers.routeSegmentColor('cycling', 0.5));
   assert.notEqual(helpers.routeSegmentColor('cycling', 0.5), helpers.routeSegmentColor('driving', 0.5));
+});
+
+test('transit preferences omit default and stale choices, while retaining road waypoints', () => {
+  const prefs = helpers.normaliseRoutePreferences({
+    default_mode: 'transit',
+    segments: { 'b-->c': 'walking', 'x-->y': 'driving', 'p-->q': 'transit' },
+    segment_waypoints: { 'a-->b': [[1, 2]], 'b-->c': [[3, 4]] },
+    segment_plans: {
+      'a-->b': 2, 'b-->c': 1, 'c-->d': 0, 'd-->e': -1, 'e-->f': 3,
+      'f-->g': '1', 'g-->h': true, 'h-->': 1, 'x-->y': 2, 'p-->q': 1,
+    },
+  });
+  assert.deepEqual(prefs, {
+    default_mode: 'transit', segments: { 'b-->c': 'walking', 'x-->y': 'driving' },
+    segment_waypoints: { 'b-->c': [[3, 4]] }, segment_plans: { 'a-->b': 2, 'p-->q': 1 },
+  });
+  assert.deepEqual(helpers.normaliseRoutePreferences({ default_mode: 'transit', segment_plans: { 'a-->b': 0 } }),
+    { default_mode: 'transit', segments: {} });
+  assert.equal(helpers.providerDisplayName('transitous'), 'Transitous');
+  assert.deepEqual([0, .5, 1].map(t => helpers.routeSegmentColor('transit', t)), ['#289678', '#146c56', '#0e473c']);
+});
+
+test('changing plans updates distances, transfer stations and totals without mutating cached choices', () => {
+  const plans = [
+    { lines: ['5A'], sub_legs: [{ kind:'bus', from_stop:'启德', to_stop:'尖沙咀' }],
+      points:[[1, 1], [2, 2]], transfers:0, walking_distance_m:0, distance_m:5400, duration_s:1460 },
+    { lines:['TML','KTL'], transfers:1, walking_distance_m:120, distance_m:4900, duration_s:960,
+      points:[[1, 1], [1.8, 1.6], [2, 2]],
+      sub_legs:[{kind:'walk'}, {kind:'subway',from_stop:'启德',to_stop:'何文田'},
+                {kind:'walk'}, {kind:'subway',from_stop:'何文田',to_stop:'油麻地'}] },
+  ];
+  const cached = { effective_mode:'transit', selected_plan:0, status:'ok', plans };
+  const chosen = helpers.selectTransitPlan(cached, 1);
+  assert.equal(cached.selected_plan, 0);
+  assert.deepEqual(chosen.points, plans[1].points);
+  assert.equal(helpers.selectTransitPlan(chosen, 2).selected_plan, 0);
+  assert.deepEqual(helpers.describeTransitPlan(plans[1]), {
+    type:'地铁', lines:'TML → KTL', stops:'启德 → 何文田 → 油麻地',
+    duration:'约 16 分钟', transfer:'换乘 1 次', distance:'4.90 公里', walking:'步行 120 米',
+  });
+  const summary = helpers.summarizeRouteSegments([{ requestedMode:'transit', result:chosen }]);
+  assert.equal(summary.transitCount, 1);
+  assert.equal(summary.totalDistanceM, 4900);
+  assert.equal(summary.totalDurationS, 960);
+});
+
+test('transit interchange stays on the rendered parallel lane after line densification', () => {
+  const a = [0, 0], b = [0, 64], c = [0, 168];
+  const refs = [];
+  const [lane] = helpers.computeParallelDisplayCoords([
+    {index:0, requestedMode:'transit', coords:[a,b,c]}, {index:1, coords:[c,b,a]},
+  ], p => ({x:p[1],y:p[0]}), p => [p.y,p.x], refs);
+  const result = {effective_mode:'transit', selected_plan:0, plans:[{
+    sub_legs:[{kind:'walk',points:[a,b]}, {kind:'rail',points:[b,c]}],
+  }]};
+  const [walk, ride] = helpers.transitDisplayLegs(result, lane, refs[0]);
+  assert.deepEqual(walk.coords.at(-1), ride.coords[0]);
+  assert.equal(ride.coords[0][1], 64);
+  assert.notEqual(ride.coords[0][0], 0);
+  assert.deepEqual([...walk.coords, ...ride.coords.slice(1)], lane);
 });

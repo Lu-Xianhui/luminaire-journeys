@@ -142,6 +142,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       --route-straight: #6b4c35;
       --route-walk: #be342b;
       --route-cycle: #b86214;
+      --route-transit: #146c56;
       --route-drive: #1b4d89;
       --shadow: 0 18px 48px rgba(39, 31, 22, .18);
       --font-journal: "Book Antiqua", "Palatino Linotype", "Garamond", "FangSong", "STFangsong", "Kaiti SC", "KaiTi", serif;
@@ -721,7 +722,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       z-index: 706;
       left: 20px;
       bottom: 22px;
-      max-width: min(480px, calc(100% - 40px));
+      width: min(540px, calc(100% - 40px));
+      max-height: calc(100% - 36px);
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -731,6 +733,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .route-toolbar {
       position: relative;
       pointer-events: auto;
+      flex: none;
       max-width: 100%;
       padding: 8px 11px;
       border: 1px solid rgba(91, 75, 58, .24);
@@ -755,6 +758,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     .route-mode-group {
       display: inline-flex;
+      min-width: 0;
       padding: 2px;
       border: 1px solid rgba(91, 75, 58, .22);
       border-radius: 4px;
@@ -765,7 +769,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       align-items: center;
       gap: 6px;
       min-height: 27px;
-      padding: 3px 10px;
+      padding: 3px clamp(5px, .8vw, 10px);
       border: 0;
       border-radius: 3px;
       color: var(--ink);
@@ -786,6 +790,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     .route-swatch.is-walk { border-top: 2.5px dashed var(--route-walk); }
     .route-swatch.is-cycle { border-top: 2.5px dotted var(--route-cycle); }
+    .route-swatch.is-transit { border-top: 4px double var(--route-transit); }
     .route-swatch.is-drive { border-top: 3px solid var(--route-drive); }
     .route-btn:not([aria-pressed="true"]):hover {
       background: rgba(255, 253, 248, .88);
@@ -811,6 +816,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .route-btn[data-segment-mode="cycling"][aria-pressed="true"] {
       background: #c26916;
       box-shadow: 0 2px 8px rgba(184, 98, 20, .34), inset 0 1px rgba(255, 255, 255, .25);
+    }
+    .route-btn[data-route-mode="transit"][aria-pressed="true"],
+    .route-btn[data-segment-mode="transit"][aria-pressed="true"] {
+      background: var(--route-transit);
+      box-shadow: 0 2px 6px rgba(20, 108, 86, .22), inset 0 1px rgba(255, 255, 255, .25);
     }
     .route-btn[data-route-mode="driving"][aria-pressed="true"],
     .route-btn[data-segment-mode="driving"][aria-pressed="true"] {
@@ -870,7 +880,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .segment-popover {
       position: relative;
       pointer-events: auto;
-      width: min(390px, 100%);
+      width: min(448px, 100%);
+      min-height: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: #b3ad98 transparent;
       padding: 12px 13px;
       border: 1px solid rgba(91, 75, 58, .28);
       border-radius: 6px;
@@ -1021,6 +1036,85 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       line-height: 1.55;
     }
     .segment-popover-detail.is-warn { color: var(--vermilion); }
+    .transit-plans { display: grid; gap: 6px; margin-top: 8px; }
+    .transit-plans[hidden] { display: none; }
+    .transit-plan {
+      display: grid;
+      grid-template-columns: 55px minmax(0, 1fr);
+      align-items: stretch;
+      width: 100%;
+      min-width: 0;
+      padding: 0;
+      border: 1px solid #cfc6b2;
+      border-radius: 3px;
+      background: #fffdf7;
+      color: var(--ink);
+      text-align: left;
+      font-family: var(--font-journal);
+      cursor: pointer;
+      transition: border-color .16s, background .16s;
+    }
+    .transit-plan:hover, .transit-plan:focus-visible { border-color: var(--route-transit); }
+    .transit-plan:focus-visible { outline: 2px solid var(--route-transit); outline-offset: 1px; }
+    .transit-plan[aria-pressed="true"] { border-color: var(--route-transit); background: #edf3e9; }
+    .transit-stub {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      border-right: 1px dashed #b9b19d;
+      color: var(--pine);
+      font-size: 11px;
+      line-height: 1.3;
+    }
+    .transit-stub strong { font: 600 12px/1.4 var(--font-journal); }
+    .transit-plan[aria-pressed="true"] .transit-stub {
+      background: var(--route-transit);
+      color: white;
+      border-color: #f8f3e8;
+    }
+    .transit-itinerary {
+      min-width: 0;
+      padding: 7px 10px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      gap: 3px 7px;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+    .transit-lines { color: var(--route-transit); font-size: 14px; font-weight: 600; }
+    .transit-time { font-size: 12px; color: var(--pine); white-space: nowrap; }
+    .transit-stops, .transit-meta { grid-column: 1 / -1; font-size: 12px; }
+    .transit-meta { color: #6a6558; font-size: 11px; }
+    .transit-stop {
+      display: grid;
+      place-items: center;
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+    }
+    .transit-stop::before {
+      content: "";
+      display: block;
+      width: 10px;
+      height: 10px;
+      border: 2.5px solid var(--stop-ink, var(--route-transit));
+      background: white;
+      border-radius: 50%;
+      outline: 1.5px solid white;
+    }
+    .transit-stop:hover::before, .transit-stop:focus-visible::before { width: 13px; height: 13px; }
+    .leaflet-tooltip.transit-stop-tip {
+      max-width: min(320px, 74vw);
+      color: #164e41;
+      background: #fffdf6;
+      border-color: #92ad9c;
+      font: 13px/1.55 var(--font-journal);
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
     .segment-waypoint-bar {
       display: flex;
       align-items: center;
@@ -1162,7 +1256,20 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       .map-network-state { right:8px; bottom:8px; max-width:calc(100% - 16px); }
       .route-dock { left: 8px; bottom: 10px; max-width: calc(100% - 16px); gap: 7px; }
       .route-toolbar { padding: 7px 9px; }
-      .segment-popover { width: 100%; }
+      .segment-popover {
+        position: fixed;
+        left: 8px;
+        right: 8px;
+        bottom: 8px;
+        width: auto;
+        max-height: calc(42dvh - 14px);
+        padding: 9px 11px;
+      }
+      .route-toolbar-label { display: none; }
+      .route-btn { gap: 4px; padding-inline: 6px; min-height: 30px; }
+      .transit-itinerary { padding: 6px 8px; }
+      .transit-plan { grid-template-columns: 50px minmax(0, 1fr); }
+      .segment-popover-actions { position: sticky; bottom: -10px; padding-bottom: 6px; background: #f9f5ed; }
       body.editor-active .leaflet-control-container,
       body.editor-active .map-hint,
       body.editor-active .map-network-state,
@@ -1184,6 +1291,20 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       .route-toolbar { padding: 5px 8px; }
       .route-summary { display: none; }
       .segment-popover { padding: 9px 10px; }
+    }
+    @media (max-width: 470px), (min-width: 761px) and (max-width: 862px) {
+      .route-toolbar-row, .segment-popover-controls { gap: 4px; }
+      .route-mode-group { flex: 1; }
+      .route-btn { flex: 1; justify-content: center; gap: 3px; padding-inline: 3px; }
+      .route-swatch { width: 10px; }
+      .route-mini-btn { padding-inline: 5px; }
+      .route-toolbar { width: 100%; }
+      .route-toolbar-label { display: none; }
+    }
+    @media (max-width: 365px) {
+      .route-swatch { display: none; }
+      .route-btn { font-size: 11px; }
+      .transit-itinerary { column-gap: 4px; }
     }
     @media (max-width: 380px) {
       .editor-calligraphy { display: none; }
@@ -1236,11 +1357,13 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
               <button class="route-btn" type="button" data-segment-mode="straight" aria-pressed="true"><span class="route-swatch" aria-hidden="true"></span>直线</button>
               <button class="route-btn" type="button" data-segment-mode="walking" aria-pressed="false"><span class="route-swatch is-walk" aria-hidden="true"></span>步行</button>
               <button class="route-btn" type="button" data-segment-mode="cycling" aria-pressed="false"><span class="route-swatch is-cycle" aria-hidden="true"></span>骑行</button>
+              <button class="route-btn" type="button" data-segment-mode="transit" aria-pressed="false" title="公交、地铁与轮渡"><span class="route-swatch is-transit" aria-hidden="true"></span>公交</button>
               <button class="route-btn" type="button" data-segment-mode="driving" aria-pressed="false"><span class="route-swatch is-drive" aria-hidden="true"></span>驾车</button>
             </div>
             <button class="route-mini-btn" id="segment-retry" type="button" hidden>重试</button>
           </div>
           <p class="segment-popover-detail" id="segment-detail" role="status"></p>
+          <div class="transit-plans" id="segment-plans" role="group" aria-label="公交与地铁候选方案" hidden></div>
           <div class="segment-waypoint-bar" id="segment-waypoint-bar" hidden>
             <button class="route-mini-btn" id="segment-waypoint-toggle" type="button" aria-pressed="false">调整走法</button>
             <span class="segment-waypoint-count" id="segment-waypoint-count">按推荐路网规划</span>
@@ -1260,13 +1383,14 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
               <button class="route-btn" type="button" data-route-mode="straight" aria-pressed="true"><span class="route-swatch" aria-hidden="true"></span>直线</button>
               <button class="route-btn" type="button" data-route-mode="walking" aria-pressed="false"><span class="route-swatch is-walk" aria-hidden="true"></span>步行</button>
               <button class="route-btn" type="button" data-route-mode="cycling" aria-pressed="false"><span class="route-swatch is-cycle" aria-hidden="true"></span>骑行</button>
+              <button class="route-btn" type="button" data-route-mode="transit" aria-pressed="false" title="公交、地铁与轮渡"><span class="route-swatch is-transit" aria-hidden="true"></span>公交</button>
               <button class="route-btn" type="button" data-route-mode="driving" aria-pressed="false"><span class="route-swatch is-drive" aria-hidden="true"></span>驾车</button>
             </div>
             <button class="route-mini-btn danger" id="route-cancel" type="button" hidden>停止</button>
             <button class="route-mini-btn" id="route-info-toggle" type="button" aria-expanded="false" aria-controls="route-privacy-note">说明</button>
           </div>
           <p class="route-summary" id="route-summary" role="status"></p>
-          <p class="route-privacy-note" id="route-privacy-note" hidden>选择步行、骑行或驾车时，仅向地图路线服务（中国大陆优先高德地图，其余地区使用 OpenStreetMap OSRM）发送所选路段的起终点经纬度，规划结果自动缓存在本机。</p>
+          <p class="route-privacy-note" id="route-privacy-note" hidden>路线服务会收到路段起终点坐标，步行、骑行和驾车还会发送自设途经点。大陆优先高德，其他地区的道路使用 OSRM，公交优先 Transitous，港澳可回退到高德。Transitous 以当地次日上午 10 点的班次作参考。路线缓存在本机 30 天，切换候选只保存选择。</p>
         </div>
       </div>
       <div class="map-network-state" id="map-network-state" role="status">正在从 unpkg 加载地图组件，并从 OpenStreetMap 请求当前视野的在线瓦片……</div>
@@ -1314,7 +1438,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     let points = __POINTS_JSON__;
     const config = __CONFIG_JSON__;
     /* ROUTE_HELPERS_START */
-    const ROUTE_MODE_LABELS = { straight: "直线", walking: "步行", cycling: "骑行", driving: "驾车" };
+    const ROUTE_MODE_LABELS = { straight: "直线", walking: "步行", cycling: "骑行", transit: "公交", driving: "驾车" };
+    const TRANSIT_KINDS = { bus: "公交", subway: "地铁", rail: "铁路", tram: "电车", ferry: "轮渡", walk: "步行" };
     // 色卡 3：暖麦赭金 → 焦糖金棕 → 秋柿赤陶 → 沉朱砂红 → 古漆枣红（1 张至 60+ 张统一连续渐变）
     const PHOTO_SCALE_STOPS = [
       { t: 0.00, bg: [200, 146, 78], border: [124, 83, 33] },
@@ -1398,16 +1523,20 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     function segmentKeyOf(fromId, toId) {
       return String(fromId) + "-->" + String(toId);
     }
+    function supportsWaypoints(mode) {
+      return mode === "walking" || mode === "cycling" || mode === "driving";
+    }
     function normaliseRoutePreferences(raw) {
-      const valid = { straight: true, walking: true, cycling: true, driving: true };
-      const defaultMode = raw && typeof raw.default_mode === "string" && valid[raw.default_mode]
+      const valid = mode => typeof mode === "string" && Object.prototype.hasOwnProperty.call(ROUTE_MODE_LABELS, mode);
+      const validKey = key => key.length <= 128 && key.split("-->").length === 2 && key.split("-->").every(part => part.trim());
+      const defaultMode = raw && valid(raw.default_mode)
         ? raw.default_mode
         : "straight";
       const cleanSegments = {};
       const rawSegments = raw && raw.segments && typeof raw.segments === "object" ? raw.segments : {};
       Object.keys(rawSegments).forEach(function(key) {
         const mode = rawSegments[key];
-        if (typeof key === "string" && key.indexOf("-->") > 0 && valid[mode] && mode !== defaultMode) {
+        if (validKey(key) && valid(mode) && mode !== defaultMode) {
           cleanSegments[key] = mode;
         }
       });
@@ -1416,9 +1545,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         ? raw.segment_waypoints
         : {};
       Object.keys(rawWaypoints).forEach(function(key) {
-        if (typeof key !== "string" || key.indexOf("-->") <= 0) return;
+        if (!validKey(key)) return;
         const effectiveMode = Object.prototype.hasOwnProperty.call(cleanSegments, key) ? cleanSegments[key] : defaultMode;
-        if (effectiveMode === "straight") return;
+        if (!supportsWaypoints(effectiveMode)) return;
         const list = rawWaypoints[key];
         if (!Array.isArray(list)) return;
         const pts = [];
@@ -1434,6 +1563,16 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       });
       const out = { default_mode: defaultMode, segments: cleanSegments };
       if (Object.keys(cleanWaypoints).length > 0) out.segment_waypoints = cleanWaypoints;
+      const plans = {};
+      const rawPlans = raw && raw.segment_plans;
+      if (rawPlans && typeof rawPlans === "object") {
+        Object.keys(rawPlans).forEach(function(key) {
+          const index = rawPlans[key];
+          if (validKey(key) && requestedSegmentMode(key, out) === "transit"
+              && Number.isInteger(index) && index > 0 && index < 3) plans[key] = index;
+        });
+      }
+      if (Object.keys(plans).length) out.segment_plans = plans;
       return out;
     }
     function requestedSegmentMode(segKey, prefs) {
@@ -1447,6 +1586,48 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         return prefs.segment_waypoints[segKey].map(function(pair) { return [pair[0], pair[1]]; });
       }
       return [];
+    }
+    function selectTransitPlan(result, index) {
+      if (!result || result.effective_mode !== "transit" || !Array.isArray(result.plans)) return result;
+      const selected = Number.isInteger(index) && result.plans[index] ? index : 0;
+      const plan = result.plans[selected];
+      if (!plan) return result;
+      return Object.assign({}, result, {
+        selected_plan: selected, points: plan.points, distance_m: plan.distance_m, duration_s: plan.duration_s
+      });
+    }
+    function describeTransitPlan(plan) {
+      const rides = plan.sub_legs.filter(leg => leg.kind !== "walk");
+      const kinds = Array.from(new Set(rides.map(leg => TRANSIT_KINDS[leg.kind] || "公交")));
+      const stops = [];
+      rides.forEach(function(leg) {
+        for (const stop of [leg.from_stop, leg.to_stop]) {
+          if (stop && stops[stops.length - 1] !== stop) stops.push(stop);
+        }
+      });
+      return {
+        type: kinds.join(" / "),
+        lines: plan.lines.join(" → "),
+        stops: stops.join(" → "),
+        duration: formatDuration(plan.duration_s),
+        transfer: plan.transfers ? "换乘 " + plan.transfers + " 次" : "直达",
+        distance: formatDistance(plan.distance_m),
+        walking: plan.walking_distance_m > 0 ? "步行 " + formatDistance(plan.walking_distance_m) : ""
+      };
+    }
+    // The combined route keeps each leg boundary once. Use the same offsets for
+    // the painted legs, station dots, shared hit line and the selected overlay.
+    function transitDisplayLegs(result, displayCoords, vertexIndices) {
+      if (!result || result.effective_mode !== "transit" || !result.plans) return [];
+      const plan = result.plans[result.selected_plan];
+      if (!plan) return [];
+      const at = i => vertexIndices ? vertexIndices[i] : i;
+      let cursor = 0;
+      return plan.sub_legs.map(function(leg) {
+        const first = cursor;
+        cursor += leg.points.length - 1;
+        return { leg: leg, coords: displayCoords.slice(at(first), at(cursor) + 1) };
+      });
     }
     function insertWaypointSmart(fromPoint, toPoint, existingWaypoints, newLatLng) {
       const nextPt = [Number(Number(newLatLng.lat).toFixed(6)), Number(Number(newLatLng.lng).toFixed(6))];
@@ -1573,6 +1754,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     function providerDisplayName(provider) {
       if (provider === "amap") return "高德地图";
       if (provider === "osrm") return "OpenStreetMap 路线";
+      if (provider === "transitous") return "Transitous";
       return "直线连线";
     }
     function chunkArray(items, size) {
@@ -1582,7 +1764,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       return out;
     }
     function summarizeRouteSegments(segments) {
-      let walkingCount = 0, cyclingCount = 0, drivingCount = 0, straightCount = 0;
+      let walkingCount = 0, cyclingCount = 0, transitCount = 0, drivingCount = 0, straightCount = 0;
       let fallbackCount = 0, pendingCount = 0;
       let totalDistanceM = 0, totalDurationS = 0, hasDuration = false;
       const requestedModes = {};
@@ -1592,6 +1774,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const effective = result ? result.effective_mode : "straight";
         if (effective === "walking") walkingCount += 1;
         else if (effective === "cycling") cyclingCount += 1;
+        else if (effective === "transit") transitCount += 1;
         else if (effective === "driving") drivingCount += 1;
         else straightCount += 1;
         if (result && result.status === "fallback") fallbackCount += 1;
@@ -1607,6 +1790,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         totalSegments: segments.length,
         walkingCount: walkingCount,
         cyclingCount: cyclingCount,
+        transitCount: transitCount,
         drivingCount: drivingCount,
         straightCount: straightCount,
         fallbackCount: fallbackCount,
@@ -1633,6 +1817,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         { t: 0.00, rgb: [226, 146, 34] },
         { t: 0.50, rgb: [188, 98, 20] },
         { t: 1.00, rgb: [128, 60, 14] }
+      ],
+      transit: [
+        { t: 0.00, rgb: [40, 150, 120] },
+        { t: 0.50, rgb: [20, 108, 86] },
+        { t: 1.00, rgb: [14, 71, 60] }
       ],
       driving: [
         { t: 0.00, rgb: [48, 126, 214] },
@@ -1670,7 +1859,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         b + (255 - b) * k
       ]);
     }
-    function densifyProjectedPoints(projPts, maxStepPx, maxPoints) {
+    function densifyProjectedPoints(projPts, maxStepPx, maxPoints, vertexIndices) {
       if (!Array.isArray(projPts) || projPts.length < 2) return projPts || [];
       const out = [projPts[0]];
       const step = Math.max(8, maxStepPx || 24);
@@ -1685,11 +1874,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             out.push({ x: a.x + (b.x - a.x) * r, y: a.y + (b.y - a.y) * r });
           }
         }
+        if (vertexIndices) vertexIndices.push(out.length);
         out.push(b);
       }
       return out;
     }
-    function computeParallelDisplayCoords(segments, projectFn, unprojectFn) {
+    function computeParallelDisplayCoords(segments, projectFn, unprojectFn, displayIndices) {
       if (!Array.isArray(segments) || segments.length < 2) {
         return (segments || []).map(function(seg) { return seg.coords; });
       }
@@ -1699,7 +1889,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const TAPER_PX = 24;
       const projectedList = segments.map(function(seg) {
         const raw = (seg.coords || []).map(projectFn);
-        const pts = densifyProjectedPoints(raw, 24, 220);
+        const vertexIndices = displayIndices && seg.requestedMode === "transit" ? [0] : null;
+        const pts = densifyProjectedPoints(raw, 24, 220, vertexIndices);
         const tangents = new Array(pts.length);
         const cornerScale = new Array(pts.length).fill(1);
         const cumDist = new Array(pts.length);
@@ -1725,7 +1916,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             }
           }
         }
-        return { segIndex: seg.index, pts: pts, tangents: tangents, cornerScale: cornerScale, cumDist: cumDist, totalLen: cumDist[pts.length - 1] || 0 };
+        return { segIndex: seg.index, pts: pts, tangents: tangents, cornerScale: cornerScale, cumDist: cumDist, totalLen: cumDist[pts.length - 1] || 0, vertexIndices: vertexIndices };
       });
       const grid = new Map();
       projectedList.forEach(function(item) {
@@ -1811,6 +2002,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           }
         }
         if (!hasAnyOffset) return segments[sIdx].coords;
+        if (item.vertexIndices) displayIndices[sIdx] = item.vertexIndices;
         // 四轮局部平滑，使并线进入、弯道收敛与分岔自然柔顺且首尾严格归零贴合相签
         for (let pass = 0; pass < 4; pass += 1) {
           const nextOx = ox.slice(), nextOy = oy.slice();
@@ -2111,6 +2303,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     map.getPane("routeActivePane").style.pointerEvents = "none";
     map.createPane("routeHitPane");
     map.getPane("routeHitPane").style.zIndex = "418";
+    map.createPane("routeStopPane");
+    map.getPane("routeStopPane").style.zIndex = "625";
     map.createPane("routeArrowPane");
     map.getPane("routeArrowPane").style.zIndex = "420";
     map.getPane("routeArrowPane").style.pointerEvents = "none";
@@ -2652,6 +2846,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const highlightLayer = L.layerGroup().addTo(map);
     const routeLayer = L.layerGroup().addTo(map);
     const routeHitLayer = L.layerGroup().addTo(map);
+    const transitStopLayer = L.layerGroup().addTo(map);
     const waypointLayer = L.layerGroup().addTo(map);
     const endpointLayer = L.layerGroup().addTo(map);
     const arrowLayer = L.layerGroup();
@@ -2675,6 +2870,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     let routeProgressState = null;
     let routeNotice = "";
     let routeNoticeWarn = false;
+    const pendingPreferenceWrites = [];
+    let savingPreferences = null;
 
     const routeToolbarEl = document.getElementById("route-toolbar");
     const routeSummaryEl = document.getElementById("route-summary");
@@ -2688,6 +2885,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const segmentOverlapBarEl = document.getElementById("segment-overlap-bar");
     const segmentEndpointsEl = document.getElementById("segment-endpoints");
     const segmentDetailEl = document.getElementById("segment-detail");
+    const segmentPlansEl = document.getElementById("segment-plans");
     const segmentCloseBtn = document.getElementById("segment-close");
     const segmentRetryBtn = document.getElementById("segment-retry");
     const segmentConfirmBtn = document.getElementById("segment-confirm");
@@ -2699,6 +2897,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const segmentWaypointClearBtn = document.getElementById("segment-waypoint-clear");
     const segmentWaypointHelpEl = document.getElementById("segment-waypoint-help");
     let segmentConfirmTimer = null;
+    let segmentConfirmVersion = 0;
     L.DomEvent.disableClickPropagation(routeToolbarEl);
     L.DomEvent.disableScrollPropagation(routeToolbarEl);
     L.DomEvent.disableClickPropagation(segmentPopoverEl);
@@ -2864,11 +3063,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const first = route[index], second = route[index + 1];
         const key = segmentKeyOf(first.id, second.id);
         const requestedMode = config.routingEnabled ? requestedSegmentMode(key, routePreferences) : "straight";
-        const waypoints = (config.routingEnabled && requestedMode !== "straight")
+        const waypoints = (config.routingEnabled && supportsWaypoints(requestedMode))
           ? segmentWaypointsOf(key, routePreferences)
           : [];
         const cKey = routeCacheKey(key, requestedMode, first, second, waypoints);
         const straightDistanceM = haversineMeters(first, second);
+        const planIndex = (routePreferences.segment_plans || {})[key] || 0;
         const cachedResult = requestedMode === "straight"
           ? {
               segment_key: key,
@@ -2883,7 +3083,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
               needs_fetch: false,
               fallback_reason: ""
             }
-          : (routeCache.get(cKey) || null);
+          : selectTransitPlan(routeCache.get(cKey) || null, planIndex);
         const fallbackCoords = waypoints.length
           ? [[first.lat, first.lng]].concat(waypoints, [[second.lat, second.lng]])
           : [[first.lat, first.lng], [second.lat, second.lng]];
@@ -2898,6 +3098,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           to: second,
           color: config.routeColors[colorIndex % config.routeColors.length],
           requestedMode: requestedMode,
+          planIndex: planIndex,
           waypoints: waypoints,
           cacheKey: cKey,
           straightDistanceM: straightDistanceM,
@@ -2926,6 +3127,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           seg.routeColor = routeSegmentColor(bucketMode, t);
         });
       });
+      const displayIndices = [];
       if (segments.length >= 2 && map && typeof map.getZoom === "function") {
         const zoom = map.getZoom();
         const displayList = computeParallelDisplayCoords(
@@ -2934,12 +3136,18 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           function(pt) {
             const ll = map.unproject(L.point(pt.x, pt.y), zoom);
             return [ll.lat, ll.lng];
-          }
+          },
+          displayIndices
         );
         for (let i = 0; i < segments.length; i += 1) {
           segments[i].displayCoords = displayList[i] || segments[i].coords;
         }
       }
+      segments.forEach(function(seg) {
+        if (seg.requestedMode === "transit") {
+          seg.displayLegs = transitDisplayLegs(seg.result, seg.displayCoords, displayIndices[seg.index]);
+        }
+      });
       return segments;
     }
     function segmentLabelShort(point, fallbackIndex) {
@@ -2962,6 +3170,69 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       }
       return header + " · 直线 " + formatDistance(seg.straightDistanceM) + " · 点击切换";
     }
+    function drawTransitLines(seg, group, options, tone, active) {
+      for (const { leg, coords } of seg.displayLegs) {
+        const walk = leg.kind === "walk";
+        const rail = ["subway", "rail", "tram"].includes(leg.kind);
+        const ink = walk ? brightenHex(tone, .27) : tone;
+        const weight = (walk ? 2.8 : 5.4) + (active ? .9 : 0);
+        const line = Object.assign({}, options, { color: ink, weight: weight, opacity: .99 });
+        if (walk) line.dashArray = "4 6";
+        L.polyline(coords, Object.assign({}, line, {
+          color: active ? "#ffffff" : "#fffdf7", weight: weight + (active ? 4 : 2.8)
+        })).addTo(group);
+        L.polyline(coords, line).addTo(group);
+        if (rail) {
+          L.polyline(coords, Object.assign({}, options, {
+            color: "#ffffff", weight: active ? 2.1 : 1.7, lineCap: "butt", dashArray: "6 5", opacity: .96
+          })).addTo(group);
+        }
+      }
+    }
+    function drawTransitStops(seg, segments) {
+      const stops = [];
+      for (const { leg, coords } of seg.displayLegs) {
+        if (leg.kind === "walk") continue;
+        const endpoints = [
+          [coords[0], leg.from_stop, "上车"],
+          [coords[coords.length - 1], leg.to_stop, "下车"]
+        ];
+        for (const [coord, name, action] of endpoints) {
+          const label = action + " · " + (name || "站名未提供") + "（" + leg.line + "）";
+          const previous = stops[stops.length - 1];
+          const pixel = map.latLngToLayerPoint(coord);
+          if (previous && previous.name === name && pixel.distanceTo(previous.pixel) < 10) {
+            previous.labels.push(label);
+          } else {
+            stops.push({ coord: coord, name: name, pixel: pixel, labels: [label] });
+          }
+        }
+      }
+      for (const stop of stops) {
+        const tip = document.createElement("span");
+        tip.textContent = stop.labels.join("\n");
+        const marker = L.marker(stop.coord, {
+          pane: "routeStopPane", keyboard: true, riseOnHover: true, bubblingMouseEvents: false,
+          icon: L.divIcon({ className: "transit-stop", iconSize: [16, 16], iconAnchor: [8, 8] })
+        }).addTo(transitStopLayer);
+        marker.segmentKey = seg.key;
+        marker.routeTone = seg.routeColor;
+        marker.getElement().setAttribute("aria-label", tip.textContent);
+        marker.bindTooltip(tip, { direction: "auto", opacity: 1, className: "transit-stop-tip" });
+        marker.on("click", function(evt) {
+          L.DomEvent.stopPropagation(evt);
+          openSegmentPopover(seg.key, { overlapKeys: findOverlappingSegmentKeys(segments, evt.latlng, 18) });
+        });
+        marker.on("mouseover", function() {
+          hoveredSegmentKey = seg.key;
+          drawSegmentHighlight(segments);
+        });
+        marker.on("mouseout", function() {
+          if (hoveredSegmentKey === seg.key) hoveredSegmentKey = null;
+          drawSegmentHighlight(segments);
+        });
+      }
+    }
     function drawActiveSegment(seg, isSelected) {
       const res = seg.result;
       const effectiveMode = res ? res.effective_mode : "straight";
@@ -2969,7 +3240,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const activeTone = brightenHex(seg.routeColor || routeSegmentColor(effectiveMode, 0.45), isSelected ? 0.2 : 0.12);
       const opts = { pane: "routeActivePane", renderer: routeActiveRenderer, lineCap: "round", lineJoin: "round", interactive: false };
       // 克制的纸面墨线提亮：不加霓虹外发光，只保持细影+白边并沿原色阶提亮
-      if (effectiveMode === "driving") {
+      if (effectiveMode === "transit") {
+        drawTransitLines(seg, highlightLayer, opts, activeTone, true);
+      } else if (effectiveMode === "driving") {
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#161d26", weight: isSelected ? 12.8 : 12.2, opacity: isSelected ? .30 : .26 })).addTo(highlightLayer);
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 9.8 : 9.4, opacity: 1 })).addTo(highlightLayer);
         L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 6.0 : 5.6, opacity: 1 })).addTo(highlightLayer);
@@ -3006,9 +3279,14 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       highlightLayer.clearLayers();
       endpointLayer.clearLayers();
       const basePane = map.getPane("routeBasePane");
-      if (basePane) {
-        basePane.style.opacity = selectedSegmentKey ? "0.32" : (hoveredSegmentKey ? "0.78" : "1");
-      }
+      const faded = Boolean(selectedSegmentKey || hoveredSegmentKey);
+      if (basePane) basePane.style.opacity = faded ? "0.32" : "1";
+      transitStopLayer.eachLayer(function(marker) {
+        const active = marker.segmentKey === selectedSegmentKey || marker.segmentKey === hoveredSegmentKey;
+        marker.setOpacity(faded && !active ? .32 : 1);
+        const el = marker.getElement();
+        el.style.setProperty("--stop-ink", active ? brightenHex(marker.routeTone, .14) : marker.routeTone);
+      });
       let hoveredSeg = null;
       let selectedSeg = null;
       segments.forEach(function(seg) {
@@ -3107,7 +3385,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         routeSummaryEl.textContent = routeNotice;
         return;
       }
-      if (summary.walkingCount === 0 && summary.cyclingCount === 0 && summary.drivingCount === 0 && summary.fallbackCount === 0) {
+      if (summary.walkingCount === 0 && summary.cyclingCount === 0 && summary.transitCount === 0 && summary.drivingCount === 0 && summary.fallbackCount === 0) {
         routeSummaryEl.textContent = "共 " + summary.totalSegments + " 段连线 · 点击任意路段可单独切换";
         return;
       }
@@ -3116,6 +3394,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const modeCounts = [];
         if (summary.walkingCount) modeCounts.push(summary.walkingCount + " 段步行");
         if (summary.cyclingCount) modeCounts.push(summary.cyclingCount + " 段骑行");
+        if (summary.transitCount) modeCounts.push(summary.transitCount + " 段公交");
         if (summary.drivingCount) modeCounts.push(summary.drivingCount + " 段驾车");
         if (summary.straightCount) modeCounts.push(summary.straightCount + " 段直线");
         parts.push("混合路线：" + modeCounts.join(" / "));
@@ -3127,6 +3406,69 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       if (totalDur) parts.push(totalDur);
       if (summary.fallbackCount > 0) parts.push(summary.fallbackCount + " 段保持直线");
       routeSummaryEl.textContent = parts.join(" · ");
+    }
+    function chooseTransitPlan(key, index) {
+      const seg = buildSegments().find(item => item.key === key);
+      if (selectedSegmentKey !== key || !seg || seg.requestedMode !== "transit") return;
+      if (!seg.result || !seg.result.plans || !seg.result.plans[index]) return;
+      if (seg.planIndex === index) return;
+      resetSegmentConfirmState();
+      const plans = Object.assign({}, routePreferences.segment_plans, { [key]: index });
+      routePreferences = normaliseRoutePreferences(Object.assign({}, routePreferences, { segment_plans: plans }));
+      routeNotice = "";
+      routeNoticeWarn = false;
+      // The browser already holds all the alternatives. Only the index needs saving.
+      renderRoute();
+      saveRoutePreferences({ segment_plans: { [key]: index } });
+    }
+    function transitCardSpan(className, text) {
+      const span = document.createElement("span");
+      span.className = className;
+      span.textContent = text;
+      return span;
+    }
+    function refreshTransitPlans(seg) {
+      const result = seg.result;
+      const plans = result && result.effective_mode === "transit" ? result.plans : null;
+      segmentPlansEl.hidden = !plans || !plans.length;
+      if (segmentPlansEl.hidden) {
+        segmentPlansEl.replaceChildren();
+        segmentPlansEl.renderedPlans = null;
+        return;
+      }
+      // Keep focused cards and scroll position across selections, zoom and batch refreshes.
+      if (segmentPlansEl.renderedPlans !== plans || segmentPlansEl.dataset.segment !== seg.key) {
+        segmentPlansEl.replaceChildren();
+        segmentPlansEl.dataset.segment = seg.key;
+        segmentPlansEl.renderedPlans = plans;
+        plans.forEach(function(plan, index) {
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "transit-plan";
+          card.dataset.planIndex = String(index);
+          const view = describeTransitPlan(plan);
+          const stub = transitCardSpan("transit-stub", "");
+          const number = document.createElement("strong");
+          number.textContent = "方案 " + (index + 1);
+          stub.append(number, transitCardSpan("transit-kind", view.type));
+          const itinerary = transitCardSpan("transit-itinerary", "");
+          itinerary.append(
+            transitCardSpan("transit-lines", view.lines),
+            transitCardSpan("transit-time", view.duration),
+            transitCardSpan("transit-stops", view.stops),
+            transitCardSpan("transit-meta", [view.transfer, view.distance, view.walking].filter(Boolean).join(" · "))
+          );
+          card.append(stub, itinerary);
+          card.addEventListener("click", function(evt) {
+            L.DomEvent.stopPropagation(evt);
+            chooseTransitPlan(seg.key, index);
+          });
+          segmentPlansEl.appendChild(card);
+        });
+      }
+      Array.from(segmentPlansEl.children).forEach(function(card, index) {
+        card.setAttribute("aria-pressed", String(index === result.selected_plan));
+      });
     }
     function refreshSegmentPopover(segments) {
       if (!config.routingEnabled || !selectedSegmentKey) {
@@ -3196,10 +3538,15 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       segmentDetailEl.className = "segment-popover-detail";
       segmentRetryBtn.hidden = true;
       const res = seg.result;
+      refreshTransitPlans(seg);
       if (seg.requestedMode === "straight") {
         segmentDetailEl.textContent = "直线连线 · 直线距离 " + formatDistance(seg.straightDistanceM);
       } else if (!res || res.status === "uncached") {
         segmentDetailEl.textContent = "正在请求" + ROUTE_MODE_LABELS[seg.requestedMode] + "路线……";
+      } else if (res.status === "ok" && res.effective_mode === "transit") {
+        const source = providerDisplayName(res.provider);
+        const overview = res.plans.length > 1 ? "选择乘坐过的线路" : "找到 1 条可用线路";
+        segmentDetailEl.textContent = overview + " · " + source + (res.cached ? " · 已缓存" : "");
       } else if (res.status === "ok") {
         const meta = [
           ROUTE_MODE_LABELS[res.effective_mode] + "路线",
@@ -3219,7 +3566,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           segmentRetryBtn.hidden = false;
         }
       }
-      const canEditWaypoints = config.editable && seg.requestedMode !== "straight";
+      const canEditWaypoints = config.editable && supportsWaypoints(seg.requestedMode);
       if (!canEditWaypoints && waypointEditMode) setWaypointEditMode(false);
       segmentWaypointBarEl.hidden = !canEditWaypoints;
       if (canEditWaypoints) {
@@ -3253,7 +3600,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       waypointLayer.clearLayers();
       if (!config.routingEnabled || !selectedSegmentKey) return;
       const seg = segments.find(function(item) { return item.key === selectedSegmentKey; });
-      if (!seg || seg.requestedMode === "straight" || !seg.waypoints || !seg.waypoints.length) return;
+      if (!seg || !supportsWaypoints(seg.requestedMode) || !seg.waypoints.length) return;
       const accent = waypointAccentForMode(seg.requestedMode);
       seg.waypoints.forEach(function(pair, wpIdx) {
         const marker = L.marker([pair[0], pair[1]], {
@@ -3295,6 +3642,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     function updateSegmentWaypoints(segKey, nextWaypoints) {
       if (!config.routingEnabled || !segKey) return;
+      if (!supportsWaypoints(requestedSegmentMode(segKey, routePreferences))) return;
+      resetSegmentConfirmState();
       const cleanList = Array.isArray(nextWaypoints)
         ? nextWaypoints.slice(0, 50).map(function(pair) {
             return [Number(Number(pair[0]).toFixed(6)), Number(Number(pair[1]).toFixed(6))];
@@ -3303,11 +3652,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const nextMap = Object.assign({}, routePreferences.segment_waypoints || {});
       if (cleanList.length) nextMap[segKey] = cleanList;
       else delete nextMap[segKey];
-      routePreferences = normaliseRoutePreferences({
-        default_mode: routePreferences.default_mode,
-        segments: routePreferences.segments,
-        segment_waypoints: nextMap
-      });
+      routePreferences = normaliseRoutePreferences(Object.assign({}, routePreferences, { segment_waypoints: nextMap }));
       routeNotice = "";
       routeNoticeWarn = false;
       saveRoutePreferences({ segment_waypoints: { [segKey]: cleanList } });
@@ -3321,7 +3666,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     function addWaypointToSelectedSegment(latlng) {
       if (!selectedSegmentKey || !latlng) return;
       const seg = buildSegments().find(function(item) { return item.key === selectedSegmentKey; });
-      if (!seg || seg.requestedMode === "straight") return;
+      if (!seg || !supportsWaypoints(seg.requestedMode)) return;
       if (seg.waypoints.length >= 50) {
         routeNotice = "单段最多支持 50 个隐藏途经点";
         routeNoticeWarn = true;
@@ -3332,6 +3677,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       updateSegmentWaypoints(seg.key, nextList);
     }
     function resetSegmentConfirmState() {
+      segmentConfirmVersion += 1;
       if (segmentConfirmTimer !== null) {
         window.clearTimeout(segmentConfirmTimer);
         segmentConfirmTimer = null;
@@ -3383,17 +3729,15 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       drawSegmentHighlight(segments);
       renderSegmentWaypoints(segments);
     }
-    function confirmSegmentPopover() {
+    async function confirmSegmentPopover() {
       if (!selectedSegmentKey) return;
       setWaypointEditMode(false);
-      if (routeNoticeWarn) {
-        const current = buildSegments().find(function(seg) { return seg.key === selectedSegmentKey; });
-        if (current) {
-          saveRoutePreferences({
-            segments: { [current.key]: current.requestedMode },
-            segment_waypoints: { [current.key]: current.waypoints || [] }
-          });
-        }
+      const version = ++segmentConfirmVersion;
+      const saved = await saveRoutePreferences();
+      if (version !== segmentConfirmVersion) return;
+      if (!saved) {
+        segmentSaveHintEl.textContent = "保存失败，请再次确认以重试";
+        return;
       }
       if (segmentConfirmBtn) {
         segmentConfirmBtn.classList.add("is-confirmed");
@@ -3412,6 +3756,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     function renderRoute() {
       routeLayer.clearLayers();
       routeHitLayer.clearLayers();
+      transitStopLayer.clearLayers();
       highlightLayer.clearLayers();
       arrowLayer.clearLayers();
       const segments = buildSegments();
@@ -3433,7 +3778,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const effectiveMode = res ? res.effective_mode : "straight";
         const lineCoords = seg.displayCoords || seg.coords;
         const segTone = seg.routeColor || seg.color;
-        if (effectiveMode === "walking") {
+        if (effectiveMode === "transit") {
+          hasRoadRoute = true;
+          drawTransitLines(seg, routeLayer, baseOpts, segTone, false);
+          drawTransitStops(seg, segments);
+        } else if (effectiveMode === "walking") {
           hasRoadRoute = true;
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#1d1815", weight: 11.0, opacity: .24 })).addTo(routeLayer);
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 8.2, opacity: .96 })).addTo(routeLayer);
@@ -3518,21 +3867,40 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       }
       renderRoute();
     }
-    async function saveRoutePreferences(payload) {
-      if (!config.routingEnabled) return;
+    function saveRoutePreferences(payload) {
+      if (!config.routingEnabled) return Promise.resolve(false);
+      if (payload) pendingPreferenceWrites.push(payload);
+      if (!pendingPreferenceWrites.length) return Promise.resolve(true);
+      if (!savingPreferences) {
+        savingPreferences = flushRoutePreferences().finally(function() { savingPreferences = null; });
+      }
+      return savingPreferences;
+    }
+    async function flushRoutePreferences() {
+      // Send mode and plan PATCHes in order. If one fails, retry it before later choices.
       try {
-        const response = await fetch(config.routePreferencesApi, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(Object.assign({ source: config.source }, payload))
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "保存路线偏好失败");
+        while (pendingPreferenceWrites.length) {
+          const response = await fetch(config.routePreferencesApi, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(Object.assign({ source: config.source }, pendingPreferenceWrites[0]))
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "保存路线偏好失败");
+          pendingPreferenceWrites.shift();
+        }
+        if (routeNotice.startsWith("路线偏好保存失败")) {
+          routeNotice = "";
+          routeNoticeWarn = false;
+          updateRouteToolbar(buildSegments());
+        }
         window.parent.postMessage({ type: "luminaire:journey-changed" }, window.location.origin);
+        return true;
       } catch (error) {
         routeNotice = "路线偏好保存失败：" + error.message;
         routeNoticeWarn = true;
         updateRouteToolbar(buildSegments());
+        return false;
       }
     }
     async function resolveSegmentsAsync(segmentsToResolve, options) {
@@ -3562,6 +3930,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             cache_only: cacheOnly,
             segments: chunk.map(function(seg) {
               const item = { from_id: seg.from.id, to_id: seg.to.id, mode: seg.requestedMode };
+              if (seg.requestedMode === "transit") item.plan_index = seg.planIndex;
               if (seg.waypoints && seg.waypoints.length) item.waypoints = seg.waypoints;
               return item;
             })
@@ -3619,6 +3988,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     function setGlobalRouteMode(mode) {
       if (!config.routingEnabled) return;
+      resetSegmentConfirmState();
       routeJobId += 1;
       if (activeRouteAbort) {
         activeRouteAbort.abort();
@@ -3627,7 +3997,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       routeProgressState = null;
       routeNotice = "";
       routeNoticeWarn = false;
-      const preservedWaypoints = mode === "straight" ? {} : (routePreferences.segment_waypoints || {});
+      const preservedWaypoints = supportsWaypoints(mode) ? routePreferences.segment_waypoints : {};
       routePreferences = normaliseRoutePreferences({
         default_mode: mode,
         segments: {},
@@ -3642,16 +4012,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     function setSingleSegmentMode(segKey, mode, forceRetry) {
       if (!config.routingEnabled || !segKey) return;
+      resetSegmentConfirmState();
       const nextSegments = Object.assign({}, routePreferences.segments);
       if (mode === routePreferences.default_mode) delete nextSegments[segKey];
       else nextSegments[segKey] = mode;
-      const nextWaypoints = Object.assign({}, routePreferences.segment_waypoints || {});
-      if (mode === "straight") delete nextWaypoints[segKey];
-      routePreferences = normaliseRoutePreferences({
-        default_mode: routePreferences.default_mode,
-        segments: nextSegments,
-        segment_waypoints: nextWaypoints
-      });
+      routePreferences = normaliseRoutePreferences(Object.assign({}, routePreferences, { segments: nextSegments }));
       routeNotice = "";
       routeNoticeWarn = false;
       if (forceRetry) {
