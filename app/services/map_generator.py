@@ -177,19 +177,37 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     button, textarea, input { font: inherit; }
     .shell { display: grid; grid-template-columns: minmax(0, 1fr) 356px; height: 100%; }
-    #map { position: relative; min-width: 0; height: 100%; background: #d9d5ca; }
+    #map { position: relative; min-width: 0; height: 100%; background: #f2ede3; }
     #map::after {
       content: "";
       position: absolute;
       inset: 0;
       z-index: 400;
       pointer-events: none;
-      box-shadow: inset -12px 0 28px rgba(50, 39, 27, .08);
+      box-shadow: inset -12px 0 26px rgba(50, 39, 27, .07);
     }
-    .leaflet-tile { filter: grayscale(.14) saturate(.66) sepia(.05); transition: filter .35s ease; }
-    body.has-active-route .leaflet-tile { filter: grayscale(.24) saturate(.54) sepia(.07); }
+    .map-paper-grain {
+      position: absolute;
+      inset: 0;
+      z-index: 401;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      mix-blend-mode: multiply;
+      opacity: .16;
+    }
+    .map-folio-frame {
+      position: absolute;
+      inset: 8px;
+      z-index: 402;
+      pointer-events: none;
+      border: 1px solid rgba(94, 72, 46, .2);
+    }
+    .leaflet-top.leaflet-left { top: 10px; left: 10px; }
+    .leaflet-tile { filter: grayscale(.16) saturate(.62) sepia(.12); transition: filter .35s ease; }
+    body.has-active-route .leaflet-tile { filter: grayscale(.24) saturate(.52) sepia(.14); }
     .maplibregl-canvas { transition: filter .35s ease; }
-    body.has-active-route .maplibregl-canvas { filter: saturate(.9); }
+    body.has-active-route .maplibregl-canvas { filter: saturate(.92); }
     .leaflet-control-zoom a {
       color: var(--ink) !important;
       background: rgba(246, 241, 231, .92) !important;
@@ -614,9 +632,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .route-dock {
       position: absolute;
       z-index: 706;
-      left: 14px;
-      bottom: 18px;
-      max-width: min(410px, calc(100% - 28px));
+      left: 20px;
+      bottom: 22px;
+      max-width: min(410px, calc(100% - 40px));
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -825,6 +843,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       .editor.open .editor-stack-sheet.back-left { transform: translate3d(-4px,4px,0) rotate(-1deg) scale(.988); }
       .editor.open .editor-stack-sheet.back-right { transform: translate3d(4px,6px,0) rotate(.8deg) scale(.984); }
       .map-hint { top: 8px; }
+      .map-folio-frame { inset: 5px; }
+      .leaflet-top.leaflet-left { top: 4px; left: 4px; }
       .map-network-state { right:8px; bottom:8px; max-width:calc(100% - 16px); }
       .route-dock { left: 8px; bottom: 10px; max-width: calc(100% - 16px); gap: 7px; }
       .route-toolbar { padding: 7px 9px; }
@@ -865,6 +885,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       .sidebar::before { display: none; }
     }
     @media (forced-colors: active) {
+      .map-paper-grain, .map-folio-frame { display: none; }
       .editor-stack-sheet, .editor-mark { display: none; }
       .editor-paper { color: CanvasText; background: Canvas; border: 2px solid CanvasText; box-shadow: none; }
       .marker-pin.photo, .marker-pin.manual, .cluster-mark {
@@ -881,6 +902,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
 <body>
   <div class="shell">
     <div id="map" aria-label="旅程地图">
+      <canvas class="map-paper-grain" id="map-paper-grain" aria-hidden="true"></canvas>
+      <div class="map-folio-frame" aria-hidden="true"></div>
       <div class="map-hint" id="map-hint">拍立得相签为单张照片 · 邮戳圆章由浅至深代表照片数量 · 点击空白处写手记</div>
       <div class="route-dock" id="route-dock">
         <div class="segment-popover" id="segment-popover" role="dialog" aria-label="单段路线设置" hidden>
@@ -1526,6 +1549,69 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       });
       baseTiles.addTo(map);
     }
+    function renderPaperGrain() {
+      const grainCanvas = document.getElementById("map-paper-grain");
+      if (!grainCanvas || !grainCanvas.getContext) return;
+      const rect = grainCanvas.getBoundingClientRect();
+      const width = Math.max(1, Math.round(rect.width));
+      const height = Math.max(1, Math.round(rect.height));
+      if (grainCanvas.width === width && grainCanvas.height === height) return;
+      grainCanvas.width = width;
+      grainCanvas.height = height;
+      const ctx = grainCanvas.getContext("2d");
+      if (!ctx) return;
+
+      // 在小瓦片上绘制可无缝平铺的手工和纸长纤维与微颗粒肌理（纯 Canvas 2D 程序化纹理）
+      const tile = document.createElement("canvas");
+      const tileSize = 180;
+      tile.width = tileSize;
+      tile.height = tileSize;
+      const tctx = tile.getContext("2d");
+      if (!tctx) return;
+      tctx.fillStyle = "#fbf7ed";
+      tctx.fillRect(0, 0, tileSize, tileSize);
+
+      let seed = 20261226;
+      function rand() {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      }
+      // 柔和纸浆云纹斑驳
+      for (let i = 0; i < 420; i += 1) {
+        const x = rand() * tileSize;
+        const y = rand() * tileSize;
+        const r = 0.6 + rand() * 1.4;
+        const warm = rand() > 0.35;
+        tctx.fillStyle = warm ? "rgba(132, 102, 64, .065)" : "rgba(86, 68, 46, .048)";
+        tctx.fillRect(x, y, r, r);
+      }
+      // 手工抄纸桑皮长纤维细丝（横斜交织）
+      tctx.lineCap = "round";
+      for (let i = 0; i < 34; i += 1) {
+        const x0 = rand() * tileSize;
+        const y0 = rand() * tileSize;
+        const len = 10 + rand() * 24;
+        const angle = (rand() - 0.5) * 0.9 + (i % 3 === 0 ? Math.PI / 2 : 0);
+        const cx = x0 + Math.cos(angle) * len * 0.5 + (rand() - 0.5) * 4;
+        const cy = y0 + Math.sin(angle) * len * 0.5 + (rand() - 0.5) * 4;
+        const x1 = x0 + Math.cos(angle) * len;
+        const y1 = y0 + Math.sin(angle) * len;
+        tctx.strokeStyle = i % 2 === 0 ? "rgba(138, 104, 62, .08)" : "rgba(96, 74, 48, .055)";
+        tctx.lineWidth = 0.55 + rand() * 0.45;
+        tctx.beginPath();
+        tctx.moveTo(x0, y0);
+        tctx.quadraticCurveTo(cx, cy, x1, y1);
+        tctx.stroke();
+      }
+      const pattern = ctx.createPattern(tile, "repeat");
+      if (pattern) {
+        ctx.fillStyle = pattern;
+        ctx.fillRect(0, 0, width, height);
+      }
+    }
+    renderPaperGrain();
+    window.addEventListener("resize", renderPaperGrain);
+
     function mountVectorBasemap() {
       if (!window.maplibregl || typeof L.maplibreGL !== "function" || !canUseWebGL()) {
         mountBaseTiles(0);
@@ -1541,7 +1627,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       try {
         vectorLayer = L.maplibreGL({
           style: "https://tiles.openfreemap.org/styles/liberty",
-          localIdeographFontFamily: '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Hiragino Sans", sans-serif',
+          localIdeographFontFamily: '"Noto Serif SC", "Songti SC", "STSong", "SimSun", "PMingLiU", serif',
           attribution: "&copy; OpenFreeMap &copy; OpenMapTiles &copy; OpenStreetMap contributors",
           interactive: false
         }).addTo(map);
@@ -1557,58 +1643,114 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           function layout(id, prop, val) {
             if (glMap.getLayer(id)) glMap.setLayoutProperty(id, prop, val);
           }
+          // 1. 仅隐藏 3D 建筑挤出；完整保留商业/餐馆/地标/车站，柔和协调入复古纸面
           layout("building-3d", "visibility", "none");
-          layout("poi_r1", "visibility", "none");
-          layout("poi_r7", "visibility", "none");
-          paint("poi_r20", "icon-opacity", 0.35);
-          paint("poi_r20", "text-color", "#5a4a3a");
-          paint("poi_r20", "text-halo-color", "#f2ecdf");
-          paint("poi_transit", "icon-opacity", 0.42);
-          paint("poi_transit", "text-color", "#46524b");
-          paint("poi_transit", "text-halo-color", "#f2ecdf");
+          ["poi_r1", "poi_r7"].forEach(function(id) {
+            paint(id, "icon-opacity", 0.72);
+            paint(id, "text-color", "#55483b");
+            paint(id, "text-halo-color", "#fbf8f1");
+            paint(id, "text-halo-width", 1.5);
+          });
+          paint("poi_r20", "icon-opacity", 0.8);
+          paint("poi_r20", "text-color", "#3e3328");
+          paint("poi_r20", "text-halo-color", "#fbf8f1");
+          paint("poi_r20", "text-halo-width", 1.6);
+          paint("poi_transit", "icon-opacity", 0.84);
+          paint("poi_transit", "text-color", "#2f4742");
+          paint("poi_transit", "text-halo-color", "#fbf8f1");
+          paint("poi_transit", "text-halo-width", 1.6);
 
-          paint("background", "background-color", "#efe8d8");
-          paint("landuse_residential", "fill-color", "#eae1cf");
-          paint("landcover_wood", "fill-color", "#d8dfcb");
-          paint("landcover_grass", "fill-color", "#dde4d1");
-          paint("park", "fill-color", "#d8e0cc");
-          paint("landuse_hospital", "fill-color", "#ebe0d6");
-          paint("landuse_school", "fill-color", "#e7dfcf");
-          paint("water", "fill-color", "#c7d4d2");
-          paint("waterway_river", "line-color", "#b8c8c6");
-          paint("waterway_other", "line-color", "#c0cecc");
-          paint("building", "fill-color", "#e3d9c5");
-          paint("building", "fill-outline-color", "#c6b79f");
+          // 2. 明亮通透的浅宣纸基底，保留水系、绿地、建筑与道路之间清晰自然的对比层次
+          paint("background", "background-color", "#f5f0e6");
+          paint("landuse_residential", "fill-color", "#efe9dd");
+          paint("landcover_wood", "fill-color", "#a9ca92");
+          paint("landcover_wood", "fill-opacity", 0.75);
+          paint("landcover_grass", "fill-color", "#bed8a5");
+          paint("landcover_grass", "fill-opacity", 0.68);
+          paint("park", "fill-color", "#b5d39d");
+          paint("park", "fill-opacity", 0.75);
+          paint("park", "fill-outline-color", "#6e9158");
+          paint("park_outline", "line-color", "#6a8f54");
+          paint("landuse_hospital", "fill-color", "#f0dcd4");
+          paint("landuse_school", "fill-color", "#eadec7");
+          paint("landcover_sand", "fill-color", "#f0e3c6");
+          paint("water", "fill-color", "#b6d6df");
+          paint("waterway_river", "line-color", "#92bbc8");
+          paint("waterway_other", "line-color", "#a1c6d2");
+          if (!glMap.getLayer("vintage_water_shoreline") && glMap.getLayer("water")) {
+            try {
+              glMap.addLayer({
+                id: "vintage_water_shoreline",
+                type: "line",
+                source: "openmaptiles",
+                "source-layer": "water",
+                paint: {
+                  "line-color": "#7fa5b2",
+                  "line-width": 1.1,
+                  "line-opacity": 0.68
+                }
+              }, "waterway_line_label");
+            } catch (_err) {}
+          }
+          // 建筑块与亮白街道拉开清晰反差
+          paint("building", "fill-color", "#e3dacb");
+          paint("building", "fill-outline-color", "#bdb09a");
 
+          // 3. 道路保留明确主次色阶对比（快速路柔和琥珀 / 主干道浅金 / 支路清亮白）
           ["road_motorway", "bridge_motorway", "tunnel_motorway", "road_motorway_link", "bridge_motorway_link"].forEach(function(id) {
-            paint(id, "line-color", "#e3cda4");
+            paint(id, "line-color", "#eab972");
           });
           ["road_trunk_primary", "bridge_trunk_primary", "tunnel_trunk_primary"].forEach(function(id) {
-            paint(id, "line-color", "#ead9b6");
+            paint(id, "line-color", "#f4d898");
           });
           ["road_secondary_tertiary", "bridge_secondary_tertiary", "tunnel_secondary_tertiary"].forEach(function(id) {
-            paint(id, "line-color", "#f4ebd8");
+            paint(id, "line-color", "#fcf6e6");
           });
           ["road_minor", "bridge_street", "tunnel_minor", "road_service_track", "road_link"].forEach(function(id) {
-            paint(id, "line-color", "#f9f4e9");
+            paint(id, "line-color", "#ffffff");
           });
-          ["road_motorway_casing", "road_trunk_primary_casing", "road_secondary_tertiary_casing", "road_minor_casing",
-           "bridge_motorway_casing", "bridge_trunk_primary_casing", "bridge_secondary_tertiary_casing", "bridge_street_casing"].forEach(function(id) {
-            paint(id, "line-color", "#c4b49a");
+          ["road_path_pedestrian", "tunnel_path_pedestrian", "bridge_path_pedestrian"].forEach(function(id) {
+            paint(id, "line-color", "#aea290");
           });
+          ["road_motorway_casing", "bridge_motorway_casing", "tunnel_motorway_casing"].forEach(function(id) {
+            paint(id, "line-color", "#be8e49");
+          });
+          ["road_trunk_primary_casing", "bridge_trunk_primary_casing", "tunnel_trunk_primary_casing"].forEach(function(id) {
+            paint(id, "line-color", "#c9aa6c");
+          });
+          ["road_secondary_tertiary_casing", "bridge_secondary_tertiary_casing", "tunnel_secondary_tertiary_casing"].forEach(function(id) {
+            paint(id, "line-color", "#c9bea9");
+          });
+          ["road_minor_casing", "bridge_street_casing", "tunnel_street_casing", "road_service_track_casing", "road_link_casing"].forEach(function(id) {
+            paint(id, "line-color", "#cfc4b3");
+          });
+          ["road_major_rail", "bridge_major_rail", "tunnel_major_rail", "road_transit_rail", "bridge_transit_rail", "tunnel_transit_rail"].forEach(function(id) {
+            paint(id, "line-color", "#77695b");
+          });
+          ["road_major_rail_hatching", "bridge_major_rail_hatching", "tunnel_major_rail_hatching",
+           "road_transit_rail_hatching", "bridge_transit_rail_hatching", "tunnel_transit_rail_hatching"].forEach(function(id) {
+            paint(id, "line-color", "#faf6ed");
+          });
+          ["boundary_2", "boundary_3"].forEach(function(id) {
+            paint(id, "line-color", "#a57c6c");
+          });
+
+          // 4. 宋体深墨字配清亮宣白光晕，锐利清晰
           ["highway-name-path", "highway-name-minor", "highway-name-major"].forEach(function(id) {
-            paint(id, "text-color", "#57493a");
-            paint(id, "text-halo-color", "#f3ede0");
-            paint(id, "text-halo-width", 1.5);
+            paint(id, "text-color", "#383028");
+            paint(id, "text-halo-color", "#fcf9f2");
+            paint(id, "text-halo-width", 1.7);
           });
           ["label_other", "label_village", "label_town", "label_city", "label_city_capital", "label_state",
            "label_country_1", "label_country_2", "label_country_3"].forEach(function(id) {
-            paint(id, "text-color", "#46392c");
-            paint(id, "text-halo-color", "#f3ede0");
+            paint(id, "text-color", "#2e261f");
+            paint(id, "text-halo-color", "#fcf9f2");
+            paint(id, "text-halo-width", 1.8);
           });
           ["water_name_point_label", "water_name_line_label", "waterway_line_label"].forEach(function(id) {
-            paint(id, "text-color", "#5a6e70");
-            paint(id, "text-halo-color", "#dde6e4");
+            paint(id, "text-color", "#466973");
+            paint(id, "text-halo-color", "#e4f0f3");
+            paint(id, "text-halo-width", 1.5);
           });
         }
         glMap.on("styledata", applyVintagePaperStyle);
