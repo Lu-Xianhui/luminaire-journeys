@@ -716,16 +716,17 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       font-size: 11px;
       line-height: 1.45;
     }
-    .route-tooltip {
-      max-width: 240px;
-      padding: 4px 8px;
-      border: 1px solid rgba(91, 75, 58, .25);
+    .leaflet-tooltip.route-tooltip {
+      width: max-content;
+      max-width: 300px;
+      padding: 5px 10px;
+      border: 1px solid rgba(91, 75, 58, .28);
       border-radius: 4px;
       color: var(--ink);
-      background: rgba(249, 245, 237, .96);
-      box-shadow: 0 6px 16px rgba(50, 42, 31, .14);
-      font: 12px/1.4 var(--font-journal);
-      white-space: normal;
+      background: rgba(249, 245, 237, .97);
+      box-shadow: 0 6px 16px rgba(50, 42, 31, .16);
+      font: 12px/1.45 var(--font-journal);
+      white-space: nowrap;
     }
     dialog {
       max-width: min(92vw, 1100px); max-height: 92vh; padding: 0; border: 0; border-radius: 4px;
@@ -1395,20 +1396,42 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     map.getPane("routeArrowPane").style.pointerEvents = "none";
     let baseTilesReady = false;
     let baseTileErrors = 0;
-    const baseTiles = L.tileLayer("https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap contributors", subdomains: "abc", maxZoom: 20
-    });
-    baseTiles.on("load", function() {
-      baseTilesReady = true;
-      setMapNetworkState("ready", "在线底图已连接 · OpenStreetMap");
-    });
-    baseTiles.on("tileerror", function() {
-      baseTileErrors += 1;
-      if (!baseTilesReady && baseTileErrors >= 2) {
-        setMapNetworkState("error", "在线底图暂时没有加载；足迹、路线和本地日志仍可使用。联网后刷新本页，可恢复 OpenStreetMap 底图。");
+    let baseTileProviderIndex = 0;
+    const baseTileSources = [
+      {
+        url: "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
+        options: { attribution: "&copy; OpenStreetMap contributors", subdomains: "abc", maxNativeZoom: 19, maxZoom: 20 }
+      },
+      {
+        url: "https://tile.openstreetmap.de/{z}/{x}/{y}.png",
+        options: { attribution: "&copy; OpenStreetMap contributors", maxNativeZoom: 18, maxZoom: 20 }
       }
-    });
-    baseTiles.addTo(map);
+    ];
+    let baseTiles = null;
+    function mountBaseTiles(index) {
+      if (baseTiles) map.removeLayer(baseTiles);
+      const spec = baseTileSources[index];
+      baseTiles = L.tileLayer(spec.url, spec.options);
+      baseTiles.on("load", function() {
+        baseTilesReady = true;
+        setMapNetworkState("ready", "在线底图已连接 · OpenStreetMap");
+      });
+      baseTiles.on("tileerror", function() {
+        baseTileErrors += 1;
+        if (!baseTilesReady && baseTileErrors >= 2) {
+          if (baseTileProviderIndex + 1 < baseTileSources.length) {
+            baseTileProviderIndex += 1;
+            baseTileErrors = 0;
+            setMapNetworkState("", "正在切换备用 OpenStreetMap 底图源……");
+            mountBaseTiles(baseTileProviderIndex);
+          } else {
+            setMapNetworkState("error", "在线底图暂时没有加载；足迹、路线和本地日志仍可使用。联网后刷新本页，可恢复 OpenStreetMap 底图。");
+          }
+        }
+      });
+      baseTiles.addTo(map);
+    }
+    mountBaseTiles(0);
     window.setTimeout(function() {
       if (!baseTilesReady) {
         setMapNetworkState("error", "在线底图响应较慢；足迹、路线和本地日志仍保存在本机。请检查网络，稍后刷新以重试 OpenStreetMap 底图。");
@@ -1681,13 +1704,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const parts = [header, ROUTE_MODE_LABELS[res.effective_mode] + " " + formatDistance(res.distance_m)];
         const dur = formatDuration(res.duration_s);
         if (dur) parts.push(dur);
-        parts.push("点击切换");
         return parts.join(" · ");
       }
       if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
         return header + " · 正在规划" + ROUTE_MODE_LABELS[seg.requestedMode] + "路线…";
       }
-      return header + " · 直线 " + formatDistance(seg.straightDistanceM) + " · 点击切换步行/驾车";
+      return header + " · 直线 " + formatDistance(seg.straightDistanceM) + " · 点击切换";
     }
     function drawSegmentHighlight(segments) {
       highlightLayer.clearLayers();

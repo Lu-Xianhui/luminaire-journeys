@@ -285,5 +285,11 @@ def test_map_exposes_route_controls_only_when_routing_api_is_configured():
     open_segment = editable.split("function openSegmentPopover(segKey)", 1)[1].split("function closeSegmentPopover", 1)[0]
     assert "hasRoadRoute" not in open_segment
     assert 'direction: "auto"' in editable
+    assert "/osmfr/" not in editable
+    assert "/hot/{z}/{x}/{y}.png" in editable
+    assert "tile.openstreetmap.de/{z}/{x}/{y}.png" in editable
+    assert ".leaflet-tooltip.route-tooltip" in editable
+    assert "width: max-content;" in editable
+    assert "white-space: nowrap;" in editable
 
     assert '"routingEnabled":false' in readonly
