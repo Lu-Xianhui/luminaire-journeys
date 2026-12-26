@@ -12,6 +12,7 @@ from app.services.route_geometry import (
 )
 
 MAX_TRANSIT_PLANS = 3
+_OPAQUE_TRANSIT_ID_RE = re.compile(r"^\d{5,}$")
 _KIND_NAMES = {
     "walk": "步行", "bus": "公交", "subway": "地铁", "rail": "铁路",
     "tram": "电车", "ferry": "轮渡",
@@ -115,6 +116,17 @@ def _leg(kind, line, start, end, points, via, source, *, amap=False):
     }
 
 
+def _transitous_line_name(raw) -> str:
+    short = _text(raw.get("routeShortName"))
+    long_name = _text(raw.get("routeLongName"))
+    route = _text(raw.get("route"))
+    agency = _text(raw.get("agencyName"))
+    for candidate in (short, long_name, route):
+        if candidate and not _OPAQUE_TRANSIT_ID_RE.fullmatch(candidate):
+            return candidate
+    return agency or short or long_name or route
+
+
 def _transitous_legs(itinerary):
     for raw in itinerary.get("legs") or []:
         kind = _MODES.get(_text(raw.get("mode")).upper())
@@ -122,7 +134,7 @@ def _transitous_legs(itinerary):
             raise ValueError("不可用的公交区段")
         geom = raw.get("legGeometry") or {}
         points = decode_polyline(geom.get("points", ""), geom.get("precision", 6))
-        line = _text(raw.get("routeShortName")) or _text(raw.get("routeLongName")) or _text(raw.get("route"))
+        line = _transitous_line_name(raw)
         yield _leg(
             kind, line, raw.get("from") or {}, raw.get("to") or {}, points,
             raw.get("intermediateStops") or [], raw,

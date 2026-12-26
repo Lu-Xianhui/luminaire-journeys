@@ -284,18 +284,33 @@ def route_segment(
     cache_key = _cache_key(mode, lat1, lng1, lat2, lng2, chain)
     cached_payload = _read_cache(cache_dir, cache_key) if cache_dir is not None else None
     if cached_payload is not None:
+        cached_status = cached_payload.get("status") or "ok"
+        if cached_status == "ok" and _is_implausible_detour(mode, straight_distance, cached_payload["distance_m"]):
+            return _result_dict(
+                segment_key=segment_key,
+                mode=mode,
+                effective_mode="straight",
+                status="fallback",
+                provider="direct",
+                points=straight_points,
+                distance_m=straight_distance,
+                duration_s=None,
+                cached=True,
+                needs_fetch=False,
+                fallback_reason="此处景区步道在路网中未连通（规划路线绕行过远），已保持直线连线",
+            )
         return _result_dict(
             segment_key=segment_key,
             mode=mode,
-            effective_mode=mode,
-            status="ok",
+            effective_mode=cached_payload.get("effective_mode") or mode,
+            status=cached_status,
             provider=cached_payload["provider"],
             points=cached_payload["points"],
             distance_m=cached_payload["distance_m"],
             duration_s=cached_payload["duration_s"],
             cached=True,
             needs_fetch=False,
-            fallback_reason="",
+            fallback_reason=cached_payload.get("fallback_reason") or "",
         )
 
     if cache_only:
@@ -327,6 +342,63 @@ def route_segment(
                 else:
                     base_url = osrm_driving_base_url
                 routed = _fetch_osrm_route(lat1, lng1, lat2, lng2, mode, base_url)
+            if routed.get("same_node_short_hop"):
+                reason = "两点紧邻同一路网节点，已直接连线"
+                payload = {
+                    "provider": "direct",
+                    "mode": mode,
+                    "effective_mode": "straight",
+                    "status": "short_distance",
+                    "fallback_reason": reason,
+                    "points": straight_points,
+                    "distance_m": straight_distance,
+                    "duration_s": None,
+                    "cached_at": time.time(),
+                }
+                if cache_dir is not None:
+                    _write_cache(cache_dir, cache_key, payload)
+                return _result_dict(
+                    segment_key=segment_key,
+                    mode=mode,
+                    effective_mode="straight",
+                    status="short_distance",
+                    provider="direct",
+                    points=straight_points,
+                    distance_m=straight_distance,
+                    duration_s=None,
+                    cached=False,
+                    needs_fetch=False,
+                    fallback_reason=reason,
+                )
+            route_dist = round(float(routed["distance_m"]), 1)
+            if _is_implausible_detour(mode, straight_distance, route_dist):
+                reason = "此处景区步道在路网中未连通（规划路线绕行过远），已保持直线连线"
+                payload = {
+                    "provider": "direct",
+                    "mode": mode,
+                    "effective_mode": "straight",
+                    "status": "fallback",
+                    "fallback_reason": reason,
+                    "points": straight_points,
+                    "distance_m": straight_distance,
+                    "duration_s": None,
+                    "cached_at": time.time(),
+                }
+                if cache_dir is not None:
+                    _write_cache(cache_dir, cache_key, payload)
+                return _result_dict(
+                    segment_key=segment_key,
+                    mode=mode,
+                    effective_mode="straight",
+                    status="fallback",
+                    provider="direct",
+                    points=straight_points,
+                    distance_m=straight_distance,
+                    duration_s=None,
+                    cached=False,
+                    needs_fetch=False,
+                    fallback_reason=reason,
+                )
             simplified = _simplify_polyline(
                 _anchor_endpoints(routed["points"], (lat1, lng1), (lat2, lng2)),
                 tolerance=0.00003,
@@ -336,7 +408,7 @@ def route_segment(
                 "provider": backend,
                 "mode": mode,
                 "points": simplified,
-                "distance_m": round(float(routed["distance_m"]), 1),
+                "distance_m": route_dist,
                 "duration_s": round(float(routed["duration_s"]), 1)
                 if routed.get("duration_s") is not None
                 else None,
@@ -1011,6 +1083,8 @@ def _fetch_osrm_route(
             points.append(pair)
 
     if len(points) < 2:
+        if len(points) == 1 and haversine_meters(lat1, lng1, lat2, lng2) < 150.0:
+            return {"same_node_short_hop": True, "points": points, "distance_m": 0.0, "duration_s": 0.0}
         raise RoutingError("OSRM 路径坐标点不足", no_route=True)
 
     distance_m = _safe_float(best.get("distance"))
@@ -1083,6 +1157,13 @@ def _read_fresh_json(cache_dir: Path | None, cache_key: str) -> dict | None:
         return None
 
 
+def _is_implausible_detour(mode: str, straight_distance: float, route_distance: float) -> bool:
+    """识别因 OSM 景区/峡谷步道断链导致的数十公里离谱大绕行。"""
+    if mode not in {"walking", "cycling"}:
+        return False
+    return straight_distance < 2000.0 and route_distance > max(5000.0, straight_distance * 20.0)
+
+
 def _read_cache(cache_dir: Path, cache_key: str) -> dict | None:
     raw = _read_fresh_json(cache_dir, cache_key)
     if not raw:
@@ -1100,6 +1181,9 @@ def _read_cache(cache_dir: Path, cache_key: str) -> dict | None:
             return None
         return {
             "provider": str(raw.get("provider") or "osrm"),
+            "status": str(raw.get("status") or "ok"),
+            "effective_mode": str(raw.get("effective_mode") or raw.get("mode") or ""),
+            "fallback_reason": str(raw.get("fallback_reason") or ""),
             "points": clean_points,
             "distance_m": float(raw.get("distance_m", 0.0)),
             "duration_s": _safe_float(raw.get("duration_s")),

@@ -11,7 +11,7 @@ from app.services.coordinate import wgs84_to_gcj02
 from app.services.index_manager import (
     add_journey, delete_entry, get_journey, update_journey_route_preferences,
 )
-from app.services.transit_plans import decode_polyline
+from app.services.transit_plans import decode_polyline, normalise_plans
 
 
 START = (22.33065, 114.19937)
@@ -263,3 +263,29 @@ def test_journal_uses_stored_endpoints_and_reloads_selected_plan(client, app, tm
     bad = {**seg, "plan_index": False}
     assert client.post(api + "/routes/resolve", json={**source, "segments": [bad]}).status_code == 400
     assert call.call_count == 1
+
+
+def test_transitous_replaces_opaque_numeric_trip_ids_with_agency_and_deduplicates():
+    start, end = (35.24632, 139.03564), (35.24866, 139.04550)
+    geom = _encoded([start, (35.2475, 139.0405), end], 6)
+    itins = [
+        {
+            "duration": 840,
+            "legs": [{
+                "mode": "REGIONAL_RAIL",
+                "routeShortName": trip_id,
+                "routeLongName": "",
+                "agencyName": "小田急箱根",
+                "from": {"name": "早雲山", "lat": start[0], "lon": start[1]},
+                "to": {"name": "公園下", "lat": end[0], "lon": end[1]},
+                "legGeometry": {"points": geom, "precision": 6},
+                "distance": 1258,
+                "duration": 840,
+            }],
+        }
+        for trip_id in ("7473370", "7473380", "7473390")
+    ]
+    plans = normalise_plans(itins, "transitous", start, end)
+    assert len(plans) == 1
+    assert plans[0]["lines"] == ["小田急箱根"]
+    assert plans[0]["summary"] == "小田急箱根"

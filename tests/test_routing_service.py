@@ -540,3 +540,61 @@ def test_waypoints_split_into_independent_cached_sublegs_and_stitch(tmp_path: Pa
     # 超过 50 个途经点或非法坐标应拒绝
     with pytest.raises(ValueError):
         route_segment(a[0], a[1], b[0], b[1], "walking", waypoints=[(35.0, 135.7)] * 51)
+
+
+def test_osrm_same_node_short_hop_and_implausible_canyon_detour_guardrails(tmp_path: Path, monkeypatch):
+    # 1. 短距景区步道两张照片吸附到同一 OSRM 路网节点（返回 1 个去重坐标点）时，应柔和归为 short_distance 并缓存
+    same_node_calls = []
+
+    def fake_same_node(*args, **kwargs):
+        same_node_calls.append(1)
+        return _mock_response(
+            {
+                "code": "Ok",
+                "routes": [
+                    {
+                        "distance": 0.0,
+                        "duration": 0.0,
+                        "geometry": {
+                            "type": "LineString",
+                            "coordinates": [[138.9326, 34.8323], [138.9326, 34.8323]],
+                        },
+                    }
+                ],
+            }
+        )
+
+    monkeypatch.setattr("app.services.routing_service.requests.get", fake_same_node)
+    hop = route_segment(34.8323, 138.9326, 34.8327, 138.9329, "walking", cache_dir=tmp_path)
+    assert hop["status"] == "short_distance"
+    assert hop["effective_mode"] == "straight"
+    assert hop["cached"] is False
+    hop_cached = route_segment(34.8323, 138.9326, 34.8327, 138.9329, "walking", cache_dir=tmp_path, cache_only=True)
+    assert hop_cached["status"] == "short_distance"
+    assert hop_cached["cached"] is True and hop_cached["needs_fetch"] is False
+    assert len(same_node_calls) == 1
+
+    # 2. 直线仅 200 米却因 OSM 峡谷步道断链绕行 50 公里时，应触发断链护栏回退为直线而不画跨半岛绕路
+    def fake_detour(*args, **kwargs):
+        return _mock_response(
+            {
+                "code": "Ok",
+                "routes": [
+                    {
+                        "distance": 49375.0,
+                        "duration": 35500.0,
+                        "geometry": {
+                            "type": "LineString",
+                            "coordinates": [[138.9301, 34.8369], [139.05, 34.95], [138.9320, 34.8375]],
+                        },
+                    }
+                ],
+            }
+        )
+
+    monkeypatch.setattr("app.services.routing_service.requests.get", fake_detour)
+    detour = route_segment(34.8369, 138.9301, 34.8375, 138.9320, "walking", cache_dir=tmp_path)
+    assert detour["status"] == "fallback"
+    assert detour["effective_mode"] == "straight"
+    assert "未连通" in detour["fallback_reason"]
+    assert detour["distance_m"] < 250.0
