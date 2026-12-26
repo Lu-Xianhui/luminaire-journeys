@@ -112,7 +112,7 @@ def generate_map_html(
 
 
 def _clean_route_preferences(raw: Optional[dict]) -> dict:
-    valid_modes = {"straight", "walking", "driving"}
+    valid_modes = {"straight", "walking", "cycling", "driving"}
     if not isinstance(raw, dict):
         return {"default_mode": "straight", "segments": {}}
     default_mode = raw.get("default_mode")
@@ -161,6 +161,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       --indigo: #496174;
       --route-straight: #6b4c35;
       --route-walk: #be342b;
+      --route-cycle: #b86214;
       --route-drive: #1b4d89;
       --shadow: 0 18px 48px rgba(39, 31, 22, .18);
       --font-journal: "Book Antiqua", "Palatino Linotype", "Garamond", "FangSong", "STFangsong", "Kaiti SC", "KaiTi", serif;
@@ -740,7 +741,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       z-index: 706;
       left: 20px;
       bottom: 22px;
-      max-width: min(410px, calc(100% - 40px));
+      max-width: min(480px, calc(100% - 40px));
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -804,6 +805,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       border-radius: 2px;
     }
     .route-swatch.is-walk { border-top: 2.5px dashed var(--route-walk); }
+    .route-swatch.is-cycle { border-top: 2.5px dotted var(--route-cycle); }
     .route-swatch.is-drive { border-top: 3px solid var(--route-drive); }
     .route-btn:not([aria-pressed="true"]):hover {
       background: rgba(255, 253, 248, .88);
@@ -824,6 +826,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .route-btn[data-segment-mode="walking"][aria-pressed="true"] {
       background: #cf2e24;
       box-shadow: 0 2px 8px rgba(190, 52, 43, .36), inset 0 1px rgba(255, 255, 255, .25);
+    }
+    .route-btn[data-route-mode="cycling"][aria-pressed="true"],
+    .route-btn[data-segment-mode="cycling"][aria-pressed="true"] {
+      background: #c26916;
+      box-shadow: 0 2px 8px rgba(184, 98, 20, .34), inset 0 1px rgba(255, 255, 255, .25);
     }
     .route-btn[data-route-mode="driving"][aria-pressed="true"],
     .route-btn[data-segment-mode="driving"][aria-pressed="true"] {
@@ -883,7 +890,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .segment-popover {
       position: relative;
       pointer-events: auto;
-      width: min(340px, 100%);
+      width: min(390px, 100%);
       padding: 12px 13px;
       border: 1px solid rgba(91, 75, 58, .28);
       border-radius: 6px;
@@ -1042,6 +1049,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             <div class="route-mode-group" role="group" aria-label="切换此段路线方式">
               <button class="route-btn" type="button" data-segment-mode="straight" aria-pressed="true"><span class="route-swatch" aria-hidden="true"></span>直线</button>
               <button class="route-btn" type="button" data-segment-mode="walking" aria-pressed="false"><span class="route-swatch is-walk" aria-hidden="true"></span>步行</button>
+              <button class="route-btn" type="button" data-segment-mode="cycling" aria-pressed="false"><span class="route-swatch is-cycle" aria-hidden="true"></span>骑行</button>
               <button class="route-btn" type="button" data-segment-mode="driving" aria-pressed="false"><span class="route-swatch is-drive" aria-hidden="true"></span>驾车</button>
             </div>
             <button class="route-mini-btn" id="segment-retry" type="button" hidden>重试</button>
@@ -1055,13 +1063,14 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             <div class="route-mode-group" role="group" aria-label="整段旅程连线方式">
               <button class="route-btn" type="button" data-route-mode="straight" aria-pressed="true"><span class="route-swatch" aria-hidden="true"></span>直线</button>
               <button class="route-btn" type="button" data-route-mode="walking" aria-pressed="false"><span class="route-swatch is-walk" aria-hidden="true"></span>步行</button>
+              <button class="route-btn" type="button" data-route-mode="cycling" aria-pressed="false"><span class="route-swatch is-cycle" aria-hidden="true"></span>骑行</button>
               <button class="route-btn" type="button" data-route-mode="driving" aria-pressed="false"><span class="route-swatch is-drive" aria-hidden="true"></span>驾车</button>
             </div>
             <button class="route-mini-btn danger" id="route-cancel" type="button" hidden>停止</button>
             <button class="route-mini-btn" id="route-info-toggle" type="button" aria-expanded="false" aria-controls="route-privacy-note">说明</button>
           </div>
           <p class="route-summary" id="route-summary" role="status"></p>
-          <p class="route-privacy-note" id="route-privacy-note" hidden>选择步行或驾车时，仅向地图路线服务（中国大陆优先高德地图，其余地区使用 OpenStreetMap OSRM）发送所选路段的起终点经纬度，规划结果自动缓存在本机。</p>
+          <p class="route-privacy-note" id="route-privacy-note" hidden>选择步行、骑行或驾车时，仅向地图路线服务（中国大陆优先高德地图，其余地区使用 OpenStreetMap OSRM）发送所选路段的起终点经纬度，规划结果自动缓存在本机。</p>
         </div>
       </div>
       <div class="map-network-state" id="map-network-state" role="status">正在从 unpkg 加载地图组件，并从 OpenStreetMap 请求当前视野的在线瓦片……</div>
@@ -1109,7 +1118,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     let points = __POINTS_JSON__;
     const config = __CONFIG_JSON__;
     /* ROUTE_HELPERS_START */
-    const ROUTE_MODE_LABELS = { straight: "直线", walking: "步行", driving: "驾车" };
+    const ROUTE_MODE_LABELS = { straight: "直线", walking: "步行", cycling: "骑行", driving: "驾车" };
     // 色卡 3：暖麦赭金 → 焦糖金棕 → 秋柿赤陶 → 沉朱砂红 → 古漆枣红（1 张至 60+ 张统一连续渐变）
     const PHOTO_SCALE_STOPS = [
       { t: 0.00, bg: [200, 146, 78], border: [124, 83, 33] },
@@ -1194,7 +1203,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       return String(fromId) + "-->" + String(toId);
     }
     function normaliseRoutePreferences(raw) {
-      const valid = { straight: true, walking: true, driving: true };
+      const valid = { straight: true, walking: true, cycling: true, driving: true };
       const defaultMode = raw && typeof raw.default_mode === "string" && valid[raw.default_mode]
         ? raw.default_mode
         : "straight";
@@ -1313,7 +1322,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       return out;
     }
     function summarizeRouteSegments(segments) {
-      let walkingCount = 0, drivingCount = 0, straightCount = 0;
+      let walkingCount = 0, cyclingCount = 0, drivingCount = 0, straightCount = 0;
       let fallbackCount = 0, pendingCount = 0;
       let totalDistanceM = 0, totalDurationS = 0, hasDuration = false;
       const requestedModes = {};
@@ -1322,6 +1331,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const result = seg.result;
         const effective = result ? result.effective_mode : "straight";
         if (effective === "walking") walkingCount += 1;
+        else if (effective === "cycling") cyclingCount += 1;
         else if (effective === "driving") drivingCount += 1;
         else straightCount += 1;
         if (result && result.status === "fallback") fallbackCount += 1;
@@ -1336,6 +1346,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       return {
         totalSegments: segments.length,
         walkingCount: walkingCount,
+        cyclingCount: cyclingCount,
         drivingCount: drivingCount,
         straightCount: straightCount,
         fallbackCount: fallbackCount,
@@ -2424,6 +2435,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 9.8 : 9.4, opacity: 1 })).addTo(highlightLayer);
         L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#2b72cc" : "#2463b0", weight: isSelected ? 6.0 : 5.6, opacity: 1 })).addTo(highlightLayer);
         L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 1.5 : 1.4, opacity: isSelected ? .90 : .82 })).addTo(highlightLayer);
+      } else if (effectiveMode === "cycling") {
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#1d1711", weight: isSelected ? 12.2 : 11.6, opacity: isSelected ? .28 : .24 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 9.4 : 8.8, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#e07c18" : "#d47418", weight: isSelected ? 5.6 : 5.2, opacity: .30 })).addTo(highlightLayer);
+        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#e07c18" : "#d47418", weight: isSelected ? 5.6 : 5.2, opacity: 1, dashArray: "10 5 2 5" })).addTo(highlightLayer);
       } else if (effectiveMode === "walking") {
         L.polyline(seg.coords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 11.8 : 11.2, opacity: isSelected ? .28 : .24 })).addTo(highlightLayer);
         L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 9.0 : 8.6, opacity: 1 })).addTo(highlightLayer);
@@ -2434,7 +2450,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.2 : 6.8, opacity: 1 })).addTo(highlightLayer);
         L.polyline(seg.coords, Object.assign({}, opts, { color: "#d64536", weight: isSelected ? 4.2 : 3.8, opacity: 1, dashArray: "4 7" })).addTo(highlightLayer);
       } else if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
-        const pendingColor = seg.requestedMode === "driving" ? "#286ec4" : "#dc3f32";
+        const pendingColor = seg.requestedMode === "driving" ? "#286ec4" : (seg.requestedMode === "cycling" ? "#d47418" : "#dc3f32");
         L.polyline(seg.coords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 8.4 : 7.8, opacity: .18 })).addTo(highlightLayer);
         L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.0 : 6.6, opacity: 1 })).addTo(highlightLayer);
         L.polyline(seg.coords, Object.assign({}, opts, { color: pendingColor, weight: isSelected ? 4.2 : 3.8, opacity: .94, dashArray: "6 6" })).addTo(highlightLayer);
@@ -2482,7 +2498,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         routeSummaryEl.textContent = routeNotice;
         return;
       }
-      if (summary.walkingCount === 0 && summary.drivingCount === 0 && summary.fallbackCount === 0) {
+      if (summary.walkingCount === 0 && summary.cyclingCount === 0 && summary.drivingCount === 0 && summary.fallbackCount === 0) {
         routeSummaryEl.textContent = "共 " + summary.totalSegments + " 段连线 · 点击任意路段可单独切换";
         return;
       }
@@ -2490,6 +2506,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       if (summary.mixed || hasOverrides) {
         const modeCounts = [];
         if (summary.walkingCount) modeCounts.push(summary.walkingCount + " 段步行");
+        if (summary.cyclingCount) modeCounts.push(summary.cyclingCount + " 段骑行");
         if (summary.drivingCount) modeCounts.push(summary.drivingCount + " 段驾车");
         if (summary.straightCount) modeCounts.push(summary.straightCount + " 段直线");
         parts.push("混合路线：" + modeCounts.join(" / "));
@@ -2581,6 +2598,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 8.2, opacity: .96 })).addTo(routeLayer);
           L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#be342b", weight: 4.6, opacity: .26 })).addTo(routeLayer);
           L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#be342b", weight: 4.6, opacity: .98, dashArray: "12 7" })).addTo(routeLayer);
+        } else if (effectiveMode === "cycling") {
+          hasRoadRoute = true;
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#1d1711", weight: 11.4, opacity: .24 })).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 8.6, opacity: .96 })).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#b86214", weight: 4.8, opacity: .28 })).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#b86214", weight: 4.8, opacity: .98, dashArray: "10 5 2 5" })).addTo(routeLayer);
         } else if (effectiveMode === "driving") {
           hasRoadRoute = true;
           L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#161d26", weight: 12.0, opacity: .26 })).addTo(routeLayer);
@@ -2591,8 +2614,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.4, opacity: .88 })).addTo(routeLayer);
           L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#a84438", weight: 3.4, opacity: .9, dashArray: "3 7" })).addTo(routeLayer);
         } else if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
+          const pendingBase = seg.requestedMode === "driving" ? "#1b4d89" : (seg.requestedMode === "cycling" ? "#b86214" : "#be342b");
           L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.0, opacity: .75 })).addTo(routeLayer);
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: seg.requestedMode === "driving" ? "#1b4d89" : "#be342b", weight: 3.2, opacity: .55, dashArray: "6 6" })).addTo(routeLayer);
+          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: pendingBase, weight: 3.2, opacity: .55, dashArray: "6 6" })).addTo(routeLayer);
         } else {
           L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.0, opacity: .82 })).addTo(routeLayer);
           L.polyline(seg.coords, Object.assign({}, baseOpts, { color: seg.color, weight: 3.6, opacity: .88 })).addTo(routeLayer);

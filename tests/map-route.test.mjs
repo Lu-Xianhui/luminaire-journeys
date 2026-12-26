@@ -81,13 +81,14 @@ test('normaliseRoutePreferences validates modes and strips redundant overrides',
       segments: {
         'p1-->p2': 'walking',
         'p2-->p3': 'driving',
+        'p4-->p5': 'cycling',
         'p3-->p4': 'invalid',
         'badkey': 'driving',
       },
     }),
     {
       default_mode: 'walking',
-      segments: { 'p2-->p3': 'driving' },
+      segments: { 'p2-->p3': 'driving', 'p4-->p5': 'cycling' },
     },
   );
   assert.equal(
@@ -136,6 +137,11 @@ test('formatting and summarization helpers reflect mixed modes and fallbacks', (
       result: { effective_mode: 'walking', status: 'ok', distance_m: 1200, duration_s: 900 },
     },
     {
+      requestedMode: 'cycling',
+      straightDistanceM: 2200,
+      result: { effective_mode: 'cycling', status: 'ok', distance_m: 2600, duration_s: 540 },
+    },
+    {
       requestedMode: 'driving',
       straightDistanceM: 4000,
       result: { effective_mode: 'driving', status: 'ok', distance_m: 5500, duration_s: 600 },
@@ -146,14 +152,15 @@ test('formatting and summarization helpers reflect mixed modes and fallbacks', (
       result: { effective_mode: 'straight', status: 'fallback', distance_m: 120000, duration_s: null },
     },
   ]);
-  assert.equal(summary.totalSegments, 3);
+  assert.equal(summary.totalSegments, 4);
   assert.equal(summary.walkingCount, 1);
+  assert.equal(summary.cyclingCount, 1);
   assert.equal(summary.drivingCount, 1);
   assert.equal(summary.straightCount, 1);
   assert.equal(summary.fallbackCount, 1);
   assert.equal(summary.mixed, true);
-  assert.equal(summary.totalDistanceM, 126700);
-  assert.equal(summary.totalDurationS, 1500);
+  assert.equal(summary.totalDistanceM, 129300);
+  assert.equal(summary.totalDurationS, 2040);
 });
 
 test('unified photo pigment scale deepens smoothly with count and preserves accessible contrast', () => {

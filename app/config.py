@@ -38,6 +38,10 @@ class Config:
         "OSRM_WALKING_BASE_URL",
         "https://routing.openstreetmap.de/routed-foot",
     )
+    OSRM_CYCLING_BASE_URL: str = os.getenv(
+        "OSRM_CYCLING_BASE_URL",
+        "https://routing.openstreetmap.de/routed-bike",
+    )
     OSRM_DRIVING_BASE_URL: str = os.getenv(
         "OSRM_DRIVING_BASE_URL",
         "https://routing.openstreetmap.de/routed-car",

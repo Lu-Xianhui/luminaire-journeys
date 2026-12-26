@@ -440,6 +440,21 @@ def test_journey_route_preferences_and_resolve_use_server_coordinates(app, clien
     assert payload["results"][0]["distance_m"] == 2410.0
     assert "135.768100,35.011600;135.785000,34.994900" in seen[0]
 
+    # 骑行模式同样可通过接口规划与保存
+    bike_pref = client.patch(
+        f"/journal/api/journey/{jid}/route-preferences",
+        json={"source": str(tmp_path), "segments": {seg_key: "cycling"}},
+    )
+    assert bike_pref.status_code == 200
+    assert bike_pref.get_json()["route_preferences"]["segments"][seg_key] == "cycling"
+    bike_res = client.post(
+        f"/journal/api/journey/{jid}/routes/resolve",
+        json={"source": str(tmp_path), "segments": [{"from_id": a_id, "to_id": b_id, "mode": "cycling"}]},
+    )
+    assert bike_res.status_code == 200
+    assert bike_res.get_json()["results"][0]["effective_mode"] == "cycling"
+    assert "/route/v1/bike/" in seen[-1]
+
     # 无坐标照片、不存在条目、非法模式、越界显式 source 均被拒绝
     assert client.post(
         f"/journal/api/journey/{jid}/routes/resolve",

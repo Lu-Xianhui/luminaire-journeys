@@ -11,6 +11,7 @@ import requests
 
 from app.services.coordinate import gcj02_to_wgs84, wgs84_to_gcj02
 from app.services.routing_service import (
+    AMAP_CYCLING_URL,
     AMAP_DRIVING_URL,
     AMAP_WALKING_URL,
     MAX_BATCH_SEGMENTS,
@@ -385,3 +386,94 @@ def test_simplify_polyline_caps_point_count_and_preserves_endpoints():
     assert len(simplified) >= 10
     assert simplified[0] == dense[0]
     assert simplified[-1] == dense[-1]
+
+
+def test_amap_cycling_v4_converts_gcj02_and_osrm_bike_fallback_and_guardrail(tmp_path: Path, monkeypatch):
+    start_wgs = (39.9093, 116.3974)
+    mid_wgs = (39.9118, 116.4070)
+    end_wgs = (39.9140, 116.4170)
+    s_gcj = wgs84_to_gcj02(*start_wgs)
+    m_gcj = wgs84_to_gcj02(*mid_wgs)
+    e_gcj = wgs84_to_gcj02(*end_wgs)
+    calls = []
+
+    def fake_amap_bike(url, params=None, headers=None, timeout=None):
+        calls.append((url, params))
+        return _mock_response(
+            {
+                "errcode": 0,
+                "errmsg": "OK",
+                "data": {
+                    "paths": [
+                        {
+                            "distance": 2576,
+                            "duration": 618,
+                            "steps": [
+                                {"polyline": f"{s_gcj[1]:.6f},{s_gcj[0]:.6f};{m_gcj[1]:.6f},{m_gcj[0]:.6f}"},
+                                {"polyline": f"{m_gcj[1]:.6f},{m_gcj[0]:.6f};{e_gcj[1]:.6f},{e_gcj[0]:.6f}"},
+                            ],
+                        }
+                    ]
+                },
+            }
+        )
+
+    monkeypatch.setattr("app.services.routing_service.requests.get", fake_amap_bike)
+    bj_bike = route_segment(
+        *start_wgs,
+        *end_wgs,
+        "cycling",
+        cache_dir=tmp_path,
+        amap_api_key="bike-key",
+    )
+    assert len(calls) == 1
+    assert calls[0][0] == AMAP_CYCLING_URL
+    assert bj_bike["status"] == "ok"
+    assert bj_bike["provider"] == "amap"
+    assert bj_bike["effective_mode"] == "cycling"
+    assert bj_bike["distance_m"] == 2576.0
+    assert bj_bike["duration_s"] == 618.0
+    assert haversine_meters(bj_bike["points"][1][0], bj_bike["points"][1][1], *mid_wgs) < 15.0
+
+    # 境外（京都）骑行走 OSRM routed-bike
+    osrm_urls = []
+
+    def fake_osrm_bike(url, params=None, headers=None, timeout=None):
+        osrm_urls.append(url)
+        return _mock_response(
+            {
+                "code": "Ok",
+                "routes": [
+                    {
+                        "distance": 3594.5,
+                        "duration": 917.2,
+                        "geometry": {
+                            "type": "LineString",
+                            "coordinates": [[135.7681, 35.0116], [135.777, 35.003], [135.785, 34.9949]],
+                        },
+                    }
+                ],
+            }
+        )
+
+    monkeypatch.setattr("app.services.routing_service.requests.get", fake_osrm_bike)
+    kyoto_bike = route_segment(
+        35.0116,
+        135.7681,
+        34.9949,
+        135.7850,
+        "cycling",
+        cache_dir=tmp_path,
+        amap_api_key="bike-key",
+    )
+    assert len(osrm_urls) == 1
+    assert "routed-bike/route/v1/bike/" in osrm_urls[0]
+    assert kyoto_bike["status"] == "ok"
+    assert kyoto_bike["provider"] == "osrm"
+    assert kyoto_bike["effective_mode"] == "cycling"
+
+    # 超过 400 公里应直接退回直线，不触发网络请求
+    far_bike = route_segment(39.9042, 116.4074, 31.2304, 121.4737, "cycling", cache_dir=tmp_path)
+    assert far_bike["status"] == "fallback"
+    assert "400 公里" in far_bike["fallback_reason"]
+    assert len(osrm_urls) == 1

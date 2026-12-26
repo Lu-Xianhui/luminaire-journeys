@@ -51,6 +51,7 @@ from app.services.legacy_map_migrator import (
 )
 from app.services.map_generator import generate_map_html
 from app.services.routing_service import (
+    DEFAULT_OSRM_CYCLING_BASE_URL,
     DEFAULT_OSRM_DRIVING_BASE_URL,
     DEFAULT_OSRM_WALKING_BASE_URL,
     MAX_BATCH_SEGMENTS,
@@ -638,6 +639,9 @@ def api_journey_routes_resolve(journey_id: str):
             provider=str(current_app.config.get("ROUTING_PROVIDER", "auto")),
             osrm_walking_base_url=str(
                 current_app.config.get("OSRM_WALKING_BASE_URL", DEFAULT_OSRM_WALKING_BASE_URL)
+            ),
+            osrm_cycling_base_url=str(
+                current_app.config.get("OSRM_CYCLING_BASE_URL", DEFAULT_OSRM_CYCLING_BASE_URL)
             ),
             osrm_driving_base_url=str(
                 current_app.config.get("OSRM_DRIVING_BASE_URL", DEFAULT_OSRM_DRIVING_BASE_URL)

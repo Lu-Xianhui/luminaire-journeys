@@ -29,13 +29,14 @@ from app.services.region_illustration import _is_geographic_china, _is_hong_kong
 
 logger = logging.getLogger(__name__)
 
-ROUTE_MODES = ("straight", "walking", "driving")
+ROUTE_MODES = ("straight", "walking", "cycling", "driving")
 VALID_PROVIDERS = ("auto", "amap", "osrm")
 
 CACHE_VERSION = "v1"
 CACHE_TTL_SECONDS = 30 * 24 * 3600
 SHORT_SEGMENT_METERS = 30.0
 MAX_WALKING_STRAIGHT_METERS = 80_000.0
+MAX_CYCLING_STRAIGHT_METERS = 400_000.0
 MAX_DRIVING_STRAIGHT_METERS = 6_000_000.0
 MAX_SNAP_ANCHOR_METERS = 350.0
 MAX_BATCH_SEGMENTS = 25
@@ -43,13 +44,15 @@ MAX_CONCURRENT_REQUESTS = 2
 MAX_SIMPLIFIED_POINTS = 500
 
 AMAP_WALKING_URL = "https://restapi.amap.com/v3/direction/walking"
+AMAP_CYCLING_URL = "https://restapi.amap.com/v4/direction/bicycling"
 AMAP_DRIVING_URL = "https://restapi.amap.com/v3/direction/driving"
 DEFAULT_OSRM_WALKING_BASE_URL = "https://routing.openstreetmap.de/routed-foot"
+DEFAULT_OSRM_CYCLING_BASE_URL = "https://routing.openstreetmap.de/routed-bike"
 DEFAULT_OSRM_DRIVING_BASE_URL = "https://routing.openstreetmap.de/routed-car"
 USER_AGENT = "LuminaireJourneys/1.0 (interactive personal travel journal)"
 
 _MACAU_BOX = (22.10, 22.22, 113.52, 113.60)
-_MODE_LABELS = {"straight": "直线", "walking": "步行", "driving": "驾车"}
+_MODE_LABELS = {"straight": "直线", "walking": "步行", "cycling": "骑行", "driving": "驾车"}
 
 
 class RoutingError(RuntimeError):
@@ -134,11 +137,12 @@ def route_segment(
     amap_api_key: str = "",
     provider: str = "auto",
     osrm_walking_base_url: str = DEFAULT_OSRM_WALKING_BASE_URL,
+    osrm_cycling_base_url: str = DEFAULT_OSRM_CYCLING_BASE_URL,
     osrm_driving_base_url: str = DEFAULT_OSRM_DRIVING_BASE_URL,
     cache_only: bool = False,
     segment_key: str = "",
 ) -> dict:
-    """为单段起终点规划直线/步行/驾车路线。"""
+    """为单段起终点规划直线/步行/骑行/驾车路线。"""
     if not is_valid_mode(mode):
         raise ValueError(f"不支持的路线模式: {mode}")
     lat1, lng1 = _validate_coordinate(start_lat, start_lng)
@@ -190,6 +194,21 @@ def route_segment(
             cached=False,
             needs_fetch=False,
             fallback_reason="两地相距超过 80 公里，步行路线已保持直线",
+        )
+
+    if mode == "cycling" and straight_distance > MAX_CYCLING_STRAIGHT_METERS:
+        return _result_dict(
+            segment_key=segment_key,
+            mode=mode,
+            effective_mode="straight",
+            status="fallback",
+            provider="direct",
+            points=straight_points,
+            distance_m=straight_distance,
+            duration_s=None,
+            cached=False,
+            needs_fetch=False,
+            fallback_reason="两地相距超过 400 公里，骑行路线已保持直线",
         )
 
     if mode == "driving" and straight_distance > MAX_DRIVING_STRAIGHT_METERS:
@@ -269,7 +288,12 @@ def route_segment(
             if backend == "amap":
                 routed = _fetch_amap_route(lat1, lng1, lat2, lng2, mode, amap_api_key)
             else:
-                base_url = osrm_walking_base_url if mode == "walking" else osrm_driving_base_url
+                if mode == "walking":
+                    base_url = osrm_walking_base_url
+                elif mode == "cycling":
+                    base_url = osrm_cycling_base_url
+                else:
+                    base_url = osrm_driving_base_url
                 routed = _fetch_osrm_route(lat1, lng1, lat2, lng2, mode, base_url)
             simplified = _simplify_polyline(
                 _anchor_endpoints(routed["points"], (lat1, lng1), (lat2, lng2)),
@@ -337,6 +361,7 @@ def resolve_route_segments(
     amap_api_key: str = "",
     provider: str = "auto",
     osrm_walking_base_url: str = DEFAULT_OSRM_WALKING_BASE_URL,
+    osrm_cycling_base_url: str = DEFAULT_OSRM_CYCLING_BASE_URL,
     osrm_driving_base_url: str = DEFAULT_OSRM_DRIVING_BASE_URL,
     cache_only: bool = False,
 ) -> list[dict]:
@@ -370,6 +395,7 @@ def resolve_route_segments(
             amap_api_key=amap_api_key,
             provider=provider,
             osrm_walking_base_url=osrm_walking_base_url,
+            osrm_cycling_base_url=osrm_cycling_base_url,
             osrm_driving_base_url=osrm_driving_base_url,
             cache_only=True,
             segment_key=seg_key,
@@ -395,6 +421,7 @@ def resolve_route_segments(
                 amap_api_key=amap_api_key,
                 provider=provider,
                 osrm_walking_base_url=osrm_walking_base_url,
+                osrm_cycling_base_url=osrm_cycling_base_url,
                 osrm_driving_base_url=osrm_driving_base_url,
                 cache_only=False,
             )
@@ -426,6 +453,8 @@ def _fetch_amap_route(
     mode: str,
     api_key: str,
 ) -> dict:
+    if mode == "cycling":
+        return _fetch_amap_cycling(lat1, lng1, lat2, lng2, api_key)
     gcj_lat1, gcj_lng1 = wgs84_to_gcj02(lat1, lng1)
     gcj_lat2, gcj_lng2 = wgs84_to_gcj02(lat2, lng2)
     url = AMAP_WALKING_URL if mode == "walking" else AMAP_DRIVING_URL
@@ -473,6 +502,54 @@ def _fetch_amap_route(
     return {"points": points, "distance_m": distance_m, "duration_s": duration_s}
 
 
+def _fetch_amap_cycling(
+    lat1: float,
+    lng1: float,
+    lat2: float,
+    lng2: float,
+    api_key: str,
+) -> dict:
+    gcj_lat1, gcj_lng1 = wgs84_to_gcj02(lat1, lng1)
+    gcj_lat2, gcj_lng2 = wgs84_to_gcj02(lat2, lng2)
+    params = {
+        "key": api_key.strip(),
+        "origin": f"{gcj_lng1:.6f},{gcj_lat1:.6f}",
+        "destination": f"{gcj_lng2:.6f},{gcj_lat2:.6f}",
+    }
+    try:
+        response = requests.get(
+            AMAP_CYCLING_URL,
+            params=params,
+            headers={"User-Agent": USER_AGENT},
+            timeout=(5, 12),
+        )
+        response.raise_for_status()
+        payload = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        raise RoutingError(f"高德骑行接口请求失败: {exc}") from exc
+
+    errcode = payload.get("errcode")
+    if errcode != 0:
+        errmsg = str(payload.get("errdetail") or payload.get("errmsg") or "unknown")
+        no_route = errcode in {30001, 30002, 30003} or "OVER_DIRECTION_RANGE" in errmsg
+        raise RoutingError(f"高德骑行返回异常({errcode}): {errmsg}", no_route=no_route)
+
+    paths = (payload.get("data") or {}).get("paths") or []
+    if not paths:
+        raise RoutingError("高德未返回可用骑行路径", no_route=True)
+
+    best = paths[0]
+    points = _parse_amap_polyline(best.get("steps") or [])
+    if len(points) < 2:
+        raise RoutingError("高德骑行路径坐标点不足", no_route=True)
+
+    distance_m = _safe_float(best.get("distance"))
+    duration_s = _safe_float(best.get("duration"))
+    if distance_m is None:
+        distance_m = _polyline_length_meters(points)
+    return {"points": points, "distance_m": distance_m, "duration_s": duration_s}
+
+
 def _parse_amap_polyline(steps: Iterable[Mapping]) -> list[list[float]]:
     points: list[list[float]] = []
     for step in steps:
@@ -505,7 +582,12 @@ def _fetch_osrm_route(
     mode: str,
     base_url: str,
 ) -> dict:
-    profile = "foot" if mode == "walking" else "driving"
+    if mode == "walking":
+        profile = "foot"
+    elif mode == "cycling":
+        profile = "bike"
+    else:
+        profile = "driving"
     clean_base = str(base_url or "").rstrip("/")
     if not clean_base:
         raise RoutingError("未配置 OSRM 服务地址")

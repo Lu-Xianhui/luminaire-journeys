@@ -201,6 +201,12 @@ class TestIndexManager:
         assert delete_entry(tmp_path, jid, second_id) is True
         assert get_journey(tmp_path, jid)["route_preferences"]["segments"] == {}
 
+        # 支持骑行模式偏好持久化
+        cycling_saved = update_journey_route_preferences(
+            tmp_path, jid, default_mode="cycling", reset_segments=True
+        )
+        assert cycling_saved == {"default_mode": "cycling", "segments": {}}
+
         # 非法模式或键名应报错
         with pytest.raises(ValueError):
             update_journey_route_preferences(tmp_path, jid, default_mode="flying")

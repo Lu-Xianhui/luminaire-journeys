@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 INDEX_FILENAME = ".travel_log_index.json"
 SCHEMA_VERSION = "1.0"
-ROUTE_MODES = frozenset({"straight", "walking", "driving"})
+ROUTE_MODES = frozenset({"straight", "walking", "cycling", "driving"})
 MAX_ROUTE_SEGMENT_OVERRIDES = 2_000
 _index_lock = threading.RLock()
 
