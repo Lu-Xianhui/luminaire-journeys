@@ -1661,6 +1661,129 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         mixed: Object.keys(requestedModes).length > 1
       };
     }
+    function densifyProjectedPoints(projPts, maxStepPx, maxPoints) {
+      if (!Array.isArray(projPts) || projPts.length < 2) return projPts || [];
+      const out = [projPts[0]];
+      const step = Math.max(8, maxStepPx || 24);
+      const cap = Math.max(32, maxPoints || 220);
+      for (let i = 1; i < projPts.length; i += 1) {
+        const a = projPts[i - 1], b = projPts[i];
+        const dist = Math.hypot(b.x - a.x, b.y - a.y);
+        if (dist > step && out.length < cap) {
+          const parts = Math.min(Math.ceil(dist / step), Math.max(1, cap - out.length));
+          for (let k = 1; k < parts; k += 1) {
+            const r = k / parts;
+            out.push({ x: a.x + (b.x - a.x) * r, y: a.y + (b.y - a.y) * r });
+          }
+        }
+        out.push(b);
+      }
+      return out;
+    }
+    function computeParallelDisplayCoords(segments, projectFn, unprojectFn) {
+      if (!Array.isArray(segments) || segments.length < 2) {
+        return (segments || []).map(function(seg) { return seg.coords; });
+      }
+      const CELL = 12;
+      const MAX_DIST_SQ = 18 * 18;
+      const ALIGN_COS = 0.78;
+      const TAPER_PX = 24;
+      const projectedList = segments.map(function(seg) {
+        const raw = (seg.coords || []).map(projectFn);
+        const pts = densifyProjectedPoints(raw, 24, 220);
+        const tangents = new Array(pts.length);
+        const cumDist = new Array(pts.length);
+        cumDist[0] = 0;
+        for (let i = 1; i < pts.length; i += 1) {
+          cumDist[i] = cumDist[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+        }
+        for (let i = 0; i < pts.length; i += 1) {
+          const prev = pts[Math.max(0, i - 1)];
+          const next = pts[Math.min(pts.length - 1, i + 1)];
+          const dx = next.x - prev.x, dy = next.y - prev.y;
+          const len = Math.hypot(dx, dy) || 1;
+          tangents[i] = { tx: dx / len, ty: dy / len };
+        }
+        return { segIndex: seg.index, pts: pts, tangents: tangents, cumDist: cumDist, totalLen: cumDist[pts.length - 1] || 0 };
+      });
+      const grid = new Map();
+      projectedList.forEach(function(item) {
+        if (item.totalLen < 12) return;
+        for (let i = 0; i < item.pts.length; i += 1) {
+          const pt = item.pts[i], t = item.tangents[i];
+          const gx = Math.floor(pt.x / CELL), gy = Math.floor(pt.y / CELL);
+          const key = gx + "," + gy;
+          let bucket = grid.get(key);
+          if (!bucket) { bucket = []; grid.set(key, bucket); }
+          bucket.push({ segIndex: item.segIndex, x: pt.x, y: pt.y, tx: t.tx, ty: t.ty });
+        }
+      });
+      return projectedList.map(function(item, sIdx) {
+        const pts = item.pts;
+        if (pts.length < 2 || item.totalLen < 12) return segments[sIdx].coords;
+        const ox = new Array(pts.length).fill(0);
+        const oy = new Array(pts.length).fill(0);
+        let hasAnyOffset = false;
+        for (let i = 1; i < pts.length - 1; i += 1) {
+          const pt = pts[i], t = item.tangents[i];
+          const gx = Math.floor(pt.x / CELL), gy = Math.floor(pt.y / CELL);
+          const alignedMap = new Map();
+          alignedMap.set(item.segIndex, { segIndex: item.segIndex, tx: t.tx, ty: t.ty, distSq: 0 });
+          for (let dx = -1; dx <= 1; dx += 1) {
+            for (let dy = -1; dy <= 1; dy += 1) {
+              const bucket = grid.get((gx + dx) + "," + (gy + dy));
+              if (!bucket) continue;
+              for (let b = 0; b < bucket.length; b += 1) {
+                const cand = bucket[b];
+                if (cand.segIndex === item.segIndex) continue;
+                const d2 = (cand.x - pt.x) * (cand.x - pt.x) + (cand.y - pt.y) * (cand.y - pt.y);
+                if (d2 > MAX_DIST_SQ) continue;
+                const dot = Math.abs(t.tx * cand.tx + t.ty * cand.ty);
+                if (dot < ALIGN_COS) continue;
+                const existing = alignedMap.get(cand.segIndex);
+                if (!existing || d2 < existing.distSq) {
+                  alignedMap.set(cand.segIndex, { segIndex: cand.segIndex, tx: cand.tx, ty: cand.ty, distSq: d2 });
+                }
+              }
+            }
+          }
+          if (alignedMap.size < 2) continue;
+          const groupIndices = Array.from(alignedMap.keys()).sort(function(a, b) { return a - b; });
+          const leader = alignedMap.get(groupIndices[0]);
+          const rank = groupIndices.indexOf(item.segIndex);
+          const k = groupIndices.length;
+          const spacing = Math.min(7.5, 22 / (k - 1));
+          const distFromStart = item.cumDist[i];
+          const distFromEnd = item.totalLen - distFromStart;
+          const taper = Math.min(1, distFromStart / TAPER_PX, distFromEnd / TAPER_PX);
+          const mag = (rank - (k - 1) / 2) * spacing * taper;
+          if (Math.abs(mag) > 0.1) {
+            // 使用走廊最小序号路段的真实切线作为统一参考方向，确保正向/折返与竖直路段均连续不翻转
+            ox[i] = -leader.ty * mag;
+            oy[i] = leader.tx * mag;
+            hasAnyOffset = true;
+          }
+        }
+        if (!hasAnyOffset) return segments[sIdx].coords;
+        // 三轮局部平滑，使并线进入与分岔自然柔顺且首尾严格归零贴合相签
+        for (let pass = 0; pass < 3; pass += 1) {
+          const nextOx = ox.slice(), nextOy = oy.slice();
+          for (let i = 1; i < pts.length - 1; i += 1) {
+            nextOx[i] = ox[i - 1] * 0.25 + ox[i] * 0.5 + ox[i + 1] * 0.25;
+            nextOy[i] = oy[i - 1] * 0.25 + oy[i] * 0.5 + oy[i + 1] * 0.25;
+          }
+          for (let i = 1; i < pts.length - 1; i += 1) {
+            ox[i] = nextOx[i];
+            oy[i] = nextOy[i];
+          }
+        }
+        return pts.map(function(pt, i) {
+          if (i === 0) return segments[sIdx].coords[0];
+          if (i === pts.length - 1) return segments[sIdx].coords[segments[sIdx].coords.length - 1];
+          return unprojectFn({ x: pt.x + ox[i], y: pt.y + oy[i] });
+        });
+      });
+    }
     /* ROUTE_HELPERS_END */
     const mapNetworkState = document.getElementById("map-network-state");
     function setMapNetworkState(kind, message) {
@@ -2733,8 +2856,23 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           cacheKey: cKey,
           straightDistanceM: straightDistanceM,
           result: cachedResult,
-          coords: coords
+          coords: coords,
+          displayCoords: coords
         });
+      }
+      if (segments.length >= 2 && map && typeof map.getZoom === "function") {
+        const zoom = map.getZoom();
+        const displayList = computeParallelDisplayCoords(
+          segments,
+          function(pair) { return map.project(L.latLng(pair[0], pair[1]), zoom); },
+          function(pt) {
+            const ll = map.unproject(L.point(pt.x, pt.y), zoom);
+            return [ll.lat, ll.lng];
+          }
+        );
+        for (let i = 0; i < segments.length; i += 1) {
+          segments[i].displayCoords = displayList[i] || segments[i].coords;
+        }
       }
       return segments;
     }
@@ -2761,36 +2899,37 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     function drawActiveSegment(seg, isSelected) {
       const res = seg.result;
       const effectiveMode = res ? res.effective_mode : "straight";
+      const lineCoords = seg.displayCoords || seg.coords;
       const opts = { pane: "routeActivePane", renderer: routeActiveRenderer, lineCap: "round", lineJoin: "round", interactive: false };
       // 克制的纸面墨线提亮：不加霓虹外发光，只保持细影+白边并提亮原色本身
       if (effectiveMode === "driving") {
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#161d26", weight: isSelected ? 12.8 : 12.2, opacity: isSelected ? .30 : .26 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 9.8 : 9.4, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#2b72cc" : "#2463b0", weight: isSelected ? 6.0 : 5.6, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 1.5 : 1.4, opacity: isSelected ? .90 : .82 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#161d26", weight: isSelected ? 12.8 : 12.2, opacity: isSelected ? .30 : .26 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 9.8 : 9.4, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: isSelected ? "#2b72cc" : "#2463b0", weight: isSelected ? 6.0 : 5.6, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 1.5 : 1.4, opacity: isSelected ? .90 : .82 })).addTo(highlightLayer);
       } else if (effectiveMode === "cycling") {
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#1d1711", weight: isSelected ? 12.2 : 11.6, opacity: isSelected ? .28 : .24 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 9.4 : 8.8, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#e07c18" : "#d47418", weight: isSelected ? 5.6 : 5.2, opacity: .30 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#e07c18" : "#d47418", weight: isSelected ? 5.6 : 5.2, opacity: 1, dashArray: "10 5 2 5" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1711", weight: isSelected ? 12.2 : 11.6, opacity: isSelected ? .28 : .24 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 9.4 : 8.8, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: isSelected ? "#e07c18" : "#d47418", weight: isSelected ? 5.6 : 5.2, opacity: .30 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: isSelected ? "#e07c18" : "#d47418", weight: isSelected ? 5.6 : 5.2, opacity: 1, dashArray: "10 5 2 5" })).addTo(highlightLayer);
       } else if (effectiveMode === "walking") {
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 11.8 : 11.2, opacity: isSelected ? .28 : .24 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 9.0 : 8.6, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#e34436" : "#d63d32", weight: isSelected ? 5.4 : 5.0, opacity: .30 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#e34436" : "#d63d32", weight: isSelected ? 5.4 : 5.0, opacity: 1, dashArray: "12 7" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 11.8 : 11.2, opacity: isSelected ? .28 : .24 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 9.0 : 8.6, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: isSelected ? "#e34436" : "#d63d32", weight: isSelected ? 5.4 : 5.0, opacity: .30 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: isSelected ? "#e34436" : "#d63d32", weight: isSelected ? 5.4 : 5.0, opacity: 1, dashArray: "12 7" })).addTo(highlightLayer);
       } else if (res && res.status === "fallback") {
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 8.6 : 8.0, opacity: .20 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.2 : 6.8, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#d64536", weight: isSelected ? 4.2 : 3.8, opacity: 1, dashArray: "4 7" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 8.6 : 8.0, opacity: .20 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.2 : 6.8, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#d64536", weight: isSelected ? 4.2 : 3.8, opacity: 1, dashArray: "4 7" })).addTo(highlightLayer);
       } else if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
         const pendingColor = seg.requestedMode === "driving" ? "#286ec4" : (seg.requestedMode === "cycling" ? "#d47418" : "#dc3f32");
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 8.4 : 7.8, opacity: .18 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.0 : 6.6, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: pendingColor, weight: isSelected ? 4.2 : 3.8, opacity: .94, dashArray: "6 6" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 8.4 : 7.8, opacity: .18 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.0 : 6.6, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: pendingColor, weight: isSelected ? 4.2 : 3.8, opacity: .94, dashArray: "6 6" })).addTo(highlightLayer);
       } else {
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 9.0 : 8.4, opacity: .22 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.4 : 6.8, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(seg.coords, Object.assign({}, opts, { color: isSelected ? "#d65136" : "#c4563a", weight: isSelected ? 4.6 : 4.2, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 9.0 : 8.4, opacity: .22 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.4 : 6.8, opacity: 1 })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: isSelected ? "#d65136" : "#c4563a", weight: isSelected ? 4.6 : 4.2, opacity: 1 })).addTo(highlightLayer);
       }
     }
     function drawSegmentHighlight(segments) {
@@ -2833,7 +2972,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             iconAnchor: [22, 66]
           })
         }).addTo(endpointLayer);
-        const activeArrow = polylineMidpointAndBearing(selectedSeg.coords);
+        const activeArrow = polylineMidpointAndBearing(selectedSeg.displayCoords || selectedSeg.coords);
         L.marker(activeArrow.midpoint, {
           pane: "routeArrowPane",
           interactive: false,
@@ -2859,7 +2998,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const limit = Number.isFinite(tolerancePx) ? tolerancePx : 18;
       const matched = [];
       segments.forEach(function(seg) {
-        const coords = seg.coords;
+        const coords = seg.displayCoords || seg.coords;
         if (!Array.isArray(coords) || coords.length < 2) return;
         let minDist = Infinity;
         let prevPt = map.latLngToContainerPoint(coords[0]);
@@ -3221,37 +3360,38 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       segments.forEach(function(seg) {
         const res = seg.result;
         const effectiveMode = res ? res.effective_mode : "straight";
+        const lineCoords = seg.displayCoords || seg.coords;
         if (effectiveMode === "walking") {
           hasRoadRoute = true;
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#1d1815", weight: 11.0, opacity: .24 })).addTo(routeLayer);
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 8.2, opacity: .96 })).addTo(routeLayer);
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#be342b", weight: 4.6, opacity: .26 })).addTo(routeLayer);
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#be342b", weight: 4.6, opacity: .98, dashArray: "12 7" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#1d1815", weight: 11.0, opacity: .24 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 8.2, opacity: .96 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#be342b", weight: 4.6, opacity: .26 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#be342b", weight: 4.6, opacity: .98, dashArray: "12 7" })).addTo(routeLayer);
         } else if (effectiveMode === "cycling") {
           hasRoadRoute = true;
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#1d1711", weight: 11.4, opacity: .24 })).addTo(routeLayer);
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 8.6, opacity: .96 })).addTo(routeLayer);
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#b86214", weight: 4.8, opacity: .28 })).addTo(routeLayer);
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#b86214", weight: 4.8, opacity: .98, dashArray: "10 5 2 5" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#1d1711", weight: 11.4, opacity: .24 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 8.6, opacity: .96 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#b86214", weight: 4.8, opacity: .28 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#b86214", weight: 4.8, opacity: .98, dashArray: "10 5 2 5" })).addTo(routeLayer);
         } else if (effectiveMode === "driving") {
           hasRoadRoute = true;
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#161d26", weight: 12.0, opacity: .26 })).addTo(routeLayer);
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 9.0, opacity: .97 })).addTo(routeLayer);
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#1b4d89", weight: 5.2, opacity: .98 })).addTo(routeLayer);
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fff8eb", weight: 1.3, opacity: .65 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#161d26", weight: 12.0, opacity: .26 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 9.0, opacity: .97 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#1b4d89", weight: 5.2, opacity: .98 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fff8eb", weight: 1.3, opacity: .65 })).addTo(routeLayer);
         } else if (res && res.status === "fallback") {
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.4, opacity: .88 })).addTo(routeLayer);
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#a84438", weight: 3.4, opacity: .9, dashArray: "3 7" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.4, opacity: .88 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#a84438", weight: 3.4, opacity: .9, dashArray: "3 7" })).addTo(routeLayer);
         } else if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
           const pendingBase = seg.requestedMode === "driving" ? "#1b4d89" : (seg.requestedMode === "cycling" ? "#b86214" : "#be342b");
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.0, opacity: .75 })).addTo(routeLayer);
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: pendingBase, weight: 3.2, opacity: .55, dashArray: "6 6" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.0, opacity: .75 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: pendingBase, weight: 3.2, opacity: .55, dashArray: "6 6" })).addTo(routeLayer);
         } else {
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.0, opacity: .82 })).addTo(routeLayer);
-          L.polyline(seg.coords, Object.assign({}, baseOpts, { color: seg.color, weight: 3.6, opacity: .88 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.0, opacity: .82 })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: seg.color, weight: 3.6, opacity: .88 })).addTo(routeLayer);
         }
         if (config.routingEnabled) {
-          const hitLine = L.polyline(seg.coords, { pane: "routeHitPane", renderer: routeHitRenderer, color: seg.color, weight: 16, opacity: 0, interactive: true }).addTo(routeHitLayer);
+          const hitLine = L.polyline(lineCoords, { pane: "routeHitPane", renderer: routeHitRenderer, color: seg.color, weight: 16, opacity: 0, interactive: true }).addTo(routeHitLayer);
           hitLine.bindTooltip(buildSegmentTooltip(seg), { sticky: true, direction: "auto", opacity: .96, className: "route-tooltip" });
           hitLine.on("mouseover", function() {
             hoveredSegmentKey = seg.key;
@@ -3281,7 +3421,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const step = Math.max(1, Math.ceil(segments.length / 90));
       for (let index = 0; index < segments.length; index += step) {
         const seg = segments[index];
-        const arrowSpec = polylineMidpointAndBearing(seg.coords);
+        const arrowSpec = polylineMidpointAndBearing(seg.displayCoords || seg.coords);
         const angle = arrowSpec.bearing.toFixed(2) + "deg";
         L.marker(arrowSpec.midpoint, { pane: "routeArrowPane", interactive: false, keyboard: false, icon: L.divIcon({ html: '<span class="route-arrow" style="--bearing:' + angle + '"></span>', className: "direction-arrow", iconSize: [12, 14], iconAnchor: [6, 7] }) }).addTo(arrowLayer);
       }
@@ -3705,7 +3845,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
 
     fitJourney(); mountVectorBasemap(); renderMarkers(); renderRoute(); renderEntries(); hydrateActiveRoutes(true);
-    map.on("zoomend", syncArrowVisibility);
+    map.on("zoomend", function() {
+      renderRoute();
+    });
     map.on("click", function(event) {
       if (activePoint && !isLocated(activePoint)) placeUnlocatedPhoto(activePoint, event.latlng);
       else if (config.editable && waypointEditMode && selectedSegmentKey) {

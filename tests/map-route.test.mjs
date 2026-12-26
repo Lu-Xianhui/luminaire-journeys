@@ -65,6 +65,7 @@ function loadRouteHelpers() {
       providerDisplayName,
       chunkArray,
       summarizeRouteSegments,
+      computeParallelDisplayCoords,
     };
   `;
   return new Function(snippet)();
@@ -225,4 +226,32 @@ test('clusterRadiusForZoom tightens progressively without a hard cliff and respe
     assert.ok(cur >= 36, `expected Polaroid-width-safe minimum radius at zoom ${z}: ${cur}`);
     prev = cur;
   }
+});
+
+test('computeParallelDisplayCoords separates overlapping forward/reverse corridors while preserving endpoints and crossings', () => {
+  // 简化 1:1 平面投影（1 单位 = 1px）便于精确验证几何法线偏移
+  const proj = (pair) => ({ x: pair[1], y: pair[0] });
+  const unproj = (pt) => [pt.y, pt.x];
+
+  // 同廊反向重合：seg0 自西向东 (0,0)->(0,160)，seg1 自东向西 (0,160)->(0,0)
+  const seg0 = { index: 0, coords: [[0, 0], [0, 160]] };
+  const seg1 = { index: 1, coords: [[0, 160], [0, 0]] };
+  const [d0, d1] = helpers.computeParallelDisplayCoords([seg0, seg1], proj, unproj);
+  // 首尾端点必须严格锚定原照片坐标
+  assert.deepEqual(d0[0], [0, 0]);
+  assert.deepEqual(d0[d0.length - 1], [0, 160]);
+  assert.deepEqual(d1[0], [0, 160]);
+  assert.deepEqual(d1[d1.length - 1], [0, 0]);
+  // 中段应沿垂直法线左右并排错开（y 方向相反，总间距约 7.5px）
+  const mid0 = d0[Math.floor(d0.length / 2)];
+  const mid1 = d1[Math.floor(d1.length / 2)];
+  assert.ok(mid0[0] * mid1[0] < 0, `expected opposite sides, got y0=${mid0[0]}, y1=${mid1[0]}`);
+  assert.ok(Math.abs(mid0[0] - mid1[0]) >= 5.0, `expected visible separation >=5px, got ${Math.abs(mid0[0] - mid1[0])}`);
+
+  // 十字交叉路段（90 度相交而非并行）不应被误错开
+  const horiz = { index: 0, coords: [[80, 0], [80, 160]] };
+  const vert = { index: 1, coords: [[0, 80], [160, 80]] };
+  const [dh, dv] = helpers.computeParallelDisplayCoords([horiz, vert], proj, unproj);
+  assert.deepEqual(dh, horiz.coords);
+  assert.deepEqual(dv, vert.coords);
 });
