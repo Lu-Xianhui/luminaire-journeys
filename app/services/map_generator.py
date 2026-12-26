@@ -719,7 +719,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .cluster-shell { border: 0 !important; background: transparent !important; }
     .route-dock {
       position: absolute;
-      z-index: 706;
+      z-index: 806;
       left: 20px;
       bottom: 22px;
       width: min(540px, calc(100% - 40px));
@@ -895,6 +895,24 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       animation: entryIn .22s cubic-bezier(.2, .8, .2, 1) both;
     }
     .segment-popover[hidden] { display: none; }
+    #map:has(.segment-popover:not([hidden])) .map-hint { visibility: hidden; }
+    @media (min-width: 761px) {
+      /* Let the reader compare the station list to the full line on the map. */
+      .segment-popover.is-transit {
+        position: fixed;
+        right: 10px;
+        bottom: 12px;
+        width: 334px;
+        max-height: calc(100dvh - 24px);
+      }
+      .segment-popover.is-transit .route-mode-group { width: 100%; }
+      .segment-popover.is-transit .route-btn {
+        flex: 1;
+        justify-content: center;
+        padding-inline: 4px;
+        gap: 4px;
+      }
+    }
     .segment-popover-head {
       display: flex;
       justify-content: space-between;
@@ -1107,13 +1125,14 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     .transit-stop:hover::before, .transit-stop:focus-visible::before { width: 13px; height: 13px; }
     .leaflet-tooltip.transit-stop-tip {
-      max-width: min(320px, 74vw);
+      width: max-content;
+      max-width: min(310px, 45vw);
       color: #164e41;
       background: #fffdf6;
       border-color: #92ad9c;
       font: 13px/1.55 var(--font-journal);
       white-space: pre-line;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
     }
     .segment-waypoint-bar {
       display: flex;
@@ -1254,7 +1273,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       .map-folio-frame { inset: 5px; }
       .leaflet-top.leaflet-left { top: 4px; left: 4px; }
       .map-network-state { right:8px; bottom:8px; max-width:calc(100% - 16px); }
-      .route-dock { left: 8px; bottom: 10px; max-width: calc(100% - 16px); gap: 7px; }
+      .route-dock { left: 8px; bottom: 23px; max-width: calc(100% - 16px); gap: 7px; }
       .route-toolbar { padding: 7px 9px; }
       .segment-popover {
         position: fixed;
@@ -1269,6 +1288,13 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       .route-btn { gap: 4px; padding-inline: 6px; min-height: 30px; }
       .transit-itinerary { padding: 6px 8px; }
       .transit-plan { grid-template-columns: 50px minmax(0, 1fr); }
+      .segment-popover.is-transit .segment-popover-endpoints { margin: 0 0 5px; }
+      .segment-popover.is-transit .segment-popover-detail { margin-top: 4px; font-size: 11px; }
+      .segment-popover.is-transit .transit-plans { margin-top: 5px; gap: 4px; }
+      .segment-popover .transit-plan { scroll-margin-bottom: 42px; }
+      .segment-popover.is-transit .transit-itinerary { row-gap: 1px; padding-block: 4px; }
+      .segment-popover.is-transit .segment-popover-actions { margin-top: 4px; padding-top: 4px; }
+      .leaflet-control-attribution { max-width: calc(100vw - 8px); }
       .segment-popover-actions { position: sticky; bottom: -10px; padding-bottom: 6px; background: #f9f5ed; }
       body.editor-active .leaflet-control-container,
       body.editor-active .map-hint,
@@ -1528,7 +1554,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     function normaliseRoutePreferences(raw) {
       const valid = mode => typeof mode === "string" && Object.prototype.hasOwnProperty.call(ROUTE_MODE_LABELS, mode);
-      const validKey = key => key.length <= 128 && key.split("-->").length === 2 && key.split("-->").every(part => part.trim());
+      const validKey = key => {
+        const endpoints = key.split("-->");
+        return key.length <= 128 && endpoints.length === 2 && endpoints.every(part => part.trim());
+      };
       const defaultMode = raw && valid(raw.default_mode)
         ? raw.default_mode
         : "straight";
@@ -3366,10 +3395,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       routeToolbarEl.hidden = !visible;
       if (!visible) return;
       const summary = summarizeRouteSegments(segments);
-      const hasOverrides = Object.keys(routePreferences.segments).length > 0;
+      const uniformMode = summary.mixed ? null : segments[0].requestedMode;
       routeToolbarEl.querySelectorAll("[data-route-mode]").forEach(function(btn) {
         const mode = btn.getAttribute("data-route-mode");
-        btn.setAttribute("aria-pressed", !hasOverrides && routePreferences.default_mode === mode ? "true" : "false");
+        btn.setAttribute("aria-pressed", uniformMode === mode ? "true" : "false");
       });
       routeCancelBtn.hidden = !routeProgressState;
       routeSummaryEl.className = "route-summary";
@@ -3389,7 +3418,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         return;
       }
       const parts = [];
-      if (summary.mixed || hasOverrides) {
+      if (summary.mixed) {
         const modeCounts = [];
         if (summary.walkingCount) modeCounts.push(summary.walkingCount + " 段步行");
         if (summary.cyclingCount) modeCounts.push(summary.cyclingCount + " 段骑行");
@@ -3398,7 +3427,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         if (summary.straightCount) modeCounts.push(summary.straightCount + " 段直线");
         parts.push("混合路线：" + modeCounts.join(" / "));
       } else {
-        parts.push(ROUTE_MODE_LABELS[routePreferences.default_mode] + "路线");
+        parts.push(ROUTE_MODE_LABELS[uniformMode] + "路线");
       }
       if (summary.totalDistanceM > 0) parts.push(formatDistance(summary.totalDistanceM));
       const totalDur = formatDuration(summary.totalDurationS);
@@ -3436,7 +3465,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         return;
       }
       // Keep focused cards and scroll position across selections, zoom and batch refreshes.
-      if (segmentPlansEl.renderedPlans !== plans || segmentPlansEl.dataset.segment !== seg.key) {
+      const newList = segmentPlansEl.renderedPlans !== plans || segmentPlansEl.dataset.segment !== seg.key;
+      if (newList) {
         segmentPlansEl.replaceChildren();
         segmentPlansEl.dataset.segment = seg.key;
         segmentPlansEl.renderedPlans = plans;
@@ -3468,6 +3498,13 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       Array.from(segmentPlansEl.children).forEach(function(card, index) {
         card.setAttribute("aria-pressed", String(index === result.selected_plan));
       });
+      if (newList) {
+        requestAnimationFrame(function() {
+          if (segmentPlansEl.renderedPlans !== plans || selectedSegmentKey !== seg.key) return;
+          const active = segmentPlansEl.querySelector('[aria-pressed="true"]');
+          if (active) active.scrollIntoView({ block: "nearest", inline: "nearest" });
+        });
+      }
     }
     function refreshSegmentPopover(segments) {
       if (!config.routingEnabled || !selectedSegmentKey) {
@@ -3481,6 +3518,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         return;
       }
       segmentTitleEl.textContent = "第 " + String(seg.index + 1).padStart(2, "0") + " → " + String(seg.index + 2).padStart(2, "0") + " 站";
+      segmentPopoverEl.classList.toggle("is-transit", seg.requestedMode === "transit");
       segmentPrevBtn.disabled = seg.index <= 0;
       segmentNextBtn.disabled = seg.index >= segments.length - 1;
       const validOverlaps = overlappingSegmentKeys
@@ -4278,7 +4316,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const located = points.filter(isLocated);
       if (!located.length) { map.setView([28, 118], 3); return; }
       if (located.length === 1) { map.setView([located[0].lat, located[0].lng], 13); return; }
-      map.fitBounds(L.latLngBounds(located.map(function(point) { return [point.lat, point.lng]; })), { padding: [38, 38], maxZoom: 14 });
+      const height = map.getSize().y;
+      const top = Math.min(84, Math.round(height * .17));
+      const bottom = config.routingEnabled ? Math.min(114, Math.round(height * .31)) : 38;
+      map.fitBounds(L.latLngBounds(located.map(function(point) { return [point.lat, point.lng]; })), {
+        paddingTopLeft: [38, top], paddingBottomRight: [38, bottom], maxZoom: 14
+      });
     }
 
     fitJourney(); mountVectorBasemap(); renderMarkers(); renderRoute(); renderEntries(); hydrateActiveRoutes(true);
