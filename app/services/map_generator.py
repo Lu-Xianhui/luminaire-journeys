@@ -465,37 +465,39 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .marker-pin {
       position: relative; display: grid; place-items: center;
       animation: markerIn .42s cubic-bezier(.2,.9,.25,1.2) both;
+      transition: transform .18s ease, box-shadow .18s ease;
     }
     .marker-pin.photo {
-      width: 32px; height: 43px; padding-bottom: 5px;
-      color: #173f3e;
-      border: 1px solid rgba(42,101,97,.82);
-      clip-path: polygon(12% 0,88% 0,98% 30%,83% 66%,50% 100%,17% 66%,2% 30%);
-      background: linear-gradient(145deg, #91d7cf 0%, #69c0b9 42%, #4ca39f 78%, #347b79 100%);
-      filter: drop-shadow(0 4px 5px rgba(36,75,73,.3));
+      width: 26px; height: 26px; margin-top: 4px;
+      color: var(--pin-fg, #3a2614);
+      background: var(--pin-bg, #f3ead8);
+      border: 1.8px solid var(--pin-border, #8c6b44);
+      border-radius: 50% 50% 50% 4px;
+      transform: rotate(-45deg);
+      box-shadow:
+        0 0 0 2px rgba(255, 253, 247, .94),
+        inset 0 0 0 1.5px rgba(255, 252, 244, .58),
+        0 4px 11px rgba(48, 34, 20, .28);
     }
-    .marker-pin.photo::before {
-      content: ""; position: absolute; inset: 4px 6px 10px;
-      border: 1px solid rgba(253,248,234,.68);
-      border-radius: 50% 50% 38% 38% / 34% 34% 66% 66%;
-    }
-    .marker-pin.photo::after {
-      content: ""; position: absolute; top: 5px; left: 50%; width: 7px; height: 12px;
-      transform: translateX(-50%);
-      background:
-        radial-gradient(circle at 50% 3px, transparent 0 1.7px, rgba(255,250,237,.84) 1.9px 2.8px, transparent 3px),
-        linear-gradient(rgba(255,250,237,.72),rgba(255,250,237,.72)) center 7px / 1px 6px no-repeat;
+    .custom-marker:hover .marker-pin.photo {
+      transform: translateY(-2px) scale(1.07) rotate(-45deg);
+      box-shadow:
+        0 0 0 2.5px rgba(255, 253, 247, .98),
+        inset 0 0 0 1.5px rgba(255, 252, 244, .7),
+        0 7px 16px rgba(48, 34, 20, .34);
     }
     .marker-pin.photo span {
-      position: relative; z-index: 1; margin-top: 13px;
-      color: #173f3e; text-shadow: 0 1px rgba(255,255,255,.5);
-      font: italic 600 13px/1 var(--font-numeral); letter-spacing: -.02em;
+      position: relative; z-index: 1;
+      display: inline-block;
+      transform: rotate(45deg);
+      color: var(--pin-fg, #3a2614);
+      font: italic 700 12px/1 var(--font-numeral); letter-spacing: -.02em;
     }
     .marker-pin.manual {
       width: 28px; height: 28px; margin-top: 7px;
       color: #934a3e; background: #f7efdf;
       border: 1.5px solid rgba(147,74,62,.92); border-radius: 3px;
-      box-shadow: inset 0 0 0 2px rgba(147,74,62,.14), 0 4px 9px rgba(65,45,30,.22);
+      box-shadow: 0 0 0 2px rgba(255,253,247,.88), inset 0 0 0 2px rgba(147,74,62,.14), 0 4px 9px rgba(65,45,30,.24);
       transform: rotate(-7deg);
     }
     .marker-pin.manual span { font: 600 12px/1 "Noto Serif SC", "Songti SC", serif; }
@@ -512,16 +514,27 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     .cluster-mark {
       display: grid; grid-template-rows: 1fr auto; place-items: center;
-      padding: 6px 3px 5px; border: 2px solid rgba(154,112,68,.74); border-radius: 50%;
-      color: #624a31; background: rgba(246,237,216,.94);
-      box-shadow: 0 0 0 3px rgba(246,237,216,.66), 0 5px 15px rgba(53,45,32,.24);
+      padding: 5px 3px 4px;
+      border: 2px solid var(--cluster-border, #8c6b44);
+      border-radius: 50%;
+      color: var(--cluster-fg, #3a2614);
+      background: var(--cluster-bg, #e8ce9e);
+      box-shadow:
+        0 0 0 2.5px rgba(255, 253, 247, .94),
+        inset 0 0 0 2px var(--cluster-ring, rgba(255, 250, 240, .35)),
+        0 6px 16px rgba(48, 34, 20, .26);
       font-family: var(--font-journal); line-height: 1;
+      transition: transform .18s ease, box-shadow .18s ease;
     }
-    .cluster-count { align-self: end; font: italic 600 17px/1 var(--font-numeral); }
-    .cluster-unit { align-self: start; margin-top: 1px; font-size: 10px; font-weight: 600; letter-spacing: -.04em; }
-    .cluster-small { width: 44px; height: 44px; }
-    .cluster-medium { width: 52px; height: 52px; border-color: rgba(91,108,76,.76); color: #42533a; background: rgba(235,237,214,.95); }
-    .cluster-large { width: 60px; height: 60px; border-color: rgba(55,91,80,.78); color: #294f46; background: rgba(225,235,216,.95); }
+    .cluster-shell:hover .cluster-mark {
+      transform: scale(1.06);
+      box-shadow:
+        0 0 0 3px rgba(255, 253, 247, .98),
+        inset 0 0 0 2px var(--cluster-ring, rgba(255, 250, 240, .42)),
+        0 8px 20px rgba(48, 34, 20, .34);
+    }
+    .cluster-count { align-self: end; font: italic 600 var(--cluster-count-size, 17px)/1 var(--font-numeral); }
+    .cluster-unit { align-self: start; margin-top: 1px; font-size: var(--cluster-unit-size, 10px); font-weight: 600; letter-spacing: -.04em; opacity: .92; }
     .cluster-shell { border: 0 !important; background: transparent !important; }
     .route-dock {
       position: absolute;
@@ -792,7 +805,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
 <body>
   <div class="shell">
     <div id="map" aria-label="旅程地图">
-      <div class="map-hint" id="map-hint">蒂芙尼蓝笔尖是旅记序号 · 浅色圆章是照片数量 · 点击空白处写手记</div>
+      <div class="map-hint" id="map-hint">圆签标号为单张照片 · 圆章由浅至深代表照片数量 · 点击空白处写手记</div>
       <div class="route-dock" id="route-dock">
         <div class="segment-popover" id="segment-popover" role="dialog" aria-label="单段路线设置" hidden>
           <div class="segment-popover-head">
@@ -870,6 +883,86 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const config = __CONFIG_JSON__;
     /* ROUTE_HELPERS_START */
     const ROUTE_MODE_LABELS = { straight: "直线", walking: "步行", driving: "驾车" };
+    // 和纸矿彩统一色阶（1 张浅宣暖沙 → 浅麦金 → 琥珀金 → 秋柿陶 → 60+ 绛红印泥）
+    const PHOTO_SCALE_STOPS = [
+      { t: 0.00, bg: [243, 234, 216], border: [140, 107, 68] },
+      { t: 0.28, bg: [232, 206, 158], border: [146, 102, 54] },
+      { t: 0.52, bg: [214, 160, 104], border: [138, 79, 41] },
+      { t: 0.76, bg: [172, 84, 58],   border: [114, 44, 32] },
+      { t: 1.00, bg: [134, 46, 44],   border: [82, 26, 26] }
+    ];
+    function clusterIntensity(count) {
+      const safe = Math.max(1, Number(count) || 1);
+      if (safe <= 1) return 0;
+      return Math.min(1, Math.log(safe) / Math.log(60));
+    }
+    function rgbToHex(rgb) {
+      return "#" + rgb.map(function(ch) {
+        return Math.max(0, Math.min(255, Math.round(ch))).toString(16).padStart(2, "0");
+      }).join("");
+    }
+    function relativeLuminance(rgb) {
+      const linear = rgb.map(function(ch) {
+        const s = ch / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+    }
+    function contrastRatio(rgbA, rgbB) {
+      const l1 = relativeLuminance(rgbA);
+      const l2 = relativeLuminance(rgbB);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+    function interpolateStopRgb(t, field) {
+      const clamped = Math.max(0, Math.min(1, t));
+      for (let i = 0; i < PHOTO_SCALE_STOPS.length - 1; i += 1) {
+        const left = PHOTO_SCALE_STOPS[i], right = PHOTO_SCALE_STOPS[i + 1];
+        if (clamped >= left.t && clamped <= right.t) {
+          const span = right.t - left.t || 1;
+          const ratio = (clamped - left.t) / span;
+          return [
+            left[field][0] + (right[field][0] - left[field][0]) * ratio,
+            left[field][1] + (right[field][1] - left[field][1]) * ratio,
+            left[field][2] + (right[field][2] - left[field][2]) * ratio
+          ];
+        }
+      }
+      return PHOTO_SCALE_STOPS[PHOTO_SCALE_STOPS.length - 1][field].slice();
+    }
+    function photoScaleStyle(count) {
+      const safe = Math.max(1, Math.round(Number(count) || 1));
+      const t = clusterIntensity(safe);
+      const bgRgb = interpolateStopRgb(t, "bg");
+      const borderRgb = interpolateStopRgb(t, "border");
+      const darkInk = [36, 20, 9];
+      const lightInk = [255, 252, 245];
+      const useLight = contrastRatio(bgRgb, lightInk) > contrastRatio(bgRgb, darkInk);
+      const fgRgb = useLight ? lightInk : darkInk;
+      const diameter = safe === 1 ? 26 : Math.round(38 + 22 * t);
+      return {
+        t: t,
+        bg: rgbToHex(bgRgb),
+        border: rgbToHex(borderRgb),
+        fg: rgbToHex(fgRgb),
+        ring: useLight ? "rgba(255, 250, 240, .32)" : "rgba(110, 74, 42, .16)",
+        diameter: diameter,
+        countFontSize: Math.round(15 + 5 * t),
+        unitFontSize: safe >= 100 ? 9 : 10,
+        contrast: contrastRatio(bgRgb, fgRgb)
+      };
+    }
+    function clusterRadiusForZoom(zoom) {
+      const z = Number.isFinite(zoom) ? zoom : 13;
+      if (z <= 9) return 76;
+      if (z >= 19) return 30;
+      // 下限锚定在单张圆签的视觉直径（30px），确保任何拆出的单签都不互相叠压；
+      // 间距小于一枚圆签的同地连拍点则始终保持成簇，点击时呈环形蜘蛛网清晰展开。
+      const table = [76, 68, 62, 56, 50, 45, 40, 36, 33, 31, 30];
+      const idx = z - 9;
+      const lo = Math.floor(idx);
+      const hi = Math.min(table.length - 1, lo + 1);
+      return Math.round(table[lo] + (table[hi] - table[lo]) * (idx - lo));
+    }
     function segmentKeyOf(fromId, toId) {
       return String(fromId) + "-->" + String(toId);
     }
@@ -1324,14 +1417,58 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
 
     const markerById = new Map();
     const markers = L.markerClusterGroup({
-      maxClusterRadius: 54, showCoverageOnHover: false, spiderfyOnMaxZoom: true,
-      disableClusteringAtZoom: 17, chunkedLoading: true, chunkInterval: 80, chunkDelay: 24,
+      maxClusterRadius: clusterRadiusForZoom,
+      showCoverageOnHover: true,
+      polygonOptions: {
+        color: "#8c5c32",
+        weight: 1.5,
+        opacity: .72,
+        dashArray: "5 5",
+        fillColor: "#d49c62",
+        fillOpacity: .14
+      },
+      spiderfyOnMaxZoom: true,
+      spiderfyDistanceMultiplier: 1.85,
+      spiderLegPolylineOptions: { weight: 1.5, color: "#7a5b3e", opacity: .65, dashArray: "3 4" },
+      zoomToBoundsOnClick: true,
+      animate: true,
+      chunkedLoading: true, chunkInterval: 80, chunkDelay: 24,
       iconCreateFunction: function(cluster) {
         const count = cluster.getChildCount();
-        const size = count < 10 ? "small" : count < 50 ? "medium" : "large";
-        const px = size === "small" ? 44 : size === "medium" ? 52 : 60;
-        const label = count + " 张照片，点击展开";
-        return L.divIcon({ html: '<div class="cluster-mark cluster-' + size + '" title="' + label + '" aria-label="' + label + '"><span class="cluster-count">' + count + '</span><span class="cluster-unit">张照片</span></div>', className: "cluster-shell", iconSize: [px, px] });
+        const style = photoScaleStyle(count);
+        const px = style.diameter;
+        const children = cluster.getAllChildMarkers ? cluster.getAllChildMarkers() : [];
+        const indices = children
+          .map(function(item) { return item._pointIndex; })
+          .filter(function(num) { return Number.isFinite(num); })
+          .sort(function(a, b) { return a - b; });
+        const spanText = indices.length >= 2
+          ? "第 " + String(indices[0]).padStart(2, "0") + "–" + String(indices[indices.length - 1]).padStart(2, "0") + " 站"
+          : "";
+        let spreadText = "";
+        if (cluster.getBounds) {
+          const bounds = cluster.getBounds();
+          const sw = bounds.getSouthWest(), ne = bounds.getNorthEast();
+          const diag = haversineMeters({ lat: sw.lat, lng: sw.lng }, { lat: ne.lat, lng: ne.lng });
+          spreadText = diag < 20 ? "同地连拍" : ("范围约 " + formatDistance(diag));
+        }
+        const metaParts = [spanText, spreadText].filter(Boolean);
+        const label = count + " 张照片" + (metaParts.length ? "（" + metaParts.join(" · ") + "）" : "") + "，点击展开";
+        const cssVars = [
+          "width:" + px + "px",
+          "height:" + px + "px",
+          "--cluster-bg:" + style.bg,
+          "--cluster-border:" + style.border,
+          "--cluster-fg:" + style.fg,
+          "--cluster-ring:" + style.ring,
+          "--cluster-count-size:" + style.countFontSize + "px",
+          "--cluster-unit-size:" + style.unitFontSize + "px"
+        ].join(";");
+        return L.divIcon({
+          html: '<div class="cluster-mark" style="' + cssVars + '" title="' + label + '" aria-label="' + label + '"><span class="cluster-count">' + count + '</span><span class="cluster-unit">张照片</span></div>',
+          className: "cluster-shell",
+          iconSize: [px, px]
+        });
       }
     });
     map.addLayer(markers);
@@ -1414,10 +1551,19 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     function markerIcon(point, index) {
       const markerKind = point.kind === "manual" ? "manual" : "photo";
+      if (markerKind === "manual") {
+        return L.divIcon({
+          html: '<div class="marker-pin manual"><span>记</span></div>',
+          className: "custom-marker", iconSize: [38, 42],
+          iconAnchor: [19, 34], popupAnchor: [0, -34]
+        });
+      }
+      const baseStyle = photoScaleStyle(1);
+      const pinVars = "--pin-bg:" + baseStyle.bg + ";--pin-border:" + baseStyle.border + ";--pin-fg:" + baseStyle.fg;
       return L.divIcon({
-        html: '<div class="marker-pin ' + markerKind + '"><span>' + (point.kind === "manual" ? "记" : index) + '</span></div>',
-        className: "custom-marker", iconSize: [44, 48],
-        iconAnchor: point.kind === "manual" ? [22, 35] : [22, 43], popupAnchor: [0, -40]
+        html: '<div class="marker-pin ' + markerKind + '" style="' + pinVars + '"><span>' + index + '</span></div>',
+        className: "custom-marker", iconSize: [38, 40],
+        iconAnchor: [19, 36], popupAnchor: [0, -34]
       });
     }
     function markerLabel(point) {
@@ -1459,6 +1605,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const marker = L.marker([point.lat, point.lng], {
           icon: markerIcon(point, index + 1), title: label, alt: label, keyboard: true
         });
+        marker._pointIndex = index + 1;
         marker.on("add", function() {
           const markerElement = marker.getElement();
           if (markerElement) markerElement.setAttribute("aria-label", label);
@@ -1898,8 +2045,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         : "这本旅记还是一张白纸";
       if (config.editable) {
         document.getElementById("map-hint").textContent = unlocatedCount
-          ? "先点右侧待定位照片，再点地图定位 · 笔尖为序号，圆章为照片数"
-          : "蒂芙尼蓝笔尖是旅记序号 · 浅色圆章是照片数量 · 点击空白处写手记";
+          ? "先点右侧待定位照片，再点地图定位 · 圆签为单张，圆章深浅表数量"
+          : "圆签标号为单张照片 · 圆章由浅至深代表照片数量 · 点击空白处写手记";
       }
       if (!points.length) {
         const empty = document.createElement("div");

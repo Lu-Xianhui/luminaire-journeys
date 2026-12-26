@@ -47,6 +47,10 @@ function loadRouteHelpers() {
   const snippet = fullScript.slice(start, end) + `
     return {
       ROUTE_MODE_LABELS,
+      PHOTO_SCALE_STOPS,
+      clusterIntensity,
+      photoScaleStyle,
+      clusterRadiusForZoom,
       segmentKeyOf,
       normaliseRoutePreferences,
       requestedSegmentMode,
@@ -150,4 +154,43 @@ test('formatting and summarization helpers reflect mixed modes and fallbacks', (
   assert.equal(summary.mixed, true);
   assert.equal(summary.totalDistanceM, 126700);
   assert.equal(summary.totalDurationS, 1500);
+});
+
+test('unified photo pigment scale deepens smoothly with count and preserves accessible contrast', () => {
+  const s1 = helpers.photoScaleStyle(1);
+  const s3 = helpers.photoScaleStyle(3);
+  const s9 = helpers.photoScaleStyle(9);
+  const s25 = helpers.photoScaleStyle(25);
+  const s80 = helpers.photoScaleStyle(80);
+
+  assert.equal(s1.t, 0);
+  assert.ok(s1.t < s3.t && s3.t < s9.t && s9.t < s25.t && s25.t < s80.t);
+  assert.ok(s3.diameter < s9.diameter && s9.diameter < s25.diameter && s25.diameter < s80.diameter);
+  assert.equal(s80.diameter, 60);
+  assert.notEqual(s3.bg, s9.bg);
+  assert.notEqual(s9.bg, s25.bg);
+
+  // Every count from 1 to 200 must keep crisp foreground contrast (>= 4.0:1, AA+ for bold numerals)
+  for (const count of [1, 2, 3, 5, 8, 12, 18, 25, 40, 60, 120, 200]) {
+    const style = helpers.photoScaleStyle(count);
+    assert.ok(
+      style.contrast >= 4.0,
+      `count=${count} bg=${style.bg} fg=${style.fg} contrast=${style.contrast.toFixed(2)} too low`,
+    );
+  }
+});
+
+test('clusterRadiusForZoom tightens progressively without a hard cliff and respects single-pin visual diameter', () => {
+  assert.equal(helpers.clusterRadiusForZoom(6), 76);
+  assert.equal(helpers.clusterRadiusForZoom(9), 76);
+  assert.equal(helpers.clusterRadiusForZoom(19), 30);
+  assert.equal(helpers.clusterRadiusForZoom(20), 30);
+
+  let prev = helpers.clusterRadiusForZoom(9);
+  for (let z = 10; z <= 19; z += 1) {
+    const cur = helpers.clusterRadiusForZoom(z);
+    assert.ok(cur < prev, `expected radius to decrease at zoom ${z}: ${cur} vs ${prev}`);
+    assert.ok(cur >= 30, `expected pin-diameter-safe minimum radius at zoom ${z}: ${cur}`);
+    prev = cur;
+  }
 });

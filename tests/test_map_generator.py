@@ -133,16 +133,20 @@ def test_photo_marker_opens_journal_then_large_preview_and_stays_keyboard_access
     assert "markers.zoomToShowLayer(marker" in online
     assert "L.markerClusterGroup({" in online
 
-    # Photo pins use a Tiffany-blue fountain-nib silhouette and a separate photo-only cluster
-    # layer, so map road shields, one photo and a multi-photo count are distinct.
-    assert 'html: \'<div class="marker-pin \' + markerKind + \'"><span>\'' in online
+    # Photo pins use a circular teardrop medallion unified with the continuous
+    # warm mineral-pigment cluster scale, plus zoom-adaptive progressive clustering.
+    assert 'html: \'<div class="marker-pin \' + markerKind + \'" style="\' + pinVars + \'"><span>\'' in online
     assert 'class="cluster-unit">张照片</span>' in online
-    assert ".cluster-unit { align-self: start; margin-top: 1px; font-size: 10px;" in output
-    assert "蒂芙尼蓝笔尖是旅记序号 · 浅色圆章是照片数量 · 点击空白处写手记" in online
-    assert "#91d7cf" in output
-    assert "clip-path: polygon(12% 0,88% 0,98% 30%" in output
+    assert ".cluster-unit { align-self: start; margin-top: 1px; font-size: var(--cluster-unit-size, 10px);" in output
+    assert "圆签标号为单张照片 · 圆章由浅至深代表照片数量 · 点击空白处写手记" in online
+    assert "#91d7cf" not in output
+    assert "clip-path: polygon(12% 0,88% 0,98% 30%" not in output
+    assert "border-radius: 50% 50% 50% 4px;" in output
+    assert "maxClusterRadius: clusterRadiusForZoom," in online
+    assert "disableClusteringAtZoom: 17" not in online
+    assert "spiderfyOnMaxZoom: true," in online
     assert "var(--font-numeral)" in output
-    assert 'className: "custom-marker", iconSize: [44, 48]' in online
+    assert 'className: "custom-marker", iconSize: [38, 40]' in online
     assert 'const manualMarkers = L.layerGroup().addTo(map);' in online
     assert 'manualMarkers.clearLayers();' in online
     assert 'markers.addLayers(photoBatch);' in online
