@@ -199,7 +199,10 @@ test('unified photo pigment scale deepens smoothly with count and preserves acce
   assert.equal(s1.t, 0);
   assert.ok(s1.t < s3.t && s3.t < s9.t && s9.t < s25.t && s25.t < s80.t);
   assert.ok(s3.diameter < s9.diameter && s9.diameter < s25.diameter && s25.diameter < s80.diameter);
-  assert.equal(s80.diameter, 60);
+  assert.equal(s80.diameter, 48);
+  // 常见大圆章直径应小于等于对应高缩放聚类合并半径，避免相邻圆章压边
+  assert.ok(helpers.photoScaleStyle(19).diameter <= helpers.clusterRadiusForZoom(16));
+  assert.ok(helpers.photoScaleStyle(7).diameter <= helpers.clusterRadiusForZoom(19));
   assert.notEqual(s3.bg, s9.bg);
   assert.notEqual(s9.bg, s25.bg);
 
@@ -214,16 +217,16 @@ test('unified photo pigment scale deepens smoothly with count and preserves acce
 });
 
 test('clusterRadiusForZoom tightens progressively without a hard cliff and respects Polaroid pin width', () => {
-  assert.equal(helpers.clusterRadiusForZoom(6), 80);
-  assert.equal(helpers.clusterRadiusForZoom(9), 80);
-  assert.equal(helpers.clusterRadiusForZoom(19), 36);
-  assert.equal(helpers.clusterRadiusForZoom(20), 36);
+  assert.equal(helpers.clusterRadiusForZoom(6), 84);
+  assert.equal(helpers.clusterRadiusForZoom(9), 84);
+  assert.equal(helpers.clusterRadiusForZoom(19), 44);
+  assert.equal(helpers.clusterRadiusForZoom(20), 44);
 
   let prev = helpers.clusterRadiusForZoom(9);
   for (let z = 10; z <= 19; z += 1) {
     const cur = helpers.clusterRadiusForZoom(z);
     assert.ok(cur < prev, `expected radius to decrease at zoom ${z}: ${cur} vs ${prev}`);
-    assert.ok(cur >= 36, `expected Polaroid-width-safe minimum radius at zoom ${z}: ${cur}`);
+    assert.ok(cur >= 44, `expected cluster/Polaroid-safe minimum radius at zoom ${z}: ${cur}`);
     prev = cur;
   }
 });
@@ -254,4 +257,11 @@ test('computeParallelDisplayCoords separates overlapping forward/reverse corrido
   const [dh, dv] = helpers.computeParallelDisplayCoords([horiz, vert], proj, unproj);
   assert.deepEqual(dh, horiz.coords);
   assert.deepEqual(dv, vert.coords);
+
+  // 锐角发卡弯（如花园小径急转折返）在弯心处应自动收敛偏移，不得甩出超过 4px 的尖角毛刺
+  const hairpinA = { index: 0, coords: [[0, 0], [0, 120], [18, 0]] };
+  const hairpinB = { index: 1, coords: [[18, 0], [0, 120], [0, 0]] };
+  const [ha] = helpers.computeParallelDisplayCoords([hairpinA, hairpinB], proj, unproj);
+  const apex = ha.reduce((best, pt) => (pt[1] > best[1] ? pt : best), ha[0]);
+  assert.ok(Math.hypot(apex[0] - 0, apex[1] - 120) < 4.0, `hairpin apex should pinch cleanly, got ${apex}`);
 });

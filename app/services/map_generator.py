@@ -1415,7 +1415,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const lightInk = [255, 252, 245];
       const useLight = contrastRatio(bgRgb, lightInk) > contrastRatio(bgRgb, darkInk);
       const fgRgb = useLight ? lightInk : darkInk;
-      const diameter = safe === 1 ? 36 : Math.round(38 + 22 * t);
+      const diameter = safe === 1 ? 36 : Math.round(35 + 13 * t);
       return {
         t: t,
         bg: rgbToHex(bgRgb),
@@ -1423,18 +1423,18 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         fg: rgbToHex(fgRgb),
         ring: useLight ? "rgba(255, 251, 242, .45)" : "rgba(74, 44, 18, .28)",
         diameter: diameter,
-        countFontSize: Math.round(15 + 5 * t),
-        unitFontSize: safe >= 100 ? 9 : 10,
+        countFontSize: Math.round(14 + 4 * t),
+        unitFontSize: safe >= 100 ? 9 : 9.5,
         contrast: contrastRatio(bgRgb, fgRgb)
       };
     }
     function clusterRadiusForZoom(zoom) {
       const z = Number.isFinite(zoom) ? zoom : 13;
-      if (z <= 9) return 80;
-      if (z >= 19) return 36;
-      // 下限锚定在单枚拍立得相签的视觉宽度（36px），确保拆出的相片框互不遮压；
-      // 间距小于一枚相签的同地连拍点则始终保持成簇，点击时呈环形蜘蛛网清晰展开。
-      const table = [80, 72, 65, 59, 53, 48, 44, 41, 39, 37, 36];
+      if (z <= 9) return 84;
+      if (z >= 19) return 44;
+      // 下限与圆章/相签渲染直径严格对齐（44px），保证中低缩放下两个大圆章不再互相压边，
+      // 放大至高缩放时仍能拆出互不遮挡的单张拍立得相签。
+      const table = [84, 78, 72, 67, 62, 58, 54, 50, 47, 45, 44];
       const idx = z - 9;
       const lo = Math.floor(idx);
       const hi = Math.min(table.length - 1, lo + 1);
@@ -1692,6 +1692,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const raw = (seg.coords || []).map(projectFn);
         const pts = densifyProjectedPoints(raw, 24, 220);
         const tangents = new Array(pts.length);
+        const cornerScale = new Array(pts.length).fill(1);
         const cumDist = new Array(pts.length);
         cumDist[0] = 0;
         for (let i = 1; i < pts.length; i += 1) {
@@ -1703,8 +1704,19 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           const dx = next.x - prev.x, dy = next.y - prev.y;
           const len = Math.hypot(dx, dy) || 1;
           tangents[i] = { tx: dx / len, ty: dy / len };
+          if (i > 0 && i < pts.length - 1) {
+            const inX = pts[i].x - pts[i - 1].x, inY = pts[i].y - pts[i - 1].y;
+            const outX = pts[i + 1].x - pts[i].x, outY = pts[i + 1].y - pts[i].y;
+            const inLen = Math.hypot(inX, inY), outLen = Math.hypot(outX, outY);
+            if (inLen > 0.5 && outLen > 0.5) {
+              const turnCos = (inX * outX + inY * outY) / (inLen * outLen);
+              // 急弯/发卡弯（夹角 < 75°）自动收敛偏移至 0，避免外侧并线甩出尖角毛刺或交叉打结
+              if (turnCos < 0.25) cornerScale[i] = 0;
+              else if (turnCos < 0.85) cornerScale[i] = (turnCos - 0.25) / 0.6;
+            }
+          }
         }
-        return { segIndex: seg.index, pts: pts, tangents: tangents, cumDist: cumDist, totalLen: cumDist[pts.length - 1] || 0 };
+        return { segIndex: seg.index, pts: pts, tangents: tangents, cornerScale: cornerScale, cumDist: cumDist, totalLen: cumDist[pts.length - 1] || 0 };
       });
       const grid = new Map();
       projectedList.forEach(function(item) {
@@ -1723,9 +1735,16 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         if (pts.length < 2 || item.totalLen < 12) return segments[sIdx].coords;
         const ox = new Array(pts.length).fill(0);
         const oy = new Array(pts.length).fill(0);
+        const segLenScale = Math.min(1, Math.max(0.45, item.totalLen / 85));
         let hasAnyOffset = false;
+        let prevNx = 0, prevNy = 0, hasPrevNorm = false;
         for (let i = 1; i < pts.length - 1; i += 1) {
           const pt = pts[i], t = item.tangents[i];
+          const cScale = item.cornerScale[i];
+          if (cScale <= 0.01) {
+            hasPrevNorm = false;
+            continue;
+          }
           const gx = Math.floor(pt.x / CELL), gy = Math.floor(pt.y / CELL);
           const alignedMap = new Map();
           alignedMap.set(item.segIndex, { segIndex: item.segIndex, tx: t.tx, ty: t.ty, distSq: 0 });
@@ -1747,26 +1766,44 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
               }
             }
           }
-          if (alignedMap.size < 2) continue;
+          if (alignedMap.size < 2) {
+            hasPrevNorm = false;
+            continue;
+          }
           const groupIndices = Array.from(alignedMap.keys()).sort(function(a, b) { return a - b; });
           const leader = alignedMap.get(groupIndices[0]);
           const rank = groupIndices.indexOf(item.segIndex);
           const k = groupIndices.length;
-          const spacing = Math.min(7.5, 22 / (k - 1));
+          const spacing = Math.min(7.2, 20 / (k - 1));
           const distFromStart = item.cumDist[i];
           const distFromEnd = item.totalLen - distFromStart;
           const taper = Math.min(1, distFromStart / TAPER_PX, distFromEnd / TAPER_PX);
-          const mag = (rank - (k - 1) / 2) * spacing * taper;
+          const mag = (rank - (k - 1) / 2) * spacing * taper * cScale * segLenScale;
           if (Math.abs(mag) > 0.1) {
-            // 使用走廊最小序号路段的真实切线作为统一参考方向，确保正向/折返与竖直路段均连续不翻转
-            ox[i] = -leader.ty * mag;
-            oy[i] = leader.tx * mag;
+            // 统一将走廊主切线定向到旋转后的全局半平面，并沿连续片段做符号连贯锁定，
+            // 避免多线交汇处最小序号路段离场时引发 180° 法线翻转打结
+            let refTx = leader.tx, refTy = leader.ty;
+            const projAxis = refTx * 0.9659 + refTy * 0.2588;
+            if (projAxis < -1e-6 || (Math.abs(projAxis) <= 1e-6 && refTy < 0)) {
+              refTx = -refTx;
+              refTy = -refTy;
+            }
+            let nx = -refTy, ny = refTx;
+            if (hasPrevNorm && (nx * prevNx + ny * prevNy) < 0) {
+              nx = -nx;
+              ny = -ny;
+            }
+            prevNx = nx;
+            prevNy = ny;
+            hasPrevNorm = true;
+            ox[i] = nx * mag;
+            oy[i] = ny * mag;
             hasAnyOffset = true;
           }
         }
         if (!hasAnyOffset) return segments[sIdx].coords;
-        // 三轮局部平滑，使并线进入与分岔自然柔顺且首尾严格归零贴合相签
-        for (let pass = 0; pass < 3; pass += 1) {
+        // 四轮局部平滑，使并线进入、弯道收敛与分岔自然柔顺且首尾严格归零贴合相签
+        for (let pass = 0; pass < 4; pass += 1) {
           const nextOx = ox.slice(), nextOy = oy.slice();
           for (let i = 1; i < pts.length - 1; i += 1) {
             nextOx[i] = ox[i - 1] * 0.25 + ox[i] * 0.5 + ox[i + 1] * 0.25;
