@@ -1,11 +1,11 @@
-"""步行/驾车路径规划服务与本地磁盘缓存。
+"""道路与公共交通路径规划服务及本地磁盘缓存。
 
 设计原则：
-1. 仅在用户显式请求步行或驾车路线时向地图 API 发送起点与终点坐标，不后台静默外发；
+1. 直线、距离护栏与只查缓存的请求均不访问外部路线服务；
 2. 统一对外使用 WGS-84 坐标系，与照片 EXIF GPS 及 OpenStreetMap 底图完全一致；
    调用高德路径规划 API 时自动执行 WGS-84 → GCJ-02 与 GCJ-02 → WGS-84 双向转换；
 3. 支持双引擎自动路由：中国大陆坐标且已配置 ``AMAP_API_KEY`` 时优先走高德，失败自动
-   回退 OpenStreetMap OSRM；境外（含港澳台）或未配置高德 Key 时直接走 OSRM；
+   回退 OpenStreetMap OSRM（道路）或 Transitous（公交）。港澳优先使用境外引擎；
 4. 仅缓存成功的路线几何结果到本地 ``route_cache`` 目录（原子写入 + 简化折线），
    暂时的网络异常不会写死缓存，便于联网后自动重试。
 """
@@ -19,6 +19,7 @@ import os
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable, Mapping
 
@@ -34,17 +35,20 @@ from app.services.route_geometry import (
     haversine_meters,
 )
 from app.services.region_illustration import _is_geographic_china, _is_hong_kong
+from app.services.transit_plans import MAX_TRANSIT_PLANS, normalise_plans
 
 logger = logging.getLogger(__name__)
 
-ROUTE_MODES = ("straight", "walking", "cycling", "driving")
-VALID_PROVIDERS = ("auto", "amap", "osrm")
+ROUTE_MODES = ("straight", "walking", "cycling", "transit", "driving")
+VALID_PROVIDERS = ("auto", "amap", "osrm", "transitous")
 
 CACHE_VERSION = "v1"
 CACHE_TTL_SECONDS = 30 * 24 * 3600
 SHORT_SEGMENT_METERS = 30.0
 MAX_WALKING_STRAIGHT_METERS = 80_000.0
 MAX_CYCLING_STRAIGHT_METERS = 400_000.0
+MIN_TRANSIT_METERS = 150.0
+MAX_TRANSIT_METERS = 3_000_000.0
 MAX_DRIVING_STRAIGHT_METERS = 6_000_000.0
 MAX_SNAP_ANCHOR_METERS = 350.0
 MAX_BATCH_SEGMENTS = 25
@@ -55,13 +59,16 @@ MAX_STITCHED_POINTS = 2_000
 AMAP_WALKING_URL = "https://restapi.amap.com/v3/direction/walking"
 AMAP_CYCLING_URL = "https://restapi.amap.com/v4/direction/bicycling"
 AMAP_DRIVING_URL = "https://restapi.amap.com/v3/direction/driving"
+AMAP_REGEO_URL = "https://restapi.amap.com/v3/geocode/regeo"
+AMAP_TRANSIT_URL = "https://restapi.amap.com/v3/direction/transit/integrated"
+DEFAULT_TRANSITOUS_BASE_URL = "https://api.transitous.org"
 DEFAULT_OSRM_WALKING_BASE_URL = "https://routing.openstreetmap.de/routed-foot"
 DEFAULT_OSRM_CYCLING_BASE_URL = "https://routing.openstreetmap.de/routed-bike"
 DEFAULT_OSRM_DRIVING_BASE_URL = "https://routing.openstreetmap.de/routed-car"
 USER_AGENT = "LuminaireJourneys/1.0 (interactive personal travel journal)"
 
 _MACAU_BOX = (22.10, 22.22, 113.52, 113.60)
-_MODE_LABELS = {"straight": "直线", "walking": "步行", "cycling": "骑行", "driving": "驾车"}
+_MODE_LABELS = {"straight": "直线", "walking": "步行", "cycling": "骑行", "transit": "公交", "driving": "驾车"}
 
 
 class RoutingError(RuntimeError):
@@ -102,6 +109,7 @@ def resolve_provider_chain(
     *,
     provider: str = "auto",
     amap_api_key: str = "",
+    mode: str = "walking",
 ) -> tuple[str, ...]:
     """根据起终点位置与配置决定路线提供方优先级链。"""
     normalized = str(provider or "auto").strip().lower()
@@ -111,14 +119,17 @@ def resolve_provider_chain(
 
     if normalized == "amap":
         return ("amap",) if has_amap else ()
-    if normalized == "osrm":
+    if mode == "transit" and normalized == "transitous":
+        return ("transitous",)
+    if mode != "transit" and normalized == "osrm":
         return ("osrm",)
 
+    external = "transitous" if mode == "transit" else "osrm"
     if has_amap and is_amap_mainland_china(lat1, lng1) and is_amap_mainland_china(lat2, lng2):
-        return ("amap", "osrm")
+        return ("amap", external)
     if has_amap and _is_hk_or_macau(lat1, lng1) and _is_hk_or_macau(lat2, lng2):
-        return ("osrm", "amap")
-    return ("osrm",)
+        return (external, "amap")
+    return (external,)
 
 
 def route_segment(
@@ -135,14 +146,22 @@ def route_segment(
     osrm_walking_base_url: str = DEFAULT_OSRM_WALKING_BASE_URL,
     osrm_cycling_base_url: str = DEFAULT_OSRM_CYCLING_BASE_URL,
     osrm_driving_base_url: str = DEFAULT_OSRM_DRIVING_BASE_URL,
+    transitous_base_url: str = DEFAULT_TRANSITOUS_BASE_URL,
+    plan_index: int = 0,
     cache_only: bool = False,
     segment_key: str = "",
 ) -> dict:
-    """为单段起终点规划直线/步行/骑行/驾车路线；有隐藏途经点时按子段分片独立缓存并无缝拼接。"""
+    """道路按途经点分片，公共交通按起终点一次解析并缓存全部候选。"""
     if not is_valid_mode(mode):
         raise ValueError(f"不支持的路线模式: {mode}")
     lat1, lng1 = _validate_coordinate(start_lat, start_lng)
     lat2, lng2 = _validate_coordinate(end_lat, end_lng)
+    if mode == "transit":
+        return _route_transit(
+            (lat1, lng1), (lat2, lng2), plan_index=_plan_index(plan_index),
+            provider=provider, amap_api_key=amap_api_key, transitous_base_url=transitous_base_url,
+            cache_dir=cache_dir, cache_only=cache_only, segment_key=segment_key,
+        )
     clean_waypoints = _validate_waypoints(waypoints)
 
     if clean_waypoints and mode != "straight":
@@ -536,6 +555,7 @@ def resolve_route_segments(
     osrm_walking_base_url: str = DEFAULT_OSRM_WALKING_BASE_URL,
     osrm_cycling_base_url: str = DEFAULT_OSRM_CYCLING_BASE_URL,
     osrm_driving_base_url: str = DEFAULT_OSRM_DRIVING_BASE_URL,
+    transitous_base_url: str = DEFAULT_TRANSITOUS_BASE_URL,
     cache_only: bool = False,
 ) -> list[dict]:
     """批量规划多段路线；相同起终点、模式与途经点去重，远程请求限流并发。"""
@@ -546,7 +566,7 @@ def resolve_route_segments(
         return []
 
     results: list[dict | None] = [None] * len(items)
-    pending_by_signature: dict[tuple, list[tuple[int, str]]] = {}
+    pending_by_signature: dict[tuple, list[tuple[int, str, int]]] = {}
     pending_specs: dict[tuple, tuple[float, float, float, float, str, tuple[tuple[float, float], ...]]] = {}
 
     for index, item in enumerate(items):
@@ -556,7 +576,8 @@ def resolve_route_segments(
             raise ValueError(f"不支持的路线模式: {mode}")
         lat1, lng1 = _validate_coordinate(item.get("start_lat"), item.get("start_lng"))
         lat2, lng2 = _validate_coordinate(item.get("end_lat"), item.get("end_lng"))
-        waypoints = tuple(_validate_waypoints(item.get("waypoints")))
+        plan_index = _plan_index(item.get("plan_index", 0)) if mode == "transit" else 0
+        waypoints = () if mode == "transit" else tuple(_validate_waypoints(item.get("waypoints")))
 
         # 先尝试零网络开销解析（直线、短距、超距、或已命中磁盘缓存）
         local_result = route_segment(
@@ -572,6 +593,8 @@ def resolve_route_segments(
             osrm_walking_base_url=osrm_walking_base_url,
             osrm_cycling_base_url=osrm_cycling_base_url,
             osrm_driving_base_url=osrm_driving_base_url,
+            transitous_base_url=transitous_base_url,
+            plan_index=plan_index,
             cache_only=True,
             segment_key=seg_key,
         )
@@ -581,7 +604,7 @@ def resolve_route_segments(
 
         wp_sig = tuple((round(lat, 5), round(lng, 5)) for lat, lng in waypoints)
         signature = (mode, round(lat1, 5), round(lng1, 5), round(lat2, 5), round(lng2, 5), wp_sig)
-        pending_by_signature.setdefault(signature, []).append((index, seg_key))
+        pending_by_signature.setdefault(signature, []).append((index, seg_key, plan_index))
         pending_specs.setdefault(signature, (lat1, lng1, lat2, lng2, mode, waypoints))
 
     if pending_specs:
@@ -600,6 +623,7 @@ def resolve_route_segments(
                 osrm_walking_base_url=osrm_walking_base_url,
                 osrm_cycling_base_url=osrm_cycling_base_url,
                 osrm_driving_base_url=osrm_driving_base_url,
+                transitous_base_url=transitous_base_url,
                 cache_only=False,
             )
             return signature, resolved
@@ -612,14 +636,188 @@ def resolve_route_segments(
                 fetched_pairs = list(pool.map(_fetch_one, pending_specs.keys()))
 
         for signature, resolved in fetched_pairs:
-            for index, seg_key in pending_by_signature[signature]:
+            for index, seg_key, plan_index in pending_by_signature[signature]:
+                selected = _select_plan(resolved, plan_index) if resolved.get("plans") else resolved
                 results[index] = {
-                    **resolved,
+                    **selected,
                     "segment_key": seg_key,
-                    "points": [list(pt) for pt in resolved["points"]],
+                    "points": [list(pt) for pt in selected["points"]],
                 }
 
     return [item for item in results if item is not None]
+
+
+def _plan_index(value: object) -> int:
+    if type(value) is not int or not 0 <= value < MAX_TRANSIT_PLANS:
+        raise ValueError("公交方案编号应为 0、1 或 2")
+    return value
+
+
+def _select_plan(result: dict, requested: int) -> dict:
+    """The index is a view onto one cached collection, not part of its cache key."""
+    plans = result["plans"]
+    index = requested if requested < len(plans) else 0
+    plan = plans[index]
+    return {
+        **result,
+        "selected_plan": index,
+        "points": plan["points"],
+        "distance_m": plan["distance_m"],
+        "duration_s": plan["duration_s"],
+    }
+
+
+def _route_transit(start, end, *, plan_index, provider, amap_api_key, transitous_base_url,
+                   cache_dir, cache_only, segment_key):
+    distance = haversine_meters(*start, *end)
+    straight = _result_dict(
+        segment_key=segment_key, mode="transit", effective_mode="straight",
+        status="fallback", provider="direct", points=[list(start), list(end)],
+        distance_m=round(distance, 1), duration_s=None, cached=False, needs_fetch=False,
+        fallback_reason="",
+    )
+    if distance < MIN_TRANSIT_METERS:
+        return {**straight, "status": "short_distance", "fallback_reason": "不足 150 米，步行直达更方便，已直接连线"}
+    if distance > MAX_TRANSIT_METERS:
+        return {**straight, "fallback_reason": "两地相距超过 3,000 公里，已保持直线"}
+
+    chain = resolve_provider_chain(*start, *end, mode="transit", provider=provider, amap_api_key=amap_api_key)
+    if not chain:
+        return {**straight, "fallback_reason": "未配置高德地图 API Key，已保持直线"}
+    key = _cache_key("transit", *start, *end, chain)
+    payload = _read_fresh_json(cache_dir, key)
+    cached = bool(payload and payload.get("provider") in chain and _valid_cached_plans(payload.get("plans")))
+    if not cached:
+        if cache_only:
+            return {**straight, "status": "uncached", "needs_fetch": True}
+        no_route = False
+        for backend in chain:
+            try:
+                if backend == "amap":
+                    plans = _fetch_amap_transit(*start, *end, amap_api_key, cache_dir)
+                else:
+                    plans = _fetch_transitous_transit(*start, *end, transitous_base_url)
+            except RoutingError as exc:
+                no_route = no_route or exc.no_route
+                logger.info("公交服务 %s 暂不可用：%s", backend, exc)
+                continue
+            if plans:
+                payload = {"provider": backend, "mode": "transit", "plans": plans, "cached_at": time.time()}
+                if cache_dir is not None:
+                    _write_cache(cache_dir, key, payload)
+                break
+            no_route = True
+        else:
+            reason = (
+                "这段路暂无可用的公交班次，已保留直线。可以改选步行、骑行或驾车。"
+                if no_route else "公交服务暂时无法连接，已保留直线，稍后可重试。"
+            )
+            return {**straight, "fallback_reason": reason}
+
+    return _select_plan({
+        **straight, "effective_mode": "transit", "status": "ok",
+        "provider": payload["provider"], "cached": cached, "plans": payload["plans"],
+    }, plan_index)
+
+
+def _valid_cached_plans(plans):
+    if not isinstance(plans, list) or not 1 <= len(plans) <= MAX_TRANSIT_PLANS:
+        return False
+    try:
+        for i, plan in enumerate(plans):
+            if plan["index"] != i or not plan["sub_legs"] or not plan["lines"]:
+                return False
+            if not isinstance(plan["points"], list) or len(plan["points"]) < 2:
+                return False
+            if not all(isinstance(s, str) for s in plan["lines"]):
+                return False
+            for field in ("walking_distance_m", "transfers", "distance_m", "duration_s"):
+                if field == "duration_s" and plan[field] is None:
+                    continue
+                if _safe_float(plan[field]) is None or plan[field] < 0:
+                    return False
+            cursor = 0
+            for leg in plan["sub_legs"]:
+                if not isinstance(leg["points"], list) or len(leg["points"]) < 2:
+                    return False
+                if leg["kind"] not in ("walk", "bus", "ferry", "rail", "subway", "tram"):
+                    return False
+                if leg["points"] != plan["points"][cursor:cursor + len(leg["points"])]:
+                    return False
+                cursor += len(leg["points"]) - 1
+            if cursor != len(plan["points"]) - 1:
+                return False
+            for lat, lng in plan["points"]:
+                _validate_coordinate(lat, lng)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+    return True
+
+
+def _transit_request(url, params):
+    try:
+        response = requests.get(url, params=params, headers={"User-Agent": USER_AGENT}, timeout=(5, 18))
+        response.raise_for_status()
+        payload = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        # HTTP exception strings can include the full URL, coordinates and the API key.
+        raise RoutingError("请求失败或响应无法解析") from exc
+    if not isinstance(payload, dict):
+        raise RoutingError("公交响应格式异常")
+    return payload
+
+
+def _amap_city_code(lat, lng, location, api_key, cache_dir):
+    key = f"city_{lat:.2f}_{lng:.2f}"
+    cached = _read_fresh_json(cache_dir, key)
+    if cached and isinstance(cached.get("citycode"), str) and cached["citycode"].isdigit():
+        return cached["citycode"]
+    data = _transit_request(AMAP_REGEO_URL, {
+        "key": api_key.strip(), "location": location, "extensions": "base",
+    })
+    geo = data.get("regeocode")
+    component = geo.get("addressComponent") if isinstance(geo, dict) else None
+    if str(data.get("status")) == "1" and isinstance(component, dict):
+        for field in ("citycode", "adcode"):
+            value = component.get(field)
+            if isinstance(value, str) and value.strip().isdigit():
+                code = value.strip()
+                if cache_dir is not None:
+                    _write_cache(cache_dir, key, {"citycode": code, "cached_at": time.time()})
+                return code
+    raise RoutingError("无法识别高德公交出发城市")
+
+
+def _fetch_amap_transit(lat1, lng1, lat2, lng2, api_key, cache_dir=None):
+    a, b = wgs84_to_gcj02(lat1, lng1), wgs84_to_gcj02(lat2, lng2)
+    origin = f"{a[1]:.6f},{a[0]:.6f}"
+    city = _amap_city_code(lat1, lng1, origin, api_key, cache_dir)
+    data = _transit_request(AMAP_TRANSIT_URL, {
+        "key": api_key.strip(), "origin": origin, "destination": f"{b[1]:.6f},{b[0]:.6f}",
+        "city": city, "strategy": "0", "extensions": "all",
+    })
+    if str(data.get("status")) != "1":
+        no_route = str(data.get("infocode")) in {"20800", "20801", "20802", "20803"}
+        raise RoutingError("高德未能返回公交路线", no_route=no_route)
+    route = data.get("route")
+    itineraries = route.get("transits") if isinstance(route, dict) else []
+    return normalise_plans(itineraries or [], "amap", (lat1, lng1), (lat2, lng2))
+
+
+def _fetch_transitous_transit(lat1, lng1, lat2, lng2, base_url=DEFAULT_TRANSITOUS_BASE_URL):
+    # 旅行回忆只需辨认路线。用出发地次日上午十点的班次，避免深夜时刻无车。
+    local_zone = timezone(timedelta(hours=round(lng1 / 15)))
+    tomorrow = datetime.now(local_zone) + timedelta(days=1)
+    departure = tomorrow.replace(hour=10, minute=0, second=0, microsecond=0)
+    data = _transit_request(base_url.rstrip("/") + "/api/v1/plan", {
+        "fromPlace": f"{lat1:.6f},{lng1:.6f}", "toPlace": f"{lat2:.6f},{lng2:.6f}",
+        "time": departure.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "numItineraries": 6,
+    })
+    itineraries = data.get("itineraries")
+    if not isinstance(itineraries, list):
+        raise RoutingError("Transitous 未返回可用的班次", no_route=True)
+    return normalise_plans(itineraries, "transitous", (lat1, lng1), (lat2, lng2))
 
 
 def _fetch_amap_route(
@@ -867,15 +1065,29 @@ def _cache_key(
     return hashlib.sha256(descriptor.encode("utf-8")).hexdigest()
 
 
-def _read_cache(cache_dir: Path, cache_key: str) -> dict | None:
+def _read_fresh_json(cache_dir: Path | None, cache_key: str) -> dict | None:
+    if cache_dir is None:
+        return None
     path = Path(cache_dir) / f"{cache_key}.json"
     if not path.is_file():
         return None
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-        cached_at = float(raw.get("cached_at", 0))
-        if time.time() - cached_at > CACHE_TTL_SECONDS:
+        if not isinstance(raw, dict):
             return None
+        cached_at = _safe_float(raw.get("cached_at"))
+        if cached_at is None or not 0 <= time.time() - cached_at <= CACHE_TTL_SECONDS:
+            return None
+        return raw
+    except (OSError, ValueError, TypeError, OverflowError):
+        return None
+
+
+def _read_cache(cache_dir: Path, cache_key: str) -> dict | None:
+    raw = _read_fresh_json(cache_dir, cache_key)
+    if not raw:
+        return None
+    try:
         points = raw.get("points")
         if not isinstance(points, list) or len(points) < 2:
             return None
@@ -898,10 +1110,10 @@ def _read_cache(cache_dir: Path, cache_key: str) -> dict | None:
 
 def _write_cache(cache_dir: Path, cache_key: str, payload: dict) -> None:
     folder = Path(cache_dir)
-    folder.mkdir(parents=True, exist_ok=True)
     target = folder / f"{cache_key}.json"
     temporary = folder / f"{cache_key}.{uuid.uuid4().hex}.tmp"
     try:
+        folder.mkdir(parents=True, exist_ok=True)
         temporary.write_text(
             json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
             encoding="utf-8",

@@ -32,8 +32,9 @@ class Config:
     # 高德地图（中国境内 POI 查询、地址反查）
     AMAP_API_KEY: str = os.getenv("AMAP_API_KEY", "")
 
-    # 路线规划服务（auto: 中国大陆优先高德，境外或无 Key 回退 OpenStreetMap/OSRM）
+    # 自动模式下，中国大陆优先高德；海外道路使用 OSRM，公交使用 Transitous。
     ROUTING_PROVIDER: str = os.getenv("ROUTING_PROVIDER", "auto")
+    TRANSITOUS_BASE_URL: str = os.getenv("TRANSITOUS_BASE_URL", "https://api.transitous.org")
     OSRM_WALKING_BASE_URL: str = os.getenv(
         "OSRM_WALKING_BASE_URL",
         "https://routing.openstreetmap.de/routed-foot",
