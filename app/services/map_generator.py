@@ -1831,10 +1831,14 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
               }, "waterway_line_label");
             } catch (_err) {}
           }
-          // OpenFreeMap liberty 原生 building 图层在 zoom 14 截断（z14+ 依赖已隐藏的 building-3d），
-          // 这里补建全缩放 2D 建筑平面层：浅淡暖砂色 + 极细描边，既与纯白车行道和微冷石板人行道拉开色差，又不显沉重
+          // OpenFreeMap liberty 原生 building 图层位于所有道路与桥梁之上（z14 截断，z14+ 依赖已隐藏的 building-3d）。
+          // 这里把全缩放 2D 建筑层插在 tunnel_* 之上、road_* 与 bridge_* 之下（road_area_pattern 之前），
+          // 既让地下车道/通道自然钻入建筑下方，又不遮挡地面道路、人行道与天桥。
           layout("building", "visibility", "none");
-          if (!glMap.getLayer("vintage_building_2d") && glMap.getLayer("building")) {
+          const buildingAnchor = glMap.getLayer("road_area_pattern")
+            ? "road_area_pattern"
+            : (glMap.getLayer("road_motorway_link_casing") ? "road_motorway_link_casing" : "building");
+          if (!glMap.getLayer("vintage_building_2d") && glMap.getLayer(buildingAnchor)) {
             try {
               glMap.addLayer({
                 id: "vintage_building_2d",
@@ -1843,10 +1847,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
                 "source-layer": "building",
                 minzoom: 13,
                 paint: {
-                  "fill-color": "#ece5d7",
-                  "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0.55, 14.5, 0.92]
+                  "fill-color": "#ede7da",
+                  "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0.55, 14.5, 0.9]
                 }
-              }, "building");
+              }, buildingAnchor);
               glMap.addLayer({
                 id: "vintage_building_outline",
                 type: "line",
@@ -1854,11 +1858,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
                 "source-layer": "building",
                 minzoom: 14,
                 paint: {
-                  "line-color": "#d0c3ae",
-                  "line-width": ["interpolate", ["linear"], ["zoom"], 14, 0.45, 17, 0.75, 20, 1.0],
-                  "line-opacity": 0.78
+                  "line-color": "#d1c5b1",
+                  "line-width": ["interpolate", ["linear"], ["zoom"], 14, 0.45, 17, 0.72, 20, 0.95],
+                  "line-opacity": 0.76
                 }
-              }, "building");
+              }, buildingAnchor);
             } catch (_err) {}
           }
 
@@ -1875,7 +1879,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           ["road_minor", "bridge_street", "tunnel_minor", "road_service_track", "road_link"].forEach(function(id) {
             paint(id, "line-color", "#ffffff");
           });
-          // 步行基础设施分层区分：普通人行道/步行街(清晰双边细石带) / 公园自然步道(榄绿细虚线) / 台阶(梯级横格) / 天桥(投影+古铜桥栏+亮桥面) / 地下通道(石板灰虚线)
+          // 步行基础设施分层区分，且保持人行道与天桥接壤等宽顺滑：
+          // 普通人行道/步行街(石青细边+浅石白带) / 公园自然步道(榄绿细虚线) / 台阶(梯级横格) / 天桥(置于车行桥之上，同宽亮面+古铜细桥栏+克制微影) / 地下通道(石板灰虚线)
           const groundWalkFilter = [
             "all",
             ["match", ["geometry-type"], ["LineString", "MultiLineString"], true, false],
@@ -1886,6 +1891,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           ];
           if (glMap.getLayer("road_path_pedestrian")) {
             try { glMap.setFilter("road_path_pedestrian", groundWalkFilter); } catch (_err) {}
+            layout("road_path_pedestrian", "line-cap", "round");
+            layout("road_path_pedestrian", "line-join", "round");
             if (!glMap.getLayer("vintage_path_casing")) {
               try {
                 glMap.addLayer({
@@ -1896,18 +1903,18 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
                   filter: groundWalkFilter,
                   layout: { "line-cap": "round", "line-join": "round" },
                   paint: {
-                    "line-color": ["match", ["get", "class"], "pedestrian", "#c8b08c", "#b2afa6"],
-                    "line-width": ["interpolate", ["linear"], ["zoom"], 14, 1.3, 16, 2.3, 18, 3.6, 20, 5.4],
+                    "line-color": ["match", ["get", "class"], "pedestrian", "#c8b08c", "#b6b0a4"],
+                    "line-width": ["interpolate", ["linear"], ["zoom"], 14, 1.4, 16, 2.5, 18, 3.9, 20, 5.8],
                     "line-opacity": 0.88
                   }
                 }, "road_path_pedestrian");
               } catch (_err) {}
             }
           }
-          paint("road_path_pedestrian", "line-color", ["match", ["get", "class"], "pedestrian", "#f8edd6", "#f3f2ed"]);
+          paint("road_path_pedestrian", "line-color", ["match", ["get", "class"], "pedestrian", "#f8edd6", "#f6f4ef"]);
           paint("road_path_pedestrian", "line-opacity", 0.98);
           paint("road_path_pedestrian", "line-dasharray", undefined);
-          paint("road_path_pedestrian", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 0.55, 16, 1.2, 18, 2.2, 20, 3.5]);
+          paint("road_path_pedestrian", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 0.6, 16, 1.3, 18, 2.3, 20, 3.6]);
           if (!glMap.getLayer("vintage_park_trail") && glMap.getLayer("road_path_pedestrian")) {
             try {
               glMap.addLayer({
@@ -1931,7 +1938,15 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
               }, "road_path_pedestrian");
             } catch (_err) {}
           }
-          if (!glMap.getLayer("vintage_steps") && glMap.getLayer("road_minor_casing")) {
+          // 将人行天桥提升至所有车行高架桥之上（boundary_3 之前），避免跨线天桥被下方行车高架桥截断
+          const footbridgeAnchor = glMap.getLayer("boundary_3") ? "boundary_3" : undefined;
+          if (footbridgeAnchor) {
+            try {
+              if (glMap.getLayer("bridge_path_pedestrian_casing")) glMap.moveLayer("bridge_path_pedestrian_casing", footbridgeAnchor);
+              if (glMap.getLayer("bridge_path_pedestrian")) glMap.moveLayer("bridge_path_pedestrian", footbridgeAnchor);
+            } catch (_err) {}
+          }
+          if (!glMap.getLayer("vintage_steps") && glMap.getLayer("bridge_path_pedestrian_casing")) {
             try {
               glMap.addLayer({
                 id: "vintage_steps",
@@ -1945,12 +1960,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
                   ["==", ["get", "subclass"], "steps"]
                 ],
                 paint: {
-                  "line-color": "#7b654c",
+                  "line-color": "#7f6a52",
                   "line-dasharray": [0.55, 0.75],
-                  "line-width": ["interpolate", ["linear"], ["zoom"], 15, 1.8, 17, 3.6, 20, 6.2],
+                  "line-width": ["interpolate", ["linear"], ["zoom"], 15, 1.8, 17, 3.4, 20, 5.6],
                   "line-opacity": 0.9
                 }
-              }, "road_minor_casing");
+              }, "bridge_path_pedestrian_casing");
             } catch (_err) {}
           }
           if (!glMap.getLayer("vintage_footbridge_shadow") && glMap.getLayer("bridge_path_pedestrian_casing")) {
@@ -1966,23 +1981,30 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
                   ["==", ["get", "brunnel"], "bridge"],
                   ["match", ["get", "class"], ["path", "pedestrian"], true, false]
                 ],
+                layout: { "line-cap": "round", "line-join": "round" },
                 paint: {
-                  "line-color": "#4c3b28",
-                  "line-opacity": 0.22,
-                  "line-translate": [1.5, 2.2],
-                  "line-width": ["interpolate", ["linear"], ["zoom"], 14, 2.2, 17, 5.2, 20, 9.2]
+                  "line-color": "#5e503f",
+                  "line-opacity": 0.14,
+                  "line-blur": 1.6,
+                  "line-translate": [0, 0.7],
+                  "line-width": ["interpolate", ["linear"], ["zoom"], 14, 2.0, 16, 3.6, 18, 5.5, 20, 7.8]
                 }
               }, "bridge_path_pedestrian_casing");
             } catch (_err) {}
           }
-          paint("bridge_path_pedestrian_casing", "line-color", "#876744");
-          paint("bridge_path_pedestrian_casing", "line-opacity", 0.96);
+          layout("bridge_path_pedestrian_casing", "line-cap", "butt");
+          layout("bridge_path_pedestrian_casing", "line-join", "round");
+          paint("bridge_path_pedestrian_casing", "line-color", "#8a7052");
+          paint("bridge_path_pedestrian_casing", "line-opacity", 0.95);
           paint("bridge_path_pedestrian_casing", "line-dasharray", undefined);
-          paint("bridge_path_pedestrian_casing", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 1.9, 17, 4.6, 20, 8.2]);
-          paint("bridge_path_pedestrian", "line-color", "#fffbf2");
+          paint("bridge_path_pedestrian_casing", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 1.4, 16, 2.5, 18, 3.9, 20, 5.8]);
+          layout("bridge_path_pedestrian", "line-cap", "round");
+          layout("bridge_path_pedestrian", "line-join", "round");
+          paint("bridge_path_pedestrian", "line-color", "#fdfaf2");
           paint("bridge_path_pedestrian", "line-opacity", 1);
           paint("bridge_path_pedestrian", "line-dasharray", undefined);
-          paint("bridge_path_pedestrian", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 0.9, 17, 2.4, 20, 4.8]);
+          // 与人行道保持外宽完全一致，内桥面略微往内收，让古铜桥栏向内显出清晰厚度、外轮廓零台阶
+          paint("bridge_path_pedestrian", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 0.45, 16, 0.9, 18, 1.55, 20, 2.4]);
           if (!glMap.getLayer("vintage_underpass_backing") && glMap.getLayer("tunnel_path_pedestrian")) {
             try {
               glMap.addLayer({
