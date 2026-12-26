@@ -1798,9 +1798,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           paint("poi_transit", "text-halo-color", "#fbf8f1");
           paint("poi_transit", "text-halo-width", 1.6);
 
-          // 2. 明亮通透的浅宣纸基底，保留水系、绿地、建筑与道路之间清晰自然的对比层次
-          paint("background", "background-color", "#f5f0e6");
-          paint("landuse_residential", "fill-color", "#efe9dd");
+          // 2. 明亮通透的浅宣纸基底，保留水系、绿地、建筑、人行道与车行道之间清晰自然的冷暖与明度层次
+          paint("background", "background-color", "#f7f3eb");
+          paint("landuse_residential", "fill-color", "#f3eee4");
           paint("landcover_wood", "fill-color", "#a9ca92");
           paint("landcover_wood", "fill-opacity", 0.75);
           paint("landcover_grass", "fill-color", "#bed8a5");
@@ -1810,9 +1810,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           paint("park", "fill-outline-color", "#72965c");
           // 隐藏自带粗虚线公园边框，改用上面柔和实线轮廓避免全图虚线框杂乱感
           layout("park_outline", "visibility", "none");
-          paint("landuse_hospital", "fill-color", "#f0dcd4");
-          paint("landuse_school", "fill-color", "#eadec7");
-          paint("landcover_sand", "fill-color", "#f0e3c6");
+          paint("landuse_hospital", "fill-color", "#f4e6df");
+          paint("landuse_school", "fill-color", "#f1ead9");
+          paint("landcover_sand", "fill-color", "#f2e6cc");
           paint("water", "fill-color", "#b6d6df");
           paint("waterway_river", "line-color", "#92bbc8");
           paint("waterway_other", "line-color", "#a1c6d2");
@@ -1831,9 +1831,36 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
               }, "waterway_line_label");
             } catch (_err) {}
           }
-          // 建筑块与亮白街道拉开清晰反差
-          paint("building", "fill-color", "#e3dacb");
-          paint("building", "fill-outline-color", "#bdb09a");
+          // OpenFreeMap liberty 原生 building 图层在 zoom 14 截断（z14+ 依赖已隐藏的 building-3d），
+          // 这里补建全缩放 2D 建筑平面层：浅淡暖砂色 + 极细描边，既与纯白车行道和微冷石板人行道拉开色差，又不显沉重
+          layout("building", "visibility", "none");
+          if (!glMap.getLayer("vintage_building_2d") && glMap.getLayer("building")) {
+            try {
+              glMap.addLayer({
+                id: "vintage_building_2d",
+                type: "fill",
+                source: "openmaptiles",
+                "source-layer": "building",
+                minzoom: 13,
+                paint: {
+                  "fill-color": "#ece5d7",
+                  "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0.55, 14.5, 0.92]
+                }
+              }, "building");
+              glMap.addLayer({
+                id: "vintage_building_outline",
+                type: "line",
+                source: "openmaptiles",
+                "source-layer": "building",
+                minzoom: 14,
+                paint: {
+                  "line-color": "#d0c3ae",
+                  "line-width": ["interpolate", ["linear"], ["zoom"], 14, 0.45, 17, 0.75, 20, 1.0],
+                  "line-opacity": 0.78
+                }
+              }, "building");
+            } catch (_err) {}
+          }
 
           // 3. 道路保留明确主次色阶对比（快速路柔和琥珀 / 主干道浅金 / 支路清亮白）
           ["road_motorway", "bridge_motorway", "tunnel_motorway", "road_motorway_link", "bridge_motorway_link"].forEach(function(id) {
@@ -1869,15 +1896,15 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
                   filter: groundWalkFilter,
                   layout: { "line-cap": "round", "line-join": "round" },
                   paint: {
-                    "line-color": ["match", ["get", "class"], "pedestrian", "#c9b28f", "#c0b096"],
-                    "line-width": ["interpolate", ["linear"], ["zoom"], 14, 1.3, 16, 2.3, 18, 3.7, 20, 5.5],
-                    "line-opacity": 0.9
+                    "line-color": ["match", ["get", "class"], "pedestrian", "#c8b08c", "#b2afa6"],
+                    "line-width": ["interpolate", ["linear"], ["zoom"], 14, 1.3, 16, 2.3, 18, 3.6, 20, 5.4],
+                    "line-opacity": 0.88
                   }
                 }, "road_path_pedestrian");
               } catch (_err) {}
             }
           }
-          paint("road_path_pedestrian", "line-color", ["match", ["get", "class"], "pedestrian", "#faeed8", "#fdfaf3"]);
+          paint("road_path_pedestrian", "line-color", ["match", ["get", "class"], "pedestrian", "#f8edd6", "#f3f2ed"]);
           paint("road_path_pedestrian", "line-opacity", 0.98);
           paint("road_path_pedestrian", "line-dasharray", undefined);
           paint("road_path_pedestrian", "line-width", ["interpolate", ["linear"], ["zoom"], 14, 0.55, 16, 1.2, 18, 2.2, 20, 3.5]);
