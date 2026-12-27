@@ -51,6 +51,7 @@ from app.services.legacy_map_migrator import (
 )
 from app.services.map_generator import generate_map_html
 from app.services.routing_service import (
+    DEFAULT_GOOGLE_ROUTES_BASE_URL,
     DEFAULT_OSRM_CYCLING_BASE_URL,
     DEFAULT_OSRM_DRIVING_BASE_URL,
     DEFAULT_OSRM_WALKING_BASE_URL,
@@ -544,6 +545,7 @@ def journey_map_document(journey_id: str):
         routing_providers={
             "provider": str(current_app.config.get("ROUTING_PROVIDER", "auto")),
             "amap": bool(current_app.config.get("AMAP_API_KEY")),
+            "google": bool(current_app.config.get("GOOGLE_MAPS_API_KEY")),
             "osrm": True,
             "transitous": True,
         },
@@ -564,8 +566,9 @@ def api_journey_route_preferences(journey_id: str):
     segment_updates = data.get("segments") if "segments" in data else None
     waypoint_updates = data.get("segment_waypoints") if "segment_waypoints" in data else None
     plan_updates = data.get("segment_plans")
+    note_updates = data.get("segment_notes") if "segment_notes" in data else None
     reset_segments = bool(data.get("reset_segments", False))
-    if all(v is None for v in (default_mode, segment_updates, waypoint_updates, plan_updates)) and not reset_segments:
+    if all(v is None for v in (default_mode, segment_updates, waypoint_updates, plan_updates, note_updates)) and not reset_segments:
         return jsonify({"error": "没有可保存的路线偏好"}), 400
     try:
         preferences = update_journey_route_preferences(
@@ -575,6 +578,7 @@ def api_journey_route_preferences(journey_id: str):
             segment_updates=segment_updates,
             waypoint_updates=waypoint_updates,
             plan_updates=plan_updates,
+            note_updates=note_updates,
             reset_segments=reset_segments,
         )
     except ValueError as exc:
@@ -660,6 +664,10 @@ def api_journey_routes_resolve(journey_id: str):
                 current_app.config.get("OSRM_DRIVING_BASE_URL", DEFAULT_OSRM_DRIVING_BASE_URL)
             ),
             transitous_base_url=str(current_app.config.get("TRANSITOUS_BASE_URL") or DEFAULT_TRANSITOUS_BASE_URL),
+            google_maps_api_key=str(current_app.config.get("GOOGLE_MAPS_API_KEY", "")),
+            google_routes_base_url=str(
+                current_app.config.get("GOOGLE_ROUTES_BASE_URL") or DEFAULT_GOOGLE_ROUTES_BASE_URL
+            ),
             cache_only=cache_only,
         )
     except ValueError as exc:

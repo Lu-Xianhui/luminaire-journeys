@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 INDEX_FILENAME = ".travel_log_index.json"
 SCHEMA_VERSION = "1.0"
 MAX_ROUTE_SEGMENT_OVERRIDES = 2_000
+MAX_SEGMENT_NOTE_LENGTH = 120
 _index_lock = threading.RLock()
 
 INDEX_SCHEMA = {
@@ -196,9 +197,10 @@ def update_journey_route_preferences(
     segment_updates: Optional[dict] = None,
     waypoint_updates: Optional[dict] = None,
     plan_updates: Optional[dict] = None,
+    note_updates: Optional[dict] = None,
     reset_segments: bool = False,
 ) -> Optional[dict]:
-    """原子更新默认方式、路段覆盖、道路途经点和公交方案。"""
+    """原子更新默认方式、路段覆盖、道路途经点、公交方案和手写备注。"""
     if default_mode is not None:
         if not isinstance(default_mode, str) or default_mode not in ROUTE_MODES:
             raise ValueError("不支持的路线模式")
@@ -237,6 +239,17 @@ def update_journey_route_preferences(
                 raise ValueError("路段标识格式不正确")
             if index is not None and (type(index) is not int or not 0 <= index < MAX_TRANSIT_PLANS):
                 raise ValueError("公交方案编号应为 0、1 或 2")
+    if note_updates is not None:
+        if not isinstance(note_updates, dict) or len(note_updates) > MAX_ROUTE_SEGMENT_OVERRIDES:
+            raise ValueError("路段备注格式不正确或数量过多")
+        for seg_key, text in note_updates.items():
+            if not _is_valid_segment_key(seg_key):
+                raise ValueError("路段标识格式不正确")
+            if text is not None:
+                if not isinstance(text, str):
+                    raise ValueError("路段备注应为文字内容")
+                if len(" ".join(text.split())) > MAX_SEGMENT_NOTE_LENGTH:
+                    raise ValueError(f"单段备注不能超过 {MAX_SEGMENT_NOTE_LENGTH} 字")
 
     with _index_lock:
         data = load_index(source_dir)
@@ -247,6 +260,7 @@ def update_journey_route_preferences(
             next_default = default_mode if default_mode is not None else current["default_mode"]
             next_segments = {} if reset_segments else dict(current["segments"])
             next_plans = {} if reset_segments else dict(current.get("segment_plans") or {})
+            next_notes = dict(current.get("segment_notes") or {})
             next_waypoints = (
                 {}
                 if (reset_segments and next_default in ("straight", "transit"))
@@ -263,6 +277,12 @@ def update_journey_route_preferences(
                     next_plans[seg_key] = index
                 else:
                     next_plans.pop(seg_key, None)
+            for seg_key, text in (note_updates or {}).items():
+                cleaned = " ".join(text.split()) if isinstance(text, str) else ""
+                if cleaned:
+                    next_notes[seg_key] = cleaned
+                else:
+                    next_notes.pop(seg_key, None)
             if waypoint_updates:
                 for seg_key, pts in waypoint_updates.items():
                     if not pts:
@@ -282,6 +302,8 @@ def update_journey_route_preferences(
                 payload["segment_waypoints"] = next_waypoints
             if next_plans:
                 payload["segment_plans"] = next_plans
+            if next_notes:
+                payload["segment_notes"] = next_notes
             normalised = _normalise_route_preferences(payload)
             journey["route_preferences"] = normalised
             save_index(source_dir, data)
@@ -363,7 +385,7 @@ def delete_entry(source_dir: Path, journey_id: str, entry_id: str) -> bool:
             if len(journey["photos"]) == before:
                 return False
             prefs = _normalise_route_preferences(journey.get("route_preferences"))
-            for field in ("segments", "segment_waypoints", "segment_plans"):
+            for field in ("segments", "segment_waypoints", "segment_plans", "segment_notes"):
                 if field in prefs:
                     prefs[field] = {
                         key: value for key, value in prefs[field].items()
@@ -671,6 +693,19 @@ def _normalise_route_preferences(raw: object) -> dict:
                 clean_plans[key] = index
         if clean_plans:
             result["segment_plans"] = clean_plans
+    raw_notes = raw.get("segment_notes")
+    if isinstance(raw_notes, dict):
+        clean_notes = {}
+        for key, text in raw_notes.items():
+            if len(clean_notes) >= MAX_ROUTE_SEGMENT_OVERRIDES:
+                break
+            if not _is_valid_segment_key(key) or not isinstance(text, str):
+                continue
+            cleaned = " ".join(text.split())[:MAX_SEGMENT_NOTE_LENGTH]
+            if cleaned:
+                clean_notes[key] = cleaned
+        if clean_notes:
+            result["segment_notes"] = clean_notes
     return result
 
 

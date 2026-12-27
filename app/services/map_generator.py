@@ -88,6 +88,7 @@ def generate_map_html(
         "routingProviders": {
             "provider": str(clean_providers.get("provider") or "auto"),
             "amap": bool(clean_providers.get("amap")),
+            "google": bool(clean_providers.get("google")),
             "osrm": bool(clean_providers.get("osrm", True)),
             "transitous": bool(clean_providers.get("transitous", True)),
         },
@@ -1250,6 +1251,57 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       box-shadow: 0 0 0 2px #ffffff, 0 5px 12px rgba(42, 28, 16, .38);
     }
     .waypoint-pin:active { cursor: grabbing; }
+    .segment-note-bar {
+      display: grid;
+      gap: 4px;
+      margin-top: 8px;
+      padding: 7px 8px;
+      border: 1px solid rgba(91, 75, 58, .18);
+      border-radius: 4px;
+      background: rgba(255, 253, 248, .66);
+      transition: border-color .18s ease, background .18s ease;
+    }
+    .segment-note-bar[hidden] { display: none; }
+    .segment-note-bar:focus-within {
+      border-color: rgba(49, 89, 79, .48);
+      background: rgba(255, 253, 248, .94);
+    }
+    .segment-note-label {
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: .04em;
+    }
+    .segment-note-field {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .segment-note-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 4px 7px;
+      border: 1px solid rgba(91, 75, 58, .22);
+      border-radius: 3px;
+      color: var(--ink);
+      background: rgba(255, 255, 255, .82);
+      font-size: 12px;
+      line-height: 1.45;
+      transition: border-color .16s ease, background .16s ease;
+    }
+    .segment-note-input:focus {
+      outline: none;
+      border-color: var(--pine);
+      background: #ffffff;
+    }
+    .segment-note-input::placeholder { color: rgba(118, 111, 99, .76); }
+    .segment-note-input[readonly] {
+      border-color: transparent;
+      background: transparent;
+      padding-inline: 0;
+      color: var(--ink);
+    }
+    .segment-note-clear { flex: none; }
     .segment-popover-actions {
       display: flex;
       align-items: center;
@@ -1289,7 +1341,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     .leaflet-tooltip.route-tooltip {
       width: max-content;
-      max-width: 300px;
+      max-width: 340px;
+      overflow: hidden;
+      text-overflow: ellipsis;
       padding: 5px 10px;
       border: 1px solid rgba(91, 75, 58, .28);
       border-radius: 4px;
@@ -1453,6 +1507,13 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             <button class="route-mini-btn danger" id="segment-waypoint-clear" type="button" hidden>恢复推荐</button>
             <p class="segment-waypoint-help" id="segment-waypoint-help" hidden>点击地图任意处添加隐藏途经点 · 拖动圆环改道 · 右键圆环删除；点「确认」后圆环自动隐藏。</p>
           </div>
+          <div class="segment-note-bar" id="segment-note-bar" hidden>
+            <label class="segment-note-label" for="segment-note-input">手写补充（线路 / 交通备注）</label>
+            <div class="segment-note-field">
+              <input class="segment-note-input" id="segment-note-input" type="text" maxlength="120" placeholder="可补记线路、班次、轮渡、缆车或交通备注…">
+              <button class="route-mini-btn segment-note-clear" id="segment-note-clear" type="button" aria-label="清空手写补充" hidden>清空</button>
+            </div>
+          </div>
           <div class="segment-popover-actions">
             <p class="segment-popover-foot" id="segment-save-hint">可单独调整此段，更改自动保存在本机</p>
             <button class="segment-confirm-btn" id="segment-confirm" type="button">确认</button>
@@ -1472,7 +1533,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             <button class="route-mini-btn" id="route-info-toggle" type="button" aria-expanded="false" aria-controls="route-privacy-note">说明</button>
           </div>
           <p class="route-summary" id="route-summary" role="status"></p>
-          <p class="route-privacy-note" id="route-privacy-note" hidden>路线服务会收到路段起终点坐标，步行、骑行和驾车还会发送自设途经点。大陆优先高德，其他地区的道路使用 OSRM，公交优先 Transitous，港澳可回退到高德。Transitous 以当地次日上午 10 点的班次作参考。路线缓存在本机 30 天，切换候选只保存选择。</p>
+          <p class="route-privacy-note" id="route-privacy-note" hidden>路线服务会收到路段起终点坐标，步行、骑行和驾车还会发送自设途经点。大陆优先高德，其他地区的道路使用 OSRM，公交优先 Transitous（配置 Google 密钥时在缺班次路段自动补位，港澳亦可回退高德）。Transitous 与 Google 以当地次日上午 10 点的班次作参考。路线缓存在本机 30 天，手写补充与候选切换仅保存在本机。</p>
         </div>
       </div>
       <div class="map-network-state" id="map-network-state" role="status">正在从 unpkg 加载地图组件，并从 OpenStreetMap 请求当前视野的在线瓦片……</div>
@@ -1658,6 +1719,17 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         });
       }
       if (Object.keys(plans).length) out.segment_plans = plans;
+      const notes = {};
+      const rawNotes = raw && raw.segment_notes;
+      if (rawNotes && typeof rawNotes === "object") {
+        Object.keys(rawNotes).forEach(function(key) {
+          const text = rawNotes[key];
+          if (!validKey(key) || typeof text !== "string") return;
+          const cleaned = text.replace(/\s+/g, " ").trim().slice(0, 120);
+          if (cleaned) notes[key] = cleaned;
+        });
+      }
+      if (Object.keys(notes).length) out.segment_notes = notes;
       return out;
     }
     function requestedSegmentMode(segKey, prefs) {
@@ -1671,6 +1743,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         return prefs.segment_waypoints[segKey].map(function(pair) { return [pair[0], pair[1]]; });
       }
       return [];
+    }
+    function segmentNoteOf(segKey, prefs) {
+      if (prefs && prefs.segment_notes && typeof prefs.segment_notes[segKey] === "string") {
+        return prefs.segment_notes[segKey];
+      }
+      return "";
     }
     function selectTransitPlan(result, index) {
       if (!result || result.effective_mode !== "transit" || !Array.isArray(result.plans)) return result;
@@ -1840,6 +1918,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       if (provider === "amap") return "高德地图";
       if (provider === "osrm") return "OpenStreetMap 路线";
       if (provider === "transitous") return "Transitous";
+      if (provider === "google") return "Google 地图公交";
       return "直线连线";
     }
     function chunkArray(items, size) {
@@ -3048,6 +3127,16 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const segmentWaypointUndoBtn = document.getElementById("segment-waypoint-undo");
     const segmentWaypointClearBtn = document.getElementById("segment-waypoint-clear");
     const segmentWaypointHelpEl = document.getElementById("segment-waypoint-help");
+    const segmentNoteBarEl = document.getElementById("segment-note-bar");
+    const segmentNoteInput = document.getElementById("segment-note-input");
+    const segmentNoteClearBtn = document.getElementById("segment-note-clear");
+    const SEGMENT_NOTE_PLACEHOLDERS = {
+      straight: "补记航班、轮渡、海盗船或缆车名称…",
+      walking: "补记步道名称、景点小路或散步备注…",
+      cycling: "补记骑行路线、绿道或租车备注…",
+      transit: "补记实际乘坐的线路、车次或换乘站…",
+      driving: "补记高速、自驾路线或景区巴士线路…"
+    };
     let segmentConfirmTimer = null;
     let segmentConfirmVersion = 0;
     let segmentCloseTimer = null;
@@ -3258,6 +3347,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           requestedMode: requestedMode,
           planIndex: planIndex,
           waypoints: waypoints,
+          note: config.routingEnabled ? segmentNoteOf(key, routePreferences) : "",
           cacheKey: cKey,
           straightDistanceM: straightDistanceM,
           result: cachedResult,
@@ -3317,16 +3407,21 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     function buildSegmentTooltip(seg) {
       const header = "第 " + String(seg.index + 1).padStart(2, "0") + " → " + String(seg.index + 2).padStart(2, "0") + " 站";
       const res = seg.result;
+      const noteText = (seg.note || "").trim();
       if (res && res.status === "ok") {
         const parts = [header, ROUTE_MODE_LABELS[res.effective_mode] + " " + formatDistance(res.distance_m)];
         const dur = formatDuration(res.duration_s);
         if (dur) parts.push(dur);
+        if (noteText) parts.push(noteText);
         return parts.join(" · ");
       }
       if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
-        return header + " · 正在规划" + ROUTE_MODE_LABELS[seg.requestedMode] + "路线…";
+        return header + " · 正在规划" + ROUTE_MODE_LABELS[seg.requestedMode] + "路线…" + (noteText ? " · " + noteText : "");
       }
-      return header + " · 直线 " + formatDistance(seg.straightDistanceM) + " · 点击切换";
+      const fallbackParts = [header, "直线 " + formatDistance(seg.straightDistanceM)];
+      if (noteText) fallbackParts.push(noteText);
+      else fallbackParts.push("点击切换");
+      return fallbackParts.join(" · ");
     }
     function drawTransitLines(seg, group, options, tone, active) {
       for (const { leg, coords } of seg.displayLegs) {
@@ -3335,7 +3430,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const ink = walk ? brightenHex(tone, .27) : tone;
         const weight = (walk ? 2.8 : 5.4) + (active ? .9 : 0);
         const line = Object.assign({}, options, { color: ink, weight: weight, opacity: .99 });
-        if (walk) line.dashArray = "4 6";
+        if (walk) line.dashArray = "4 8";
         L.polyline(coords, Object.assign({}, line, {
           color: active ? "#ffffff" : "#fffdf7", weight: weight + (active ? 4 : 2.8)
         })).addTo(group);
@@ -3411,27 +3506,22 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 6.0 : 5.6, opacity: 1 })).addTo(highlightLayer);
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 1.5 : 1.4, opacity: isSelected ? .90 : .82 })).addTo(highlightLayer);
       } else if (effectiveMode === "cycling") {
-        L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1711", weight: isSelected ? 12.2 : 11.6, opacity: isSelected ? .28 : .24 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 9.4 : 8.8, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 5.6 : 5.2, opacity: .30 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 5.6 : 5.2, opacity: 1, dashArray: "10 5 2 5" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1711", weight: isSelected ? 8.2 : 7.6, opacity: isSelected ? .22 : .18, dashArray: "10 9 2 9" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.0 : 6.5, opacity: .96, dashArray: "10 9 2 9" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 4.6 : 4.2, opacity: 1, dashArray: "10 9 2 9" })).addTo(highlightLayer);
       } else if (effectiveMode === "walking") {
-        L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 11.8 : 11.2, opacity: isSelected ? .28 : .24 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 9.0 : 8.6, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 5.4 : 5.0, opacity: .30 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 5.4 : 5.0, opacity: 1, dashArray: "12 7" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 7.8 : 7.2, opacity: isSelected ? .20 : .16, dashArray: "11 11" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 6.8 : 6.4, opacity: .96, dashArray: "11 11" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 4.4 : 4.0, opacity: 1, dashArray: "11 11" })).addTo(highlightLayer);
       } else if (res && res.status === "short_distance" && seg.requestedMode !== "straight") {
-        L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 8.6 : 8.0, opacity: .20 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.2 : 6.6, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 4.4 : 3.9, opacity: 1, dashArray: "3 5" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 5.6 : 5.0, opacity: .88, dashArray: "1 8" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 3.4 : 3.0, opacity: 1, dashArray: "1 8" })).addTo(highlightLayer);
       } else if (res && res.status === "fallback") {
-        L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 8.6 : 8.0, opacity: .20 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.2 : 6.8, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 4.2 : 3.8, opacity: 1, dashArray: "4 7" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 5.2 : 4.6, opacity: .82, dashArray: "1 10" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 3.2 : 2.8, opacity: .92, dashArray: "1 10" })).addTo(highlightLayer);
       } else if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
-        L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 8.4 : 7.8, opacity: .18 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.0 : 6.6, opacity: 1 })).addTo(highlightLayer);
-        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 4.2 : 3.8, opacity: .94, dashArray: "6 6" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 5.8 : 5.4, opacity: .84, dashArray: "6 9" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 3.6 : 3.2, opacity: .94, dashArray: "6 9" })).addTo(highlightLayer);
       } else {
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 9.0 : 8.4, opacity: .22 })).addTo(highlightLayer);
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 7.4 : 6.8, opacity: 1 })).addTo(highlightLayer);
@@ -3814,7 +3904,42 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           ? "点击地图任意处插入途经点 · 拖动圆环改道 · 右键圆环删除；点「确认」后圆环自动隐藏。"
           : "拖动地图上的圆环可改道，右键圆环删除；关闭或点「确认」后圆环自动隐藏。";
       }
+      const savedNote = seg.note || "";
+      const showNoteBar = Boolean(config.editable || savedNote);
+      segmentNoteBarEl.hidden = !showNoteBar;
+      if (showNoteBar) {
+        segmentNoteInput.readOnly = !config.editable;
+        segmentNoteInput.placeholder = SEGMENT_NOTE_PLACEHOLDERS[seg.requestedMode] || "可补记线路、班次或交通备注…";
+        const sameSegFocused = document.activeElement === segmentNoteInput && segmentNoteInput.dataset.segmentKey === seg.key;
+        if (!sameSegFocused) {
+          segmentNoteInput.dataset.segmentKey = seg.key;
+          segmentNoteInput.value = savedNote;
+        }
+        segmentNoteClearBtn.hidden = !config.editable || !segmentNoteInput.value.trim();
+      }
       segmentPopoverEl.hidden = false;
+    }
+    function commitSegmentNote(segKey, rawValue, options) {
+      if (!config.routingEnabled || !config.editable || !segKey) return false;
+      const cleaned = typeof rawValue === "string" ? rawValue.replace(/\s+/g, " ").trim().slice(0, 120) : "";
+      const existing = segmentNoteOf(segKey, routePreferences);
+      if (cleaned === existing) return false;
+      resetSegmentConfirmState();
+      const nextNotes = Object.assign({}, routePreferences.segment_notes || {});
+      if (cleaned) nextNotes[segKey] = cleaned;
+      else delete nextNotes[segKey];
+      routePreferences = normaliseRoutePreferences(Object.assign({}, routePreferences, { segment_notes: nextNotes }));
+      saveRoutePreferences({ segment_notes: { [segKey]: cleaned } });
+      if (segmentNoteInput && segmentNoteInput.dataset.segmentKey === segKey) {
+        segmentNoteInput.value = cleaned;
+        segmentNoteClearBtn.hidden = !cleaned;
+      }
+      if (!(options && options.skipRender)) renderRoute();
+      return true;
+    }
+    function flushActiveSegmentNote(options) {
+      if (!selectedSegmentKey || !segmentNoteInput || segmentNoteInput.dataset.segmentKey !== selectedSegmentKey) return false;
+      return commitSegmentNote(selectedSegmentKey, segmentNoteInput.value, options);
     }
     function setWaypointEditMode(enabled) {
       waypointEditMode = Boolean(enabled);
@@ -3920,6 +4045,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       }
     }
     function openSegmentPopover(segKey, options) {
+      if (selectedSegmentKey && selectedSegmentKey !== segKey) {
+        if (flushActiveSegmentNote({ skipRender: true })) renderRoute();
+      }
       resetSegmentConfirmState();
       if (segmentCloseTimer !== null) {
         window.clearTimeout(segmentCloseTimer);
@@ -3956,6 +4084,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       }
     }
     function closeSegmentPopover() {
+      const noteChanged = flushActiveSegmentNote({ skipRender: true });
       resetSegmentConfirmState();
       setWaypointEditMode(false);
       overlappingSegmentKeys = [];
@@ -3965,9 +4094,13 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         window.clearTimeout(segmentCloseTimer);
         segmentCloseTimer = null;
       }
-      const segments = buildSegments();
-      drawSegmentHighlight(segments);
-      renderSegmentWaypoints(segments);
+      if (noteChanged) {
+        renderRoute();
+      } else {
+        const segments = buildSegments();
+        drawSegmentHighlight(segments);
+        renderSegmentWaypoints(segments);
+      }
       if (segmentPopoverEl.hidden) return;
       if (prefersReducedMotion()) {
         segmentPopoverEl.classList.remove("closing");
@@ -3986,6 +4119,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     async function confirmSegmentPopover() {
       if (!selectedSegmentKey) return;
+      if (flushActiveSegmentNote({ skipRender: true })) renderRoute();
       setWaypointEditMode(false);
       const version = ++segmentConfirmVersion;
       const saved = await saveRoutePreferences();
@@ -4045,16 +4179,15 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           drawTransitStops(seg, segments, animateSegmentKey === seg.key);
         } else if (effectiveMode === "walking") {
           hasRoadRoute = true;
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#1d1815", weight: 11.0, opacity: .24 })).addTo(routeLayer);
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 8.2, opacity: .96 })).addTo(routeLayer);
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 4.6, opacity: .26 })).addTo(routeLayer);
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 4.6, opacity: .98, dashArray: "12 7" })).addTo(routeLayer);
+          // 描边随虚线同步镂空断开，不在缝隙里铺连续白底带，避免与底图人行道混淆或像凭空画路
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#1d1815", weight: 7.0, opacity: .16, dashArray: "11 11" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.0, opacity: .90, dashArray: "11 11" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 3.8, opacity: .98, dashArray: "11 11" })).addTo(routeLayer);
         } else if (effectiveMode === "cycling") {
           hasRoadRoute = true;
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#1d1711", weight: 11.4, opacity: .24 })).addTo(routeLayer);
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 8.6, opacity: .96 })).addTo(routeLayer);
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 4.8, opacity: .28 })).addTo(routeLayer);
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 4.8, opacity: .98, dashArray: "10 5 2 5" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#1d1711", weight: 7.4, opacity: .18, dashArray: "10 9 2 9" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.4, opacity: .92, dashArray: "10 9 2 9" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 4.0, opacity: .98, dashArray: "10 9 2 9" })).addTo(routeLayer);
         } else if (effectiveMode === "driving") {
           hasRoadRoute = true;
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#161d26", weight: 12.0, opacity: .26 })).addTo(routeLayer);
@@ -4062,15 +4195,15 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 5.2, opacity: .98 })).addTo(routeLayer);
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fff8eb", weight: 1.3, opacity: .65 })).addTo(routeLayer);
         } else if (res && res.status === "short_distance" && seg.requestedMode !== "straight") {
-          // 距离不足 30 米的同点短距移动：用对应交通方式同色系细密点线衔接，明确区分于纯直线模式
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.2, opacity: .92 })).addTo(routeLayer);
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 3.4, opacity: .92, dashArray: "3 5" })).addTo(routeLayer);
+          // 距离不足 30 米或同节点的短距衔接：仅用轻量镂空圆点（绝不铺连续白底），清晰区分于真实路网步行线
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 4.6, opacity: .78, dashArray: "1 8" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 2.6, opacity: .88, dashArray: "1 8" })).addTo(routeLayer);
         } else if (res && res.status === "fallback") {
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.4, opacity: .88 })).addTo(routeLayer);
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 3.4, opacity: .9, dashArray: "3 7" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 4.2, opacity: .68, dashArray: "1 10" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 2.4, opacity: .78, dashArray: "1 10" })).addTo(routeLayer);
         } else if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.0, opacity: .75 })).addTo(routeLayer);
-          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 3.2, opacity: .55, dashArray: "6 6" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 4.8, opacity: .70, dashArray: "6 9" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 2.8, opacity: .60, dashArray: "6 9" })).addTo(routeLayer);
         } else {
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 6.0, opacity: .82 })).addTo(routeLayer);
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 3.6, opacity: .88 })).addTo(routeLayer);
@@ -4266,10 +4399,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       routeNotice = "";
       routeNoticeWarn = false;
       const preservedWaypoints = supportsWaypoints(mode) ? routePreferences.segment_waypoints : {};
+      const preservedNotes = routePreferences.segment_notes || {};
       routePreferences = normaliseRoutePreferences({
         default_mode: mode,
         segments: {},
-        segment_waypoints: preservedWaypoints
+        segment_waypoints: preservedWaypoints,
+        segment_notes: preservedNotes
       });
       saveRoutePreferences({ default_mode: mode, reset_segments: true });
       renderRoute();
@@ -4637,6 +4772,30 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     segmentWaypointClearBtn.addEventListener("click", function() {
       if (!selectedSegmentKey) return;
       updateSegmentWaypoints(selectedSegmentKey, []);
+    });
+    segmentNoteInput.addEventListener("input", function() {
+      segmentNoteClearBtn.hidden = !config.editable || !segmentNoteInput.value.trim();
+    });
+    segmentNoteInput.addEventListener("blur", function() {
+      flushActiveSegmentNote();
+    });
+    segmentNoteInput.addEventListener("keydown", function(event) {
+      event.stopPropagation();
+      if (event.key === "Enter") {
+        event.preventDefault();
+        flushActiveSegmentNote();
+        segmentNoteInput.blur();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        segmentNoteInput.blur();
+      }
+    });
+    segmentNoteClearBtn.addEventListener("click", function(evt) {
+      L.DomEvent.stopPropagation(evt);
+      if (!selectedSegmentKey) return;
+      segmentNoteInput.value = "";
+      segmentNoteClearBtn.hidden = true;
+      commitSegmentNote(selectedSegmentKey, "");
     });
     document.getElementById("editor-close").addEventListener("click", closeEditor);
     document.getElementById("cancel-entry").addEventListener("click", closeEditor);

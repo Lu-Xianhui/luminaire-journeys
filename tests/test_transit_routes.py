@@ -289,3 +289,116 @@ def test_transitous_replaces_opaque_numeric_trip_ids_with_agency_and_deduplicate
     assert len(plans) == 1
     assert plans[0]["lines"] == ["小田急箱根"]
     assert plans[0]["summary"] == "小田急箱根"
+
+
+def test_google_routes_transit_fallback_after_transitous_and_caching(tmp_path, monkeypatch):
+    gora, motohakone = (35.2488, 139.0484), (35.2042, 139.0284)
+    # 优先级链校验：海外有 Google Key 时 Transitous 优先、Google 补位；大陆仍保持高德优先
+    assert routes.resolve_provider_chain(*gora, *motohakone, mode="transit", google_maps_api_key="gkey") == (
+        "transitous", "google",
+    )
+    assert routes.resolve_provider_chain(*START, *END, mode="transit", amap_api_key="akey", google_maps_api_key="gkey") == (
+        "transitous", "google", "amap",
+    )
+    assert routes.resolve_provider_chain(39.90, 116.40, 39.92, 116.41, mode="transit", amap_api_key="akey", google_maps_api_key="gkey") == (
+        "amap", "transitous",
+    )
+    assert routes.resolve_provider_chain(*gora, *motohakone, mode="transit", provider="google", google_maps_api_key="gkey") == (
+        "google",
+    )
+
+    mid = (35.2260, 139.0380)
+    bus_poly = _encoded([gora, mid, motohakone], 5)
+    google_payload = {
+        "routes": [
+            {
+                "distanceMeters": 9500,
+                "duration": "1500s",
+                "legs": [{
+                    "steps": [
+                        {
+                            "travelMode": "TRANSIT",
+                            "distanceMeters": 9500,
+                            "staticDuration": "1500s",
+                            "polyline": {"encodedPolyline": bus_poly},
+                            "transitDetails": {
+                                "stopDetails": {
+                                    "departureStop": {"name": "强罗站", "location": {"latLng": {"latitude": gora[0], "longitude": gora[1]}}},
+                                    "arrivalStop": {"name": "元箱根港", "location": {"latLng": {"latitude": motohakone[0], "longitude": motohakone[1]}}},
+                                },
+                                "transitLine": {
+                                    "nameShort": "H线",
+                                    "name": "箱根登山巴士 H线",
+                                    "agencies": [{"name": "箱根登山バス"}],
+                                    "vehicle": {"type": "BUS"},
+                                },
+                            },
+                        }
+                    ]
+                }],
+            }
+        ]
+    }
+    get_mock = Mock(return_value=_response({"itineraries": []}))
+    post_mock = Mock(return_value=_response(google_payload))
+    monkeypatch.setattr(routes.requests, "get", get_mock)
+    monkeypatch.setattr(routes.requests, "post", post_mock)
+
+    res = routes.route_segment(
+        *gora, *motohakone, "transit",
+        cache_dir=tmp_path,
+        google_maps_api_key="g-secret-key",
+        google_routes_base_url="https://routes.example.invalid",
+    )
+    assert res["status"] == "ok" and res["effective_mode"] == "transit"
+    assert res["provider"] == "google" and res["cached"] is False
+    assert res["plans"][0]["lines"] == ["H线"]
+    assert res["plans"][0]["duration_s"] == 1500.0
+    assert res["plans"][0]["sub_legs"][0]["kind"] == "bus"
+    assert res["plans"][0]["sub_legs"][0]["from_stop"] == "强罗站"
+    assert res["plans"][0]["sub_legs"][0]["to_stop"] == "元箱根港"
+    assert get_mock.call_count == 1
+    assert post_mock.call_count == 1
+    assert post_mock.call_args.args[0] == "https://routes.example.invalid/directions/v2:computeRoutes"
+    assert post_mock.call_args.kwargs["headers"]["X-Goog-Api-Key"] == "g-secret-key"
+
+    # 第二次直接命中本机 30 天缓存，不再调用 Transitous 或 Google
+    cached = routes.route_segment(
+        *gora, *motohakone, "transit",
+        cache_dir=tmp_path,
+        google_maps_api_key="g-secret-key",
+        cache_only=True,
+    )
+    assert cached["status"] == "ok" and cached["cached"] is True and cached["provider"] == "google"
+    assert get_mock.call_count == 1 and post_mock.call_count == 1
+
+
+def test_segment_notes_persist_across_modes_and_prune_on_delete(client, tmp_path):
+    jid = add_journey(tmp_path, "手写交通备注", [
+        {"id": "a", "path": "a.jpg", "lat": 35.2488, "lng": 139.0484},
+        {"id": "b", "path": "b.jpg", "lat": 35.2042, "lng": 139.0284},
+        {"id": "c", "path": "c.jpg", "lat": 35.1900, "lng": 139.0240},
+    ])
+    api = f"/journal/api/journey/{jid}/route-preferences"
+    source = {"source": str(tmp_path)}
+    resp = client.patch(api, json={**source, "segment_notes": {"a-->b": "  箱根登山巴士   H线\n强罗→元箱根  "}})
+    assert resp.status_code == 200
+    assert resp.get_json()["route_preferences"]["segment_notes"] == {"a-->b": "箱根登山巴士 H线 强罗→元箱根"}
+
+    # 切换全局模式或重置路段覆盖时，保留用户手写备注不丢失
+    switched = client.patch(api, json={**source, "default_mode": "walking", "reset_segments": True})
+    assert switched.status_code == 200
+    assert switched.get_json()["route_preferences"]["segment_notes"] == {"a-->b": "箱根登山巴士 H线 强罗→元箱根"}
+
+    # 超过 120 字应拒绝
+    too_long = client.patch(api, json={**source, "segment_notes": {"a-->b": "字" * 121}})
+    assert too_long.status_code == 400
+
+    # 写入第二段并删除端点 a 后，a-->b 自动清理、b-->c 完整保留
+    client.patch(api, json={**source, "segment_notes": {"b-->c": "箱根海贼船"}})
+    assert delete_entry(tmp_path, jid, "a")
+    assert get_journey(tmp_path, jid)["route_preferences"]["segment_notes"] == {"b-->c": "箱根海贼船"}
+
+    # 传空串即可清空备注
+    cleared = client.patch(api, json={**source, "segment_notes": {"b-->c": ""}})
+    assert "segment_notes" not in cleared.get_json()["route_preferences"]

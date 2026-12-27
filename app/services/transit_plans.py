@@ -25,6 +25,17 @@ _MODES = {
     "HIGHSPEED_RAIL": "rail", "NIGHT_RAIL": "rail", "FUNICULAR": "rail",
     "MONORAIL": "rail", "REGIONAL": "rail", "SUBURBAN": "rail",
 }
+_GOOGLE_VEHICLES = {
+    "SUBWAY": "subway", "METRO_RAIL": "subway",
+    "TRAM": "tram", "LIGHT_RAIL": "tram",
+    "FERRY": "ferry",
+    "RAIL": "rail", "HEAVY_RAIL": "rail", "COMMUTER_TRAIN": "rail",
+    "HIGH_SPEED_TRAIN": "rail", "LONG_DISTANCE_TRAIN": "rail",
+    "MONORAIL": "rail", "FUNICULAR": "rail", "CABLE_CAR": "rail",
+    "GONDOLA_LIFT": "rail",
+    "BUS": "bus", "INTERCITY_BUS": "bus", "TROLLEYBUS": "bus",
+    "SHARE_TAXI": "bus",
+}
 
 
 def _text(value) -> str:
@@ -182,6 +193,73 @@ def _amap_legs(itinerary):
         )
 
 
+def _google_duration_s(value):
+    if isinstance(value, (int, float)):
+        return _metric(value)
+    text = _text(value)
+    if text.endswith("s"):
+        return _metric(text[:-1])
+    return _metric(text)
+
+
+def _google_stop(stop):
+    if not isinstance(stop, dict):
+        return {}
+    loc = stop.get("location") if isinstance(stop.get("location"), dict) else stop
+    latlng = loc.get("latLng") if isinstance(loc, dict) else None
+    out = {"name": _text(stop.get("name"))}
+    if isinstance(latlng, dict) and latlng.get("latitude") is not None and latlng.get("longitude") is not None:
+        out["lat"] = latlng.get("latitude")
+        out["lon"] = latlng.get("longitude")
+    return out
+
+
+def _google_line_name(line_obj) -> str:
+    if not isinstance(line_obj, dict):
+        return ""
+    short = _text(line_obj.get("nameShort"))
+    full = _text(line_obj.get("name"))
+    agencies = line_obj.get("agencies") or []
+    agency = _text(agencies[0].get("name")) if agencies and isinstance(agencies[0], dict) else ""
+    for candidate in (short, full):
+        if candidate and not _OPAQUE_TRANSIT_ID_RE.fullmatch(candidate):
+            return candidate
+    return agency or short or full
+
+
+def _google_legs(route):
+    for route_leg in route.get("legs") or []:
+        if not isinstance(route_leg, dict):
+            continue
+        for step in route_leg.get("steps") or []:
+            if not isinstance(step, dict):
+                continue
+            mode = _text(step.get("travelMode")).upper()
+            if mode not in {"WALK", "TRANSIT"}:
+                continue
+            encoded = _text((step.get("polyline") or {}).get("encodedPolyline"))
+            points = decode_polyline(encoded, 5) if encoded else []
+            meta = {
+                "distance": step.get("distanceMeters"),
+                "duration": _google_duration_s(step.get("staticDuration")),
+            }
+            if mode == "WALK":
+                start = _google_stop({"location": step.get("startLocation")})
+                end = _google_stop({"location": step.get("endLocation")})
+                if not points and start.get("lat") is not None and end.get("lat") is not None:
+                    points = [_pair(start["lat"], start["lon"]), _pair(end["lat"], end["lon"])]
+                yield _leg("walk", "", start, end, points, [], meta)
+                continue
+            details = step.get("transitDetails") or {}
+            stops = details.get("stopDetails") or {}
+            line_obj = details.get("transitLine") or {}
+            vehicle = line_obj.get("vehicle") if isinstance(line_obj.get("vehicle"), dict) else {}
+            kind = _GOOGLE_VEHICLES.get(_text(vehicle.get("type")).upper(), "bus")
+            dep = _google_stop(stops.get("departureStop") or {"location": step.get("startLocation")})
+            arr = _google_stop(stops.get("arrivalStop") or {"location": step.get("endLocation")})
+            yield _leg(kind, _google_line_name(line_obj), dep, arr, points, [], meta)
+
+
 def _connect_walks(legs, start, end):
     """Fill only gaps between real legs, keeping station coordinates on the route."""
     connected = []
@@ -222,11 +300,24 @@ def _plan(raw, legs, start, end):
 def normalise_plans(itineraries, provider, start, end):
     plans = []
     seen = set()
-    parse = _amap_legs if provider == "amap" else _transitous_legs
+    if provider == "amap":
+        parse = _amap_legs
+    elif provider == "google":
+        parse = _google_legs
+    else:
+        parse = _transitous_legs
     for raw in itineraries:
         try:
             legs = [leg for leg in parse(raw) if leg]
-            plan = _plan(raw, legs, start, end)
+            raw_meta = (
+                {
+                    "distance": raw.get("distanceMeters"),
+                    "duration": _google_duration_s(raw.get("duration")),
+                }
+                if provider == "google"
+                else raw
+            )
+            plan = _plan(raw_meta, legs, start, end)
         except (ValueError, TypeError, AttributeError, IndexError, KeyError, OverflowError):
             # A broken alternative must not discard good journeys in the same response.
             continue

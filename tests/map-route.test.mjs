@@ -58,6 +58,7 @@ function loadRouteHelpers() {
       transitDisplayLegs,
       requestedSegmentMode,
       segmentWaypointsOf,
+      segmentNoteOf,
       insertWaypointSmart,
       routeCacheKey,
       haversineMeters,
@@ -392,4 +393,20 @@ test('slicePolylineByProgress and sliceDisplayLegsByProgress reveal paths propor
   assert.equal(earlyLegs.length, 1);
   assert.equal(earlyLegs[0].leg.kind, 'walk');
   assert.ok(Math.abs(earlyLegs[0].coords.at(-1)[1] - 6) < 1e-6);
+});
+
+test('normaliseRoutePreferences preserves segment_notes and maps google provider name', () => {
+  const prefs = helpers.normaliseRoutePreferences({
+    default_mode: 'walking',
+    segments: { 'p1-->p2': 'straight' },
+    segment_notes: {
+      'p1-->p2': '  箱根海贼船  \n  芦之湖  ',
+      'p2-->p3': '   ',
+      'badkey': 'ignored',
+    },
+  });
+  assert.deepEqual(prefs.segment_notes, { 'p1-->p2': '箱根海贼船 芦之湖' });
+  assert.equal(helpers.segmentNoteOf('p1-->p2', prefs), '箱根海贼船 芦之湖');
+  assert.equal(helpers.segmentNoteOf('p2-->p3', prefs), '');
+  assert.equal(helpers.providerDisplayName('google'), 'Google 地图公交');
 });

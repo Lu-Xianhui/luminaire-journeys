@@ -40,7 +40,7 @@ from app.services.transit_plans import MAX_TRANSIT_PLANS, normalise_plans
 logger = logging.getLogger(__name__)
 
 ROUTE_MODES = ("straight", "walking", "cycling", "transit", "driving")
-VALID_PROVIDERS = ("auto", "amap", "osrm", "transitous")
+VALID_PROVIDERS = ("auto", "amap", "osrm", "transitous", "google")
 
 CACHE_VERSION = "v1"
 CACHE_TTL_SECONDS = 30 * 24 * 3600
@@ -62,6 +62,14 @@ AMAP_DRIVING_URL = "https://restapi.amap.com/v3/direction/driving"
 AMAP_REGEO_URL = "https://restapi.amap.com/v3/geocode/regeo"
 AMAP_TRANSIT_URL = "https://restapi.amap.com/v3/direction/transit/integrated"
 DEFAULT_TRANSITOUS_BASE_URL = "https://api.transitous.org"
+DEFAULT_GOOGLE_ROUTES_BASE_URL = "https://routes.googleapis.com"
+GOOGLE_ROUTES_FIELD_MASK = (
+    "routes.distanceMeters,routes.duration,"
+    "routes.legs.steps.travelMode,routes.legs.steps.distanceMeters,"
+    "routes.legs.steps.staticDuration,routes.legs.steps.polyline.encodedPolyline,"
+    "routes.legs.steps.startLocation,routes.legs.steps.endLocation,"
+    "routes.legs.steps.transitDetails"
+)
 DEFAULT_OSRM_WALKING_BASE_URL = "https://routing.openstreetmap.de/routed-foot"
 DEFAULT_OSRM_CYCLING_BASE_URL = "https://routing.openstreetmap.de/routed-bike"
 DEFAULT_OSRM_DRIVING_BASE_URL = "https://routing.openstreetmap.de/routed-car"
@@ -109,6 +117,7 @@ def resolve_provider_chain(
     *,
     provider: str = "auto",
     amap_api_key: str = "",
+    google_maps_api_key: str = "",
     mode: str = "walking",
 ) -> tuple[str, ...]:
     """根据起终点位置与配置决定路线提供方优先级链。"""
@@ -116,9 +125,12 @@ def resolve_provider_chain(
     if normalized not in VALID_PROVIDERS:
         normalized = "auto"
     has_amap = bool(str(amap_api_key or "").strip())
+    has_google = bool(str(google_maps_api_key or "").strip())
 
     if normalized == "amap":
         return ("amap",) if has_amap else ()
+    if mode == "transit" and normalized == "google":
+        return ("google",) if has_google else ()
     if mode == "transit" and normalized == "transitous":
         return ("transitous",)
     if mode != "transit" and normalized == "osrm":
@@ -127,8 +139,15 @@ def resolve_provider_chain(
     external = "transitous" if mode == "transit" else "osrm"
     if has_amap and is_amap_mainland_china(lat1, lng1) and is_amap_mainland_china(lat2, lng2):
         return ("amap", external)
-    if has_amap and _is_hk_or_macau(lat1, lng1) and _is_hk_or_macau(lat2, lng2):
-        return (external, "amap")
+    if _is_hk_or_macau(lat1, lng1) and _is_hk_or_macau(lat2, lng2):
+        chain: list[str] = [external]
+        if mode == "transit" and has_google:
+            chain.append("google")
+        if has_amap:
+            chain.append("amap")
+        return tuple(chain)
+    if mode == "transit" and has_google:
+        return ("transitous", "google")
     return (external,)
 
 
@@ -147,6 +166,8 @@ def route_segment(
     osrm_cycling_base_url: str = DEFAULT_OSRM_CYCLING_BASE_URL,
     osrm_driving_base_url: str = DEFAULT_OSRM_DRIVING_BASE_URL,
     transitous_base_url: str = DEFAULT_TRANSITOUS_BASE_URL,
+    google_maps_api_key: str = "",
+    google_routes_base_url: str = DEFAULT_GOOGLE_ROUTES_BASE_URL,
     plan_index: int = 0,
     cache_only: bool = False,
     segment_key: str = "",
@@ -160,6 +181,7 @@ def route_segment(
         return _route_transit(
             (lat1, lng1), (lat2, lng2), plan_index=_plan_index(plan_index),
             provider=provider, amap_api_key=amap_api_key, transitous_base_url=transitous_base_url,
+            google_maps_api_key=google_maps_api_key, google_routes_base_url=google_routes_base_url,
             cache_dir=cache_dir, cache_only=cache_only, segment_key=segment_key,
         )
     clean_waypoints = _validate_waypoints(waypoints)
@@ -628,6 +650,8 @@ def resolve_route_segments(
     osrm_cycling_base_url: str = DEFAULT_OSRM_CYCLING_BASE_URL,
     osrm_driving_base_url: str = DEFAULT_OSRM_DRIVING_BASE_URL,
     transitous_base_url: str = DEFAULT_TRANSITOUS_BASE_URL,
+    google_maps_api_key: str = "",
+    google_routes_base_url: str = DEFAULT_GOOGLE_ROUTES_BASE_URL,
     cache_only: bool = False,
 ) -> list[dict]:
     """批量规划多段路线；相同起终点、模式与途经点去重，远程请求限流并发。"""
@@ -666,6 +690,8 @@ def resolve_route_segments(
             osrm_cycling_base_url=osrm_cycling_base_url,
             osrm_driving_base_url=osrm_driving_base_url,
             transitous_base_url=transitous_base_url,
+            google_maps_api_key=google_maps_api_key,
+            google_routes_base_url=google_routes_base_url,
             plan_index=plan_index,
             cache_only=True,
             segment_key=seg_key,
@@ -696,6 +722,8 @@ def resolve_route_segments(
                 osrm_cycling_base_url=osrm_cycling_base_url,
                 osrm_driving_base_url=osrm_driving_base_url,
                 transitous_base_url=transitous_base_url,
+                google_maps_api_key=google_maps_api_key,
+                google_routes_base_url=google_routes_base_url,
                 cache_only=False,
             )
             return signature, resolved
@@ -740,6 +768,7 @@ def _select_plan(result: dict, requested: int) -> dict:
 
 
 def _route_transit(start, end, *, plan_index, provider, amap_api_key, transitous_base_url,
+                   google_maps_api_key="", google_routes_base_url=DEFAULT_GOOGLE_ROUTES_BASE_URL,
                    cache_dir, cache_only, segment_key):
     distance = haversine_meters(*start, *end)
     straight = _result_dict(
@@ -753,9 +782,13 @@ def _route_transit(start, end, *, plan_index, provider, amap_api_key, transitous
     if distance > MAX_TRANSIT_METERS:
         return {**straight, "fallback_reason": "两地相距超过 3,000 公里，已保持直线"}
 
-    chain = resolve_provider_chain(*start, *end, mode="transit", provider=provider, amap_api_key=amap_api_key)
+    chain = resolve_provider_chain(
+        *start, *end, mode="transit", provider=provider,
+        amap_api_key=amap_api_key, google_maps_api_key=google_maps_api_key,
+    )
     if not chain:
-        return {**straight, "fallback_reason": "未配置高德地图 API Key，已保持直线"}
+        missing = "Google Maps API Key" if str(provider or "").strip().lower() == "google" else "高德地图 API Key"
+        return {**straight, "fallback_reason": f"未配置{missing}，已保持直线"}
     key = _cache_key("transit", *start, *end, chain)
     payload = _read_fresh_json(cache_dir, key)
     cached = bool(payload and payload.get("provider") in chain and _valid_cached_plans(payload.get("plans")))
@@ -767,6 +800,8 @@ def _route_transit(start, end, *, plan_index, provider, amap_api_key, transitous
             try:
                 if backend == "amap":
                     plans = _fetch_amap_transit(*start, *end, amap_api_key, cache_dir)
+                elif backend == "google":
+                    plans = _fetch_google_transit(*start, *end, google_maps_api_key, google_routes_base_url)
                 else:
                     plans = _fetch_transitous_transit(*start, *end, transitous_base_url)
             except RoutingError as exc:
@@ -781,7 +816,7 @@ def _route_transit(start, end, *, plan_index, provider, amap_api_key, transitous
             no_route = True
         else:
             reason = (
-                "这段路暂无可用的公交班次，已保留直线。可以改选步行、骑行或驾车。"
+                "这段路暂无可用的公交班次，已保留直线。可以改选步行、骑行或驾车，或在下方手写补充线路。"
                 if no_route else "公交服务暂时无法连接，已保留直线，稍后可重试。"
             )
             return {**straight, "fallback_reason": reason}
@@ -876,20 +911,56 @@ def _fetch_amap_transit(lat1, lng1, lat2, lng2, api_key, cache_dir=None):
     return normalise_plans(itineraries or [], "amap", (lat1, lng1), (lat2, lng2))
 
 
-def _fetch_transitous_transit(lat1, lng1, lat2, lng2, base_url=DEFAULT_TRANSITOUS_BASE_URL):
+def _next_morning_departure_iso(lng: float) -> str:
     # 旅行回忆只需辨认路线。用出发地次日上午十点的班次，避免深夜时刻无车。
-    local_zone = timezone(timedelta(hours=round(lng1 / 15)))
+    local_zone = timezone(timedelta(hours=round(lng / 15)))
     tomorrow = datetime.now(local_zone) + timedelta(days=1)
     departure = tomorrow.replace(hour=10, minute=0, second=0, microsecond=0)
+    return departure.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _fetch_transitous_transit(lat1, lng1, lat2, lng2, base_url=DEFAULT_TRANSITOUS_BASE_URL):
     data = _transit_request(base_url.rstrip("/") + "/api/v1/plan", {
         "fromPlace": f"{lat1:.6f},{lng1:.6f}", "toPlace": f"{lat2:.6f},{lng2:.6f}",
-        "time": departure.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "time": _next_morning_departure_iso(lng1),
         "numItineraries": 6,
     })
     itineraries = data.get("itineraries")
     if not isinstance(itineraries, list):
         raise RoutingError("Transitous 未返回可用的班次", no_route=True)
     return normalise_plans(itineraries, "transitous", (lat1, lng1), (lat2, lng2))
+
+
+def _fetch_google_transit(lat1, lng1, lat2, lng2, api_key, base_url=DEFAULT_GOOGLE_ROUTES_BASE_URL):
+    url = base_url.rstrip("/") + "/directions/v2:computeRoutes"
+    body = {
+        "origin": {"location": {"latLng": {"latitude": round(lat1, 6), "longitude": round(lng1, 6)}}},
+        "destination": {"location": {"latLng": {"latitude": round(lat2, 6), "longitude": round(lng2, 6)}}},
+        "travelMode": "TRANSIT",
+        "computeAlternativeRoutes": True,
+        "departureTime": _next_morning_departure_iso(lng1),
+        "languageCode": "zh-CN",
+    }
+    headers = {
+        "User-Agent": USER_AGENT,
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": str(api_key or "").strip(),
+        "X-Goog-FieldMask": GOOGLE_ROUTES_FIELD_MASK,
+    }
+    try:
+        response = requests.post(url, json=body, headers=headers, timeout=(5, 18))
+        response.raise_for_status()
+        payload = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        raise RoutingError("Google 公交接口请求失败或响应无法解析") from exc
+    if not isinstance(payload, dict):
+        raise RoutingError("Google 公交响应格式异常")
+    routes = payload.get("routes")
+    if not routes:
+        return []
+    if not isinstance(routes, list):
+        raise RoutingError("Google 公交未返回可用的班次", no_route=True)
+    return normalise_plans(routes, "google", (lat1, lng1), (lat2, lng2))
 
 
 def _fetch_amap_route(
