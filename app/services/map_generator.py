@@ -1315,7 +1315,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     @keyframes hintIn { from { opacity: 0; transform: translate(-50%,-10px); } to { opacity: 1; transform: translate(-50%,0); } }
     @keyframes postcardStackClose { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(0,calc(100% + 36px),0) scale(.975); } }
     @media (max-width: 760px) {
-      #map:has(.segment-popover:not([hidden]):not(.closing)) .map-hint { opacity: 0; }
+      #map:has(.segment-popover:not([hidden]):not(.closing)) .map-hint { visibility: hidden; }
       .shell { grid-template-columns: 1fr; grid-template-rows: minmax(50%, 1fr) 42%; }
       .sidebar { border-top: 1px solid var(--line); border-left: 0; }
       .sidebar::before { display: none; }
