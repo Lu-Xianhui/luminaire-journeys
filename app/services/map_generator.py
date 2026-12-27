@@ -130,6 +130,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="/static/css/typography.css">
   <style>
     :root {
       --paper: #f2ecdf;
@@ -149,16 +150,20 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       --route-flight: #4a627d;
       --route-ferry: #2b7a8c;
       --shadow: 0 18px 48px rgba(39, 31, 22, .18);
-      --font-journal: "Book Antiqua", "Palatino Linotype", "Garamond", "FangSong", "STFangsong", "Kaiti SC", "KaiTi", serif;
-      --font-round: "Monotype Corsiva", "Gabriola", "French Script MT", "Garamond", "Palatino Linotype", "STKaiti", "KaiTi", serif;
-      --font-numeral: "Monotype Corsiva", "French Script MT", "Gabriola", "Garamond", "Palatino Linotype", serif;
-      --font-badge-num: "Georgia", "Palatino Linotype", "Book Antiqua", "Times New Roman", serif;
+      --font-display: "IM Fell English", "Huiwen Mincho", "Garamond", serif;
+      --font-editorial: "IM Fell English", "Huiwen Mincho", "LXGW WenKai GB", serif;
+      --font-journal: "IM Fell English", "LXGW WenKai GB", "Huiwen Mincho", serif;
+      --font-round: "IM Fell English", "Huiwen Mincho", "LXGW WenKai GB", serif;
+      --font-numeral: "Huiwen Mincho", "LXGW WenKai GB", "Georgia", serif;
+      --font-badge-num: "Huiwen Mincho", "Georgia", "Palatino Linotype", serif;
+      --font-hand: "Ma Shan Zheng", "LXGW WenKai GB", "Huiwen Mincho", serif;
     }
     * { box-sizing: border-box; }
     html, body { width: 100%; height: 100%; margin: 0; color: var(--ink); }
     body {
       overflow: hidden;
       font-family: var(--font-journal);
+      font-synthesis: none;
       background: var(--paper);
     }
     button, textarea, input { font: inherit; }
@@ -255,7 +260,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       transform: translate(-50%,-50%);
       background: #f7f2e8;
       box-shadow: var(--shadow), inset 0 0 0 6px rgba(105,87,65,.025);
-      font-family: "Iowan Old Style", "Songti SC", "SimSun", serif;
+      font-family: var(--font-journal);
       font-size: 13px;
       line-height: 1.75;
     }
@@ -300,13 +305,13 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       gap: 9px;
       margin-bottom: 9px;
       color: var(--vermilion);
-      font: italic 600 11px/1.2 var(--font-journal);
+      font: italic 400 11px/1.2 var(--font-display);
       letter-spacing: .22em;
       text-transform: uppercase;
     }
     .eyebrow::before { content: ""; width: 20px; height: 1px; background: currentColor; }
-    h1 { margin: 0; font-family: var(--font-round); font-size: clamp(25px, 2.5vw, 32px); font-weight: 500; letter-spacing: .045em; }
-    .summary { margin: 9px 0 0; color: var(--muted); font-size: 14px; line-height: 1.65; }
+    h1 { margin: 0; font-family: var(--font-round); font-size: clamp(24px, 2.35vw, 30px); font-weight: 400; letter-spacing: .04em; line-height: 1.28; font-variant-numeric: lining-nums tabular-nums; }
+    .summary { margin: 9px 0 0; color: var(--muted); font-family: var(--font-editorial); font-size: 13.5px; line-height: 1.65; font-variant-numeric: lining-nums tabular-nums; }
     .entries { flex: 1; overflow: auto; padding: 12px 14px 120px 27px; scrollbar-width: thin; }
     .entry {
       width: 100%;
@@ -352,13 +357,23 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .entry-index {
       width: 32px; height: 32px; display: grid; place-items: center;
       border: 1px solid rgba(156, 68, 59, .42); border-radius: 50%;
-      color: var(--vermilion); font: italic 600 14px/1 var(--font-numeral);
+      color: var(--vermilion);
+      font: 400 13px/1 var(--font-numeral);
+      font-variant-numeric: lining-nums tabular-nums;
+      letter-spacing: .01em;
     }
     .entry-copy { min-width: 0; }
-    .entry-time { display: block; color: var(--muted); font-size: 12px; letter-spacing: .025em; }
-    .entry-caption { display: block; overflow: hidden; margin-top: 3px; font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
+    .entry-time {
+      display: block;
+      color: var(--muted);
+      font-family: var(--font-numeral);
+      font-size: 12px;
+      letter-spacing: .04em;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    .entry-caption { display: block; overflow: hidden; margin-top: 3px; font-family: var(--font-journal); font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
     .entry-thumb { width: 54px; height: 42px; object-fit: cover; border-radius: 2px; background: var(--paper-deep); }
-    .entry-seal { width: 36px; height: 36px; display: grid; place-items: center; justify-self: end; color: var(--vermilion); border: 1px solid currentColor; border-radius: 50%; font-size: 9px; transform: rotate(-8deg); }
+    .entry-seal { width: 36px; height: 36px; display: grid; place-items: center; justify-self: end; color: var(--vermilion); border: 1px solid currentColor; border-radius: 50%; font-family: var(--font-hand); font-size: 11px; transform: rotate(-8deg); }
     .empty {
       display: grid; place-items: center; min-height: 260px; padding: 32px; color: var(--muted);
       text-align: center; line-height: 1.9; font-size: 13px;
@@ -411,7 +426,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       padding: 3px 4px 2px;
       border: 1px solid rgba(121,81,55,.22);
       color: rgba(121,81,55,.34);
-      font: italic 600 8px/1 var(--font-numeral);
+      font: italic 400 8px/1 var(--font-display);
       letter-spacing: .12em;
     }
     .editor.open .editor-stack-sheet.back-left { opacity: .9; transform: translate3d(-10px,7px,0) rotate(-2.6deg) scale(.984); }
@@ -637,7 +652,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         0 0 0 2px rgba(255, 253, 248, .96),
         inset 0 0 0 2px rgba(255, 239, 215, .20),
         0 5px 12px rgba(62, 36, 26, .30);
-      font: 600 12px/1 "Noto Serif SC", "Songti SC", serif;
+      font: 400 13px/1 var(--font-editorial);
       cursor: grab;
     }
     .draft-stamp:active { cursor: grabbing; }
@@ -670,7 +685,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       0% { transform: scale(.7); opacity: .9; }
       100% { transform: scale(1.9); opacity: 0; }
     }
-    .marker-pin.manual span { font: 600 12px/1 "Noto Serif SC", "Songti SC", serif; }
+    .marker-pin.manual span { font: 400 13px/1 var(--font-editorial); }
     .custom-marker {
       display: grid !important; place-items: start center;
       border: 0 !important; background: transparent !important;
@@ -754,6 +769,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       background: rgba(247, 242, 232, .94);
       box-shadow: 0 10px 28px rgba(50, 42, 31, .14), inset 0 1px rgba(255, 255, 255, .65);
       backdrop-filter: blur(12px);
+      font-family: var(--font-editorial);
+      font-variant-numeric: lining-nums tabular-nums;
     }
     .route-toolbar[hidden] { display: none; }
     .route-toolbar-row {
@@ -1024,9 +1041,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       margin: 0;
       font-family: var(--font-round);
       font-size: 17px;
-      font-weight: 500;
+      font-weight: 400;
       letter-spacing: .03em;
       white-space: nowrap;
+      font-variant-numeric: lining-nums tabular-nums;
     }
     .segment-overlap-bar {
       display: flex;
@@ -1112,8 +1130,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .segment-popover-endpoints {
       margin: 0 0 9px;
       color: var(--muted);
+      font-family: var(--font-numeral);
       font-size: 12px;
       line-height: 1.45;
+      letter-spacing: .03em;
+      font-variant-numeric: lining-nums tabular-nums;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
