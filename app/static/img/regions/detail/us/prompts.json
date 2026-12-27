@@ -1,0 +1,90 @@
+{
+  "tool": "imagegen (built-in)",
+  "inspectedStyleReferences": [
+    "app/static/img/regions/region-us-west.png",
+    "app/static/img/regions/region-us-east.png"
+  ],
+  "atlases": [
+    {
+      "file": "states-01.png",
+      "codes": [
+        "US-CA",
+        "US-OR",
+        "US-WA",
+        "US-AK",
+        "US-HI",
+        "US-ID",
+        "US-MT",
+        "US-WY",
+        "US-NV",
+        "US-UT",
+        "US-AZ",
+        "US-NM"
+      ],
+      "prompt": "Use case: stylized-concept. Create ONE finished sprite atlas PNG, landscape aspect 4:3, preferably 2048 x 1536. Unify the art with close crosshatched sepia copperplate engravings, hand-tinted like a 19th century travel sketchbook. This is a production asset sheet of EXACTLY 12 individual miniatures for a travel journal map masthead. CRITICAL SPATIAL LAYOUT: a strict invisible grid with EXACTLY THREE equally wide columns and EXACTLY FOUR equally high rows. Each slot contains ONE wide oval-ish panorama with soft, natural, irregular edges and a little foreground botanical spray as in the references. Compositions are landscape vignettes roughly 1.9 times as wide as high, all equal visual scale. Center each vignette in its own grid cell, all ink safely inside the central 86% width and 81% height of the cell. Leave pure WHITE (#FFFFFF) clean gutters vertically and horizontally and white outer margins, with no overlapping between cells. NO printed grid, borders or dividers. NO text, numbers, labels, state names, badges, signs, typography, maps, watermarks or letterforms anywhere. All art is bare on plain pure white. No shadow under illustrations. Each picture should read as its own little vintage botanical engraving, fine lively sepia pen-and-ink hatching, individually tinted period watercolour washes in muted moss, rust, antique gold and dusty blue, crisp details, warm luminous atmosphere, just one defining local landmark and stylized foliage framing the foreground. Avoid rectangular backgrounds, graphic vectors, icons, stamps and photorealism. Never repeat the same composition. Resist painting a combined scene. Place THESE exact pictures in THIS order by row. The place names are instructions to you and must never be printed:\nROW 1, left to right: LEFT: San Francisco vermilion Golden Gate Bridge towers in the mist over blue bay water; golden California poppies.   CENTER: steep forest rim of Crater Lake with Wizard Island and a spray of Oregon grape, luminous deep blue water.   RIGHT: Seattle Space Needle with white Mount Rainier behind it, pink Pacific rhododendron foreground.\nROW 2, left to right: LEFT: glacier falling into a fjord, a small humpback whale fluke, sprig of blue forget-me-nots.   CENTER: green serrated Na Pali coast above Pacific surf, outrigger canoe and a single yellow hibiscus flower.   RIGHT: Shoshone Falls broad cascading steps over a rocky canyon, white syringa flower sprig.\nROW 3, left to right: LEFT: jagged Glacier National Park peaks above a still glacial lake with pink bitterroot.   CENTER: Devils Tower fluted rock monolith over pine forest, red Indian paintbrush wildflowers.   RIGHT: a curved concrete Hoover Dam wedged between angular desert cliffs, golden sagebrush.\nROW 4, left to right: LEFT: Delicate Arch freestanding red sandstone bow, distant mesas and white sego lilies.   CENTER: Grand Canyon layered vermilion cliffs, a tall branching saguaro and its cream blossoms.   RIGHT: Taos Pueblo stepped ochre earthen adobe houses with timber ladders, yucca flower stalk.\nDouble-check: exactly 12 distinct isolated images, three across and four down; nothing in the white gutters; no text."
+    },
+    {
+      "file": "states-02.png",
+      "codes": [
+        "US-CO",
+        "US-ND",
+        "US-SD",
+        "US-NE",
+        "US-KS",
+        "US-OK",
+        "US-TX",
+        "US-MN",
+        "US-IA",
+        "US-MO",
+        "US-WI",
+        "US-IL"
+      ],
+      "prompt": "Use case: stylized-concept. Create ONE finished sprite atlas PNG, landscape aspect 4:3, preferably 2048 x 1536. Unify the art with close crosshatched sepia copperplate engravings, hand-tinted like a 19th century travel sketchbook. This is a production asset sheet of EXACTLY 12 individual miniatures for a travel journal map masthead. CRITICAL SPATIAL LAYOUT: a strict invisible grid with EXACTLY THREE equally wide columns and EXACTLY FOUR equally high rows. Each slot contains ONE wide oval-ish panorama with soft, natural, irregular edges and a little foreground botanical spray as in the references. Compositions are landscape vignettes roughly 1.9 times as wide as high, all equal visual scale. Center each vignette in its own grid cell, all ink safely inside the central 86% width and 81% height of the cell. Leave pure WHITE (#FFFFFF) clean gutters vertically and horizontally and white outer margins, with no overlapping between cells. NO printed grid, borders or dividers. NO text, numbers, labels, state names, badges, signs, typography, maps, watermarks or letterforms anywhere. All art is bare on plain pure white. No shadow under illustrations. Each picture should read as its own little vintage botanical engraving, fine lively sepia pen-and-ink hatching, individually tinted period watercolour washes in muted moss, rust, antique gold and dusty blue, crisp details, warm luminous atmosphere, just one defining local landmark and stylized foliage framing the foreground. Avoid rectangular backgrounds, graphic vectors, icons, stamps and photorealism. Never repeat the same composition. Resist painting a combined scene. Place THESE exact pictures in THIS order by row. The place names are instructions to you and must never be printed:\nROW 1, left to right: LEFT: Maroon Bells, twin terracotta snow-striped mountains above a mirror lake, blue columbines.   CENTER: a shaggy bison before striped badlands of Theodore Roosevelt National Park with wild pink prairie rose.   RIGHT: Needles Highway tall narrow granite spires above Black Hills pines, lavender pasqueflowers.\nROW 2, left to right: LEFT: Chimney Rock landmark, needle atop triangular butte, yellow goldenrod and a small covered pioneer wagon.   CENTER: graceful prairie windpump and white farm granary, two bold sunflowers and wheat field.   RIGHT: Tulsa art deco tower and nodding horse oil pumpjack with rose-colored redbud branch.\nROW 3, left to right: LEFT: San Antonio Alamo iconic scalloped limestone facade, live oak and a bold bunch of Texas bluebonnets.   CENTER: Split Rock Lighthouse, yellow octagonal tower on Lake Superior bluff, pink lady slipper orchids.   RIGHT: a timber-red Madison County covered bridge across a stream beside ripe maize ears and pink wild roses.\nROW 4, left to right: LEFT: St Louis Gateway Arch shining high above Mississippi paddle steamer and white dogwood.   CENTER: classic rural Wisconsin fieldstone dairy barn, round silo and black-white cow, purple violets.   RIGHT: Chicago Willis Tower city skyline and Lake Michigan waterfront Ferris wheel, violet flowers.\nDouble-check: exactly 12 distinct isolated images, three across and four down; nothing in the white gutters; no text."
+    },
+    {
+      "file": "states-03.png",
+      "codes": [
+        "US-MI",
+        "US-IN",
+        "US-OH",
+        "US-PA",
+        "US-NY",
+        "US-NJ",
+        "US-DE",
+        "US-MD",
+        "US-DC"
+      ],
+      "prompt": "A landscape 16:9 botanical travel sprite atlas printed on WHITE. Exactly NINE separate SMALL illustrations. Each is centered inside one equal cell of an INVISIBLE grid of exactly THREE columns by THREE rows. Keep artwork well separated, with broad totally WHITE horizontal and vertical gutters: allow 15% empty white breathing room around EACH image, no exceptions. Each scene is a floating irregular horizontal island about twice as wide as tall. No scene touches a neighbor or an edge. Fine nineteenth-century copperplate crosshatching, light sepia pen, delicate antique watercolour of russet, moss, dusty blue and gold, a botanical spray on the left. No text, letters, signs, banners, flags, frames, political symbols, layout lines, captions, or watermarks. Maintain EXACT order:\nTop row: Mackinac twin-tower suspension bridge with pink apple blossoms over blue lake | Indianapolis racetrack pagoda with vintage red race car and peonies | Cleveland glass pyramid beside Lake Erie with a red carnation.\nMiddle row: Philadelphia Independence Hall and cracked Liberty Bell, mountain laurel blossoms | New York harbor with green Liberty statue and skyline, red roses | Cape May Victorian house by sandy shore, striped awning and violets.\nBottom row: short red Delaware Breakwater lighthouse with peach flower | Chesapeake Bay wooden sailboat and blue crab with black-eyed Susans | Washington DC Capitol dome seen from reflecting pool, cherry blossoms.\nThree across by three down. All imagery fully contained, ample white gaps, art floats on #ffffff. Avoid cutting the pictures off."
+    },
+    {
+      "file": "states-04.png",
+      "codes": [
+        "US-ME",
+        "US-VT",
+        "US-NH",
+        "US-MA",
+        "US-CT",
+        "US-RI",
+        "US-WV",
+        "US-VA",
+        "US-KY"
+      ],
+      "prompt": "Use case: stylized-concept. Create ONE finished sprite atlas PNG, landscape aspect 16:9, preferably 2048 x 1152. Unify the art with close crosshatched sepia copperplate engravings, hand-tinted like a 19th century travel sketchbook. This is a production asset sheet of EXACTLY 9 individual miniatures for a travel journal map masthead. CRITICAL SPATIAL LAYOUT: a strict invisible grid with EXACTLY THREE equally wide columns and EXACTLY THREE equally high rows. Each slot contains ONE wide oval-ish panorama with soft, natural, irregular edges and a little foreground botanical spray as in the references. Compositions are landscape vignettes roughly 1.9 times as wide as high, all equal visual scale. Center each vignette in its own grid cell, all ink safely inside the central 86% width and 81% height of the cell. Leave pure WHITE (#FFFFFF) clean gutters vertically and horizontally and white outer margins, with no overlapping between cells. NO printed grid, borders or dividers. NO text, numbers, labels, state names, badges, signs, typography, maps, watermarks or letterforms anywhere. All art is bare on plain pure white. No shadow under illustrations. Each picture should read as its own little vintage botanical engraving, fine lively sepia pen-and-ink hatching, individually tinted period watercolour washes in muted moss, rust, antique gold and dusty blue, crisp details, warm luminous atmosphere, just one defining local landmark and stylized foliage framing the foreground. Avoid rectangular backgrounds, graphic vectors, icons, stamps and photorealism. Never repeat the same composition. Resist painting a combined scene. Place THESE exact pictures in THIS order by row. The place names are instructions to you and must never be printed:\nROW 1, left to right: LEFT: Portland Head Light slender white stone lighthouse, red-roof cottage, dark blue waves, eastern white pine bough and cone.   CENTER: white New England church steeple in autumn Green Mountains, scarlet maple branch and tiny maple sap bucket.   RIGHT: Mount Washington cog railway tiny black steam train ascending a very steep mountain ridge, purple lilacs.\nROW 2, left to right: LEFT: Boston Old North Church spire above Georgian red brick lanes, white-pink mayflowers.   CENTER: shore of Mystic Seaport with a tall three-masted wooden whaling ship moored at a dock, pink mountain laurel.   RIGHT: Newport The Breakers grand pale stone mansion overlooking cliff walk above Atlantic, purple violets.\nROW 3, left to right: LEFT: massive russet single New River Gorge arch bridge between wooded high canyon cliffs, pink rhododendron flowers.   CENTER: red brick Monticello villa with its low white dome on a green hillside, flowering dogwood.   RIGHT: thoroughbred horse in a bluegrass pasture before white fences and twin-spired Churchill Downs, goldenrod.\nDouble-check: exactly 9 distinct isolated images, three across and three down; nothing in the white gutters; no text."
+    },
+    {
+      "file": "states-05.png",
+      "codes": [
+        "US-NC",
+        "US-SC",
+        "US-GA",
+        "US-FL",
+        "US-TN",
+        "US-AL",
+        "US-MS",
+        "US-LA",
+        "US-AR"
+      ],
+      "prompt": "Use case: stylized-concept. Create ONE finished sprite atlas PNG, landscape aspect 16:9, preferably 2048 x 1152. Unify the art with close crosshatched sepia copperplate engravings, hand-tinted like a 19th century travel sketchbook. This is a production asset sheet of EXACTLY 9 individual miniatures for a travel journal map masthead. CRITICAL SPATIAL LAYOUT: a strict invisible grid with EXACTLY THREE equally wide columns and EXACTLY THREE equally high rows. Each slot contains ONE wide oval-ish panorama with soft, natural, irregular edges and a little foreground botanical spray as in the references. Compositions are landscape vignettes roughly 1.9 times as wide as high, all equal visual scale. Center each vignette in its own grid cell, all ink safely inside the central 86% width and 81% height of the cell. Leave pure WHITE (#FFFFFF) clean gutters vertically and horizontally and white outer margins, with no overlapping between cells. NO printed grid, borders or dividers. NO text, numbers, labels, state names, badges, signs, typography, maps, watermarks or letterforms anywhere. All art is bare on plain pure white. No shadow under illustrations. Each picture should read as its own little vintage botanical engraving, fine lively sepia pen-and-ink hatching, individually tinted period watercolour washes in muted moss, rust, antique gold and dusty blue, crisp details, warm luminous atmosphere, just one defining local landmark and stylized foliage framing the foreground. Avoid rectangular backgrounds, graphic vectors, icons, stamps and photorealism. Never repeat the same composition. Resist painting a combined scene. Place THESE exact pictures in THIS order by row. The place names are instructions to you and must never be printed:\nROW 1, left to right: LEFT: Cape Hatteras tall lighthouse with unmistakable black and white spiral striping and dune grasses, blooming white dogwood.   CENTER: Charleston pastel Rainbow Row townhouses, fan palmetto tree and bright yellow jessamine.   RIGHT: Savannah Forsyth Park ornate white fountain beneath a canopy of live oaks veiled in Spanish moss, one ripe peach with pale blossom.\nROW 2, left to right: LEFT: an elegant pink flamingo before Miami Beach pastel streamline art deco hotels, orange branch with white blossoms.   CENTER: Nashville Ryman Auditorium brick gable with tall arched windows and a single wooden acoustic guitar, purple iris.   RIGHT: white Saturn V rocket standing vertically beside the space museum in Huntsville, red camellia branch.\nROW 3, left to right: LEFT: Natchez high river bluff with an elegant white columned antebellum mansion and broad Mississippi river bend, white magnolia flower.   CENTER: New Orleans French Quarter ornate iron balconies with an olive green streetcar, pale magnolia flowers.   RIGHT: Hot Springs National Park Bathhouse Row grand Spanish Colonial domed bathhouse and forested low mountains with apple blossoms.\nDouble-check: exactly 9 distinct isolated images, three across and three down; nothing in the white gutters; no text."
+    }
+  ]
+}

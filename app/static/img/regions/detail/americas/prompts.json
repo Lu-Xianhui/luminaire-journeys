@@ -1,0 +1,125 @@
+{
+  "tool": "imagegen (built-in)",
+  "atlases": [
+    {
+      "file": "atlas-01.png",
+      "codes": [
+        "ABW",
+        "AIA",
+        "ARG",
+        "ASM",
+        "ATC",
+        "ATG",
+        "AUS",
+        "BHS",
+        "BLM",
+        "BLZ",
+        "BMU",
+        "BOL"
+      ],
+      "prompt": "Use case: stylized-concept. Create ONE finished sprite atlas PNG, landscape aspect 4:3, preferably 2048 x 1536. Unify the art with close crosshatched sepia copperplate engravings, hand-tinted like a 19th century travel sketchbook. This is a production asset sheet of EXACTLY 12 individual miniatures for a travel journal map masthead. CRITICAL SPATIAL LAYOUT: a strict invisible grid with EXACTLY THREE equally wide columns and EXACTLY FOUR equally high rows. Each slot contains ONE wide oval-ish panorama with soft, natural, irregular edges and a little foreground botanical spray as in the references. Compositions are landscape vignettes roughly 1.9 times as wide as high, all equal visual scale. Center each vignette in its own grid cell, all ink safely inside the central 86% width and 81% height of the cell. Leave pure WHITE (#FFFFFF) clean gutters vertically and horizontally and white outer margins, with no overlapping between cells. NO printed grid, borders or dividers. NO text, numbers, labels, state names, badges, signs, typography, maps, watermarks or letterforms anywhere. All art is bare on plain pure white. No shadow under illustrations. Each picture should read as its own little vintage botanical engraving, fine lively sepia pen-and-ink hatching, individually tinted period watercolour washes in muted moss, rust, antique gold and dusty blue, crisp details, warm luminous atmosphere, just one defining local landmark and stylized foliage framing the foreground. Avoid rectangular backgrounds, graphic vectors, icons, stamps and photorealism. Never repeat the same composition. Resist painting a combined scene. Place THESE exact pictures in THIS order by row. No people, no national shapes, no flags, no political symbols. Place names are instructions and must never be printed:\nROW 1, left to right: LEFT: Aruba, conspicuously windswept divi-divi tree leaning over white Eagle Beach, yellow aloe flowers.    CENTER: Anguilla, twin masts of a traditional wooden racing boat gliding past a low coral island, white frangipani.    RIGHT: Argentina, Patagonia jagged pink Fitz Roy summits above a turquoise glacial lake, red ceibo flowers.\nROW 2, left to right: LEFT: American Samoa, Pago Pago harbor and distinctive isolated Flowerpot Rock stack crowned in green, red heliconia.    CENTER: Ashmore and Cartier Islands, rounded coral reef lagoon with a green sea turtle and low dune creepers.    RIGHT: Antigua, Nelson’s Dockyard with a Georgian stone storehouse and a tall sailing ship, pineapple plant.\nROW 3, left to right: LEFT: Australia, sail-like white shells of Sydney Opera House over blue harbor water, golden wattle spray.    CENTER: Bahamas, Elbow Reef Lighthouse red and white horizontal rings over Hope Town harbor, pink flamingo and yellow elder flowers.    RIGHT: Saint Barthélemy, little Gustavia harbor with red roofed town spilling down hill, small white yachts and scarlet bougainvillea.\nROW 4, left to right: LEFT: Belize, Great Blue Hole seen obliquely from the air, dark blue circle in turquoise coral reef, a black orchid sprig.    CENTER: Bermuda, pale rose horseshoe beach cove, two rows of white stepped rooftops and a Bermuda cedar branch.    RIGHT: Bolivia, bright white Uyuni salt flat with polygonal cracks, distant volcano, tall island cacti and tiny scarlet kantuta blooms.\nDouble-check: exactly 12 separate pictures, three across and four down. Leave empty corridors of pure white between ALL cells, and no lettering."
+    },
+    {
+      "file": "atlas-02.png",
+      "codes": [
+        "BRA",
+        "BRB",
+        "CAN",
+        "CHL",
+        "COK",
+        "COL",
+        "CRI",
+        "CSI",
+        "CUB",
+        "CUW",
+        "CYM",
+        "DMA"
+      ],
+      "prompt": "Use case: stylized-concept. Create ONE finished sprite atlas PNG, landscape aspect 4:3, preferably 2048 x 1536. Unify the art with close crosshatched sepia copperplate engravings, hand-tinted like a 19th century travel sketchbook. This is a production asset sheet of EXACTLY 12 individual miniatures for a travel journal map masthead. CRITICAL SPATIAL LAYOUT: a strict invisible grid with EXACTLY THREE equally wide columns and EXACTLY FOUR equally high rows. Each slot contains ONE wide oval-ish panorama with soft, natural, irregular edges and a little foreground botanical spray as in the references. Compositions are landscape vignettes roughly 1.9 times as wide as high, all equal visual scale. Center each vignette in its own grid cell, all ink safely inside the central 86% width and 81% height of the cell. Leave pure WHITE (#FFFFFF) clean gutters vertically and horizontally and white outer margins, with no overlapping between cells. NO printed grid, borders or dividers. NO text, numbers, labels, state names, badges, signs, typography, maps, watermarks or letterforms anywhere. All art is bare on plain pure white. No shadow under illustrations. Each picture should read as its own little vintage botanical engraving, fine lively sepia pen-and-ink hatching, individually tinted period watercolour washes in muted moss, rust, antique gold and dusty blue, crisp details, warm luminous atmosphere, just one defining local landmark and stylized foliage framing the foreground. Avoid rectangular backgrounds, graphic vectors, icons, stamps and photorealism. Never repeat the same composition. Resist painting a combined scene. Place THESE exact pictures in THIS order by row. No people, no national shapes, no flags, no political symbols. Place names are instructions and must never be printed:\nROW 1, left to right: LEFT: Brazil, Rio Sugarloaf granite dome, cable car and Guanabara Bay, yellow ipe blossoms.    CENTER: Barbados, Jacobean St Nicholas Abbey stepped Dutch gables in sugar cane country, scarlet peacock flowers.    RIGHT: Canada, Château Frontenac turrets above old Quebec hillside and Saint Lawrence river, crimson maple leaves.\nROW 2, left to right: LEFT: Chile, Valparaíso cerro hillside houses in rose, ochre and sky blue with an inclined funicular, red copihue flower.    CENTER: Cook Islands, Aitutaki lagoon with tiny green sand islets and double hull canoe, white gardenia blossoms.    RIGHT: Colombia, Cartagena yellow clock gate over stone arches and tiled colonial rooftops, purple cattleya orchid.\nROW 3, left to right: LEFT: Costa Rica, classic conical Arenal volcano with a plume of mist above jungle, keel billed toucan and red bromeliad.    CENTER: Coral Sea Islands, airy group of three red-footed boobies circling a narrow coral sand cay, fanlike red coral and coastal grasses.    RIGHT: Cuba, vintage powder-blue 1950s car on old Havana street of balconies and arches, white butterfly ginger.\nROW 4, left to right: LEFT: Curaçao, Willemstad’s candy-colored Dutch canal gables, low pontoon footbridge over the sea and yellow trumpet flowers.    CENTER: Cayman Islands, one graceful southern stingray swimming above a sandy shoal in pale blue water, wild banana orchid.    RIGHT: Dominica, tall double Trafalgar Falls plunging through verdant rainforest, forest ferns and tiny purple parrot.\nDouble-check: exactly 12 separate pictures, three across and four down. Leave empty corridors of pure white between ALL cells, and no lettering."
+    },
+    {
+      "file": "atlas-03.png",
+      "codes": [
+        "DOM",
+        "ECU",
+        "FJI",
+        "FLK",
+        "FSM",
+        "GRD",
+        "GRL",
+        "GTM",
+        "GUM",
+        "GUY",
+        "HND",
+        "HTI"
+      ],
+      "prompt": "Use case: stylized-concept. Create ONE finished sprite atlas PNG, landscape aspect 4:3, preferably 2048 x 1536. Unify the art with close crosshatched sepia copperplate engravings, hand-tinted like a 19th century travel sketchbook. This is a production asset sheet of EXACTLY 12 individual miniatures for a travel journal map masthead. CRITICAL SPATIAL LAYOUT: a strict invisible grid with EXACTLY THREE equally wide columns and EXACTLY FOUR equally high rows. Each slot contains ONE wide oval-ish panorama with soft, natural, irregular edges and a little foreground botanical spray as in the references. Compositions are landscape vignettes roughly 1.9 times as wide as high, all equal visual scale. Center each vignette in its own grid cell, all ink safely inside the central 86% width and 81% height of the cell. Leave pure WHITE (#FFFFFF) clean gutters vertically and horizontally and white outer margins, with no overlapping between cells. NO printed grid, borders or dividers. NO text, numbers, labels, state names, badges, signs, typography, maps, watermarks or letterforms anywhere. All art is bare on plain pure white. No shadow under illustrations. Each picture should read as its own little vintage botanical engraving, fine lively sepia pen-and-ink hatching, individually tinted period watercolour washes in muted moss, rust, antique gold and dusty blue, crisp details, warm luminous atmosphere, just one defining local landmark and stylized foliage framing the foreground. Avoid rectangular backgrounds, graphic vectors, icons, stamps and photorealism. Never repeat the same composition. Resist painting a combined scene. Place THESE exact pictures in THIS order by row. No people, no national shapes, no flags, no political symbols. Place names are instructions and must never be printed:\nROW 1, left to right: LEFT: Dominican Republic, massive two-story arcade of Alcázar de Colón in Santo Domingo and a palm tree, pink rosewood blossoms.    CENTER: Ecuador, snowy symmetrical Cotopaxi volcano rising above Andean páramo, white llama and yellow highland flowers.    RIGHT: Fiji, thatched Fijian bure hut on a green island, tall coconut palms and a cluster of white fragrant tagimoucia-like flowers with red centers.\nROW 2, left to right: LEFT: Falkland Islands, pair of king penguins on a low rocky beach, tawny tussac grass and tiny white coastal flowers.    CENTER: Micronesia, Nan Madol ruins formed of interlocking black basalt log walls in mangrove waterways, tropical white flowers.    RIGHT: Grenada, St George’s steep harbor of warm red tiled roofs around a curved bay, foreground split red nutmeg with leaves.\nROW 3, left to right: LEFT: Greenland, giant tabular blue iceberg and bright small timber houses on a rocky fjord shore, tiny purple arctic saxifrage.    CENTER: Guatemala, golden Santa Catalina Arch framing Agua volcano behind old Antigua, purple jacaranda flowers.    RIGHT: Guam, Two Lovers Point high limestone headland and tiny lookout rail above dark turquoise Tumon Bay, orange flame tree blossoms.\nROW 4, left to right: LEFT: Guyana, Kaieteur Falls single enormous amber cascade over a sandstone plateau into the jungle, giant spiny bromeliad.    CENTER: Honduras, a stepped forest-covered stone temple at Copán and a carved upright stone slab, scarlet macaw and orchid.    RIGHT: Haiti, imposing pointed prow of stone Citadelle Laferrière rising from green mountains, scarlet hibiscus.\nDouble-check: exactly 12 separate pictures, three across and four down. Leave empty corridors of pure white between ALL cells, and no lettering."
+    },
+    {
+      "file": "atlas-04.png",
+      "codes": [
+        "JAM",
+        "KIR",
+        "KNA",
+        "LCA",
+        "MAF",
+        "MEX",
+        "MHL",
+        "MNP",
+        "MSR",
+        "NCL",
+        "NFK",
+        "NIC"
+      ],
+      "prompt": "A print-ready 4:3 landscape sprite atlas with EXACTLY 12 different travel engravings in a fixed invisible grid, THREE columns by FOUR rows. Wide botanical copperplate vignettes, each about 1.9 times as wide as high, hand tinted watercolor with lively sepia crosshatch, moss, russet and dusty blue. Soft irregular organic edges on PURE WHITE. Leave a full empty gutter between every picture and around all margins. All subjects fit inside their own cells. No text, numbers, letters, labels, drawn borders, shadows, visible grid lines, flags, political symbols or people. The exact order is mandatory, left to right:\nRow 1: Jamaica, green Blue Mountains with coffee berries and vivid long-tailed hummingbird  |  Kiribati, long low ridged-roof maneaba meeting house on flat atoll, pandanus cluster  |  Saint Kitts, hilltop dark stone Brimstone Hill Fortress with a scarlet poinciana blossom\nRow 2: Saint Lucia, iconic twin steep volcanic Pitons over boats in the turquoise bay, red hibiscus  |  French Saint Martin, Marigot waterfront pastel houses with low Fort Louis above, pink ginger  |  Mexico, Chichén Itzá stepped Kukulcan pyramid in sunshine with flowering prickly pear cactus\nRow 3: Marshall Islands, traditional sailing outrigger canoe with triangular pandanus sail, coconut branch  |  Northern Mariana Islands, Saipan’s turquoise sea cave pool framed by a limestone arch, glossy tropical foliage  |  Montserrat, smoky Soufrière Hills volcanic cone above grey ash valley, orange heliconia\nRow 4: New Caledonia, natural heart-shaped green mangrove clearing in Voh seen from high above, striking slender columnar pines  |  Norfolk Island, Kingston stone ruins under symmetrical Norfolk pines overlooking sea, white flax flowers  |  Nicaragua, Granada golden yellow cathedral with red dome, distant Mombacho volcano and white plumeria\nCount 12 separate scenes, three across, 4 down, white separation, no words."
+    },
+    {
+      "file": "atlas-05.png",
+      "codes": [
+        "NIU",
+        "NRU",
+        "NZL",
+        "PAN",
+        "PCN",
+        "PER",
+        "PLW",
+        "PNG",
+        "PRI",
+        "PRY",
+        "PYF",
+        "SLB"
+      ],
+      "prompt": "A print-ready 4:3 landscape sprite atlas with EXACTLY 12 different travel engravings in a fixed invisible grid, THREE columns by FOUR rows. Wide botanical copperplate vignettes, each about 1.9 times as wide as high, hand tinted watercolor with lively sepia crosshatch, moss, russet and dusty blue. Soft irregular organic edges on PURE WHITE. Leave a full empty gutter between every picture and around all margins. All subjects fit inside their own cells. No text, numbers, letters, labels, drawn borders, shadows, visible grid lines, flags, political symbols or people. The exact order is mandatory, left to right:\nRow 1: Niue, the Talava limestone sea arches and rocky tidal pools, curling pandanus leaves  |  Nauru, tall weathered limestone pinnacles of inland Topside in the foreground, coconut palms beyond  |  New Zealand, Mitre Peak over Milford Sound with a waterfall and a silver fern frond\nRow 2: Panama Canal, huge ocean-going vessel between stepped canal lock walls with mules, white dove orchid  |  Pitcairn, green Adamstown high above sheer volcanic cliffs with a small longboat offshore, purple passion flower  |  Peru, Machu Picchu stacked Inca terraces backed by a steep Huayna Picchu summit, golden cantua flower\nRow 3: Palau, aerial view of clustered mushroom-shaped emerald Rock Islands above blue water, pink coral fans  |  Papua New Guinea, Sepik River tall peaked timber spirit house on stilts, orange bird of paradise in canopy  |  Puerto Rico, round sentry turret of El Morro above the foaming Atlantic, bright maga flower\nRow 4: Paraguay, Jesuit stone arches of Trinidad ruins in red earth, pink lapacho tree in flower  |  French Polynesia, Mount Otemanu volcanic summit and tiny overwater bungalows, white tiare flower  |  Solomon Islands, slender high-prowed black carved canoe below Marovo lagoon rainforest, orange orchids\nCount 12 separate scenes, three across, 4 down, white separation, no words."
+    },
+    {
+      "file": "atlas-06.png",
+      "codes": [
+        "SLV",
+        "SPM",
+        "SUR",
+        "SXM",
+        "TCA",
+        "TON",
+        "TTO",
+        "TUV",
+        "UMI"
+      ],
+      "prompt": "A print-ready 16:9 landscape sprite atlas with EXACTLY 9 different travel engravings in a fixed invisible grid, THREE columns by THREE rows. Wide botanical copperplate vignettes, each about 1.9 times as wide as high, hand tinted watercolor with lively sepia crosshatch, moss, russet and dusty blue. Soft irregular organic edges on PURE WHITE. Leave a full empty gutter between every picture and around all margins. All subjects fit inside their own cells. No text, numbers, letters, labels, drawn borders, shadows, visible grid lines, flags, political symbols or people. The exact order is mandatory, left to right:\nRow 1: El Salvador, turquoise sulfur crater lake of Santa Ana Volcano with pale yucca blossoms  |  Saint Pierre and Miquelon, bright red-and-white Pointe aux Canons lighthouse with little fishing cottages, sea roses  |  Suriname, tall pale wooden twin-towered Paramaribo cathedral and colonial shutters, pink water lily\nRow 2: Dutch Sint Maarten, a small unbranded twin-engine passenger jet low above Maho Beach, palms and sea grapes  |  Turks and Caicos, historic Grand Turk cast-iron pale lighthouse, conch shell and yellow wildflowers  |  Tonga, ancient Haʻamonga ʻa Maui stone trilithon in a green meadow, red heilala flowers\nRow 3: Trinidad and Tobago, vivid scarlet ibis above Caroni mangroves, two handcrafted steel pan drums  |  Tuvalu, Funafuti thin ribbon of land and palms between two seas, woven leaf fan and white island flowers  |  Remote Pacific coral atoll, two Laysan albatrosses on low coastal grass above a pale blue lagoon\nCount 9 separate scenes, three across, 3 down, white separation, no words."
+    },
+    {
+      "file": "atlas-07.png",
+      "codes": [
+        "URY",
+        "USG",
+        "VCT",
+        "VEN",
+        "VGB",
+        "VIR",
+        "VUT",
+        "WLF",
+        "WSM"
+      ],
+      "prompt": "A print-ready 16:9 landscape sprite atlas with EXACTLY 9 different travel engravings in a fixed invisible grid, THREE columns by THREE rows. Wide botanical copperplate vignettes, each about 1.9 times as wide as high, hand tinted watercolor with lively sepia crosshatch, moss, russet and dusty blue. Soft irregular organic edges on PURE WHITE. Leave a full empty gutter between every picture and around all margins. All subjects fit inside their own cells. No text, numbers, letters, labels, drawn borders, shadows, visible grid lines, flags, political symbols or people. The exact order is mandatory, left to right:\nRow 1: Uruguay, Colonia del Sacramento stone lane with old white lighthouse rising from ruins, violet jacaranda  |  Guantanamo Bay, calm natural bay enclosed by ochre mountains, a tiny white low coastal lighthouse against hills, dry cactus and agave, no military subjects  |  Saint Vincent and the Grenadines, a traditional small wooden Bequia schooner surrounded by tiny green islands and vivid pink breadfruit leaves\nRow 2: Venezuela, spectacular single Angel Falls ribbon spilling off the flat-topped jungle tepui with pink cattleya orchid  |  British Virgin Islands, giant close rounded granite boulders of The Baths enclosing a blue grotto, sea grape leaves  |  US Virgin Islands, Charlotte Amalie red-roofed hillside with historic stone watchtower, yellow elder flower\nRow 3: Vanuatu, Mount Yasur erupting in bright sparks on a dark volcanic ridge, tree fern fronds  |  Wallis and Futuna, cathedral of Mata Utu with Romanesque stone twin towers and blue lagoon, gardenia  |  Samoa, To Sua Ocean Trench round deep sea-green swimming hole, tall wooden ladder and pink hibiscus\nCount 9 separate scenes, three across, 3 down, white separation, no words."
+    }
+  ]
+}
