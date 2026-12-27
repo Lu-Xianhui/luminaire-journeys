@@ -567,8 +567,9 @@ def api_journey_route_preferences(journey_id: str):
     waypoint_updates = data.get("segment_waypoints") if "segment_waypoints" in data else None
     plan_updates = data.get("segment_plans")
     note_updates = data.get("segment_notes") if "segment_notes" in data else None
+    style_updates = data.get("segment_styles") if "segment_styles" in data else None
     reset_segments = bool(data.get("reset_segments", False))
-    if all(v is None for v in (default_mode, segment_updates, waypoint_updates, plan_updates, note_updates)) and not reset_segments:
+    if all(v is None for v in (default_mode, segment_updates, waypoint_updates, plan_updates, note_updates, style_updates)) and not reset_segments:
         return jsonify({"error": "没有可保存的路线偏好"}), 400
     try:
         preferences = update_journey_route_preferences(
@@ -579,6 +580,7 @@ def api_journey_route_preferences(journey_id: str):
             waypoint_updates=waypoint_updates,
             plan_updates=plan_updates,
             note_updates=note_updates,
+            style_updates=style_updates,
             reset_segments=reset_segments,
         )
     except ValueError as exc:

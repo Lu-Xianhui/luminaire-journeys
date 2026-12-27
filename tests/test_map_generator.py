@@ -333,5 +333,9 @@ def test_map_exposes_route_controls_only_when_routing_api_is_configured():
     assert 'dashArray: "11 10"' in editable
     assert 'dashArray: "4 8"' in editable
     assert 'Google 地图公交' in editable
+    assert 'id="segment-style-bar"' in editable
+    assert 'function buildGreatCircleArc(' in editable
+    assert 'function effectiveStraightStyle(' in editable
+    assert 'flight-plane-icon' in editable
 
     assert '"routingEnabled":false' in readonly

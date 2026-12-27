@@ -402,3 +402,29 @@ def test_segment_notes_persist_across_modes_and_prune_on_delete(client, tmp_path
     # 传空串即可清空备注
     cleared = client.patch(api, json={**source, "segment_notes": {"b-->c": ""}})
     assert "segment_notes" not in cleared.get_json()["route_preferences"]
+
+
+def test_straight_segment_styles_persist_and_prune_on_mode_change(client, tmp_path):
+    jid = add_journey(tmp_path, "航线与轮渡样式", [
+        {"id": "a", "path": "a.jpg", "lat": 23.3826, "lng": 113.2999},
+        {"id": "b", "path": "b.jpg", "lat": 35.5491, "lng": 139.7742},
+        {"id": "c", "path": "c.jpg", "lat": 35.2413, "lng": 139.0005},
+    ])
+    api = f"/journal/api/journey/{jid}/route-preferences"
+    source = {"source": str(tmp_path)}
+    resp = client.patch(api, json={**source, "segment_styles": {"a-->b": "flight", "b-->c": "ferry"}})
+    assert resp.status_code == 200
+    assert resp.get_json()["route_preferences"]["segment_styles"] == {"a-->b": "flight", "b-->c": "ferry"}
+
+    # 非法样式拒绝
+    bad = client.patch(api, json={**source, "segment_styles": {"a-->b": "rocket"}})
+    assert bad.status_code == 400
+
+    # 将 b-->c 切走直线改为驾车时，自动清理其 straight 样式；a-->b 保持不变
+    switched = client.patch(api, json={**source, "segments": {"b-->c": "driving"}})
+    assert switched.status_code == 200
+    assert switched.get_json()["route_preferences"]["segment_styles"] == {"a-->b": "flight"}
+
+    # 删除端点 a 时同步清理 a-->b 的样式
+    assert delete_entry(tmp_path, jid, "a")
+    assert "segment_styles" not in get_journey(tmp_path, jid)["route_preferences"]

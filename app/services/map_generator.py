@@ -145,6 +145,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       --route-cycle: #c6860c;
       --route-transit: #146c56;
       --route-drive: #2660b8;
+      --route-flight: #4a627d;
+      --route-ferry: #2b7a8c;
       --shadow: 0 18px 48px rgba(39, 31, 22, .18);
       --font-journal: "Book Antiqua", "Palatino Linotype", "Garamond", "FangSong", "STFangsong", "Kaiti SC", "KaiTi", serif;
       --font-round: "Monotype Corsiva", "Gabriola", "French Script MT", "Garamond", "Palatino Linotype", "STKaiti", "KaiTi", serif;
@@ -1130,6 +1132,81 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .segment-popover-detail.is-warn { color: var(--vermilion); }
     .transit-plans { display: grid; gap: 6px; margin-top: 8px; }
     .transit-plans[hidden] { display: none; }
+    .segment-style-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      padding: 6px 8px;
+      border: 1px solid rgba(91, 75, 58, .18);
+      border-radius: 4px;
+      background: rgba(235, 226, 209, .36);
+    }
+    .segment-style-bar[hidden] { display: none; }
+    .segment-style-label {
+      color: var(--muted);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .segment-style-group {
+      display: inline-flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .segment-style-btn {
+      min-height: 24px;
+      padding: 2px 8px;
+      border: 1px solid rgba(91, 75, 58, .24);
+      border-radius: 999px;
+      color: var(--ink);
+      background: rgba(255, 253, 248, .85);
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform .14s ease, background .16s ease, border-color .16s ease, color .16s ease;
+    }
+    .segment-style-btn:hover {
+      background: #ffffff;
+      border-color: rgba(91, 75, 58, .48);
+    }
+    .segment-style-btn:active { transform: scale(.96); }
+    .segment-style-btn[aria-pressed="true"] {
+      color: #fffaf0;
+      border-color: var(--route-straight);
+      background: var(--route-straight);
+      font-weight: 600;
+    }
+    .segment-style-btn[data-straight-style="flight"][aria-pressed="true"] {
+      border-color: var(--route-flight);
+      background: var(--route-flight);
+    }
+    .segment-style-btn[data-straight-style="ferry"][aria-pressed="true"] {
+      border-color: var(--route-ferry);
+      background: var(--route-ferry);
+    }
+    .flight-plane-marker {
+      display: grid !important;
+      place-items: center;
+      border: 0 !important;
+      background: transparent !important;
+      pointer-events: none !important;
+      transition: opacity .18s ease;
+    }
+    .flight-plane-icon {
+      display: grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      color: var(--route-flight);
+      transform: rotate(var(--bearing, 0deg));
+      filter: drop-shadow(0 0 2px #fffdf7) drop-shadow(0 2px 4px rgba(28, 40, 56, .30));
+      transition: transform .18s ease, color .18s ease;
+    }
+    .flight-plane-icon.is-active {
+      color: #36506e;
+      transform: rotate(var(--bearing, 0deg)) scale(1.16);
+    }
     .transit-plan {
       display: grid;
       grid-template-columns: 55px minmax(0, 1fr);
@@ -1544,6 +1621,14 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           </div>
           <p class="segment-popover-detail" id="segment-detail" role="status"></p>
           <div class="transit-plans" id="segment-plans" role="group" aria-label="公交与地铁候选方案" hidden></div>
+          <div class="segment-style-bar" id="segment-style-bar" hidden>
+            <span class="segment-style-label">直线样式</span>
+            <div class="segment-style-group" role="group" aria-label="选择直线呈现样式">
+              <button class="segment-style-btn" type="button" data-straight-style="direct" aria-pressed="true">普通直连</button>
+              <button class="segment-style-btn" type="button" data-straight-style="flight" aria-pressed="false">航班航线</button>
+              <button class="segment-style-btn" type="button" data-straight-style="ferry" aria-pressed="false">水路轮渡</button>
+            </div>
+          </div>
           <div class="segment-waypoint-bar" id="segment-waypoint-bar" hidden>
             <button class="route-mini-btn" id="segment-waypoint-toggle" type="button" aria-pressed="false">调整走法</button>
             <span class="segment-waypoint-count" id="segment-waypoint-count">按推荐路网规划</span>
@@ -1626,6 +1711,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const config = __CONFIG_JSON__;
     /* ROUTE_HELPERS_START */
     const ROUTE_MODE_LABELS = { straight: "直线", walking: "步行", cycling: "骑行", transit: "公交", driving: "驾车" };
+    const STRAIGHT_STYLE_LABELS = { direct: "直线", flight: "航班航线", ferry: "水路轮渡" };
     const TRANSIT_KINDS = { bus: "公交", subway: "地铁", rail: "铁路", tram: "电车", ferry: "轮渡", walk: "步行" };
     // 色卡 3：暖麦赭金 → 焦糖金棕 → 秋柿赤陶 → 沉朱砂红 → 古漆枣红（1 张至 60+ 张统一连续渐变）
     const PHOTO_SCALE_STOPS = [
@@ -1763,6 +1849,18 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         });
       }
       if (Object.keys(plans).length) out.segment_plans = plans;
+      const styles = {};
+      const rawStyles = raw && raw.segment_styles;
+      if (rawStyles && typeof rawStyles === "object") {
+        Object.keys(rawStyles).forEach(function(key) {
+          const style = rawStyles[key];
+          if (validKey(key) && requestedSegmentMode(key, out) === "straight"
+              && typeof style === "string" && Object.prototype.hasOwnProperty.call(STRAIGHT_STYLE_LABELS, style)) {
+            styles[key] = style;
+          }
+        });
+      }
+      if (Object.keys(styles).length) out.segment_styles = styles;
       const notes = {};
       const rawNotes = raw && raw.segment_notes;
       if (rawNotes && typeof rawNotes === "object") {
@@ -1793,6 +1891,74 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         return prefs.segment_notes[segKey];
       }
       return "";
+    }
+    function segmentStyleOf(segKey, prefs) {
+      if (prefs && prefs.segment_styles && typeof prefs.segment_styles[segKey] === "string") {
+        return prefs.segment_styles[segKey];
+      }
+      return "";
+    }
+    function effectiveStraightStyle(segKey, straightDistanceM, note, prefs) {
+      const explicit = segmentStyleOf(segKey, prefs);
+      if (explicit && Object.prototype.hasOwnProperty.call(STRAIGHT_STYLE_LABELS, explicit)) {
+        return explicit;
+      }
+      const text = typeof note === "string" ? note : "";
+      if ((Number.isFinite(straightDistanceM) && straightDistanceM >= 350000)
+          || /航班|飞机|航空|飞行|\b[A-Z]{2}\d{3,4}\b/i.test(text)) {
+        return "flight";
+      }
+      if (/轮渡|渡轮|海盗船|海贼船|游船|邮轮|客船|ferry/i.test(text)) {
+        return "ferry";
+      }
+      return "direct";
+    }
+    function buildGreatCircleArc(from, to, steps) {
+      const n = Math.max(8, Math.min(80, Number(steps) || 44));
+      const lat1 = Number(from.lat), lng1 = Number(from.lng);
+      const lat2 = Number(to.lat), lng2 = Number(to.lng);
+      if (!Number.isFinite(lat1) || !Number.isFinite(lng1) || !Number.isFinite(lat2) || !Number.isFinite(lng2)) {
+        return [[lat1 || 0, lng1 || 0], [lat2 || 0, lng2 || 0]];
+      }
+      const dLat = lat2 - lat1, dLng = lng2 - lng1;
+      const chordDeg = Math.hypot(dLat, dLng);
+      if (chordDeg < 1e-6) return [[lat1, lng1], [lat2, lng2]];
+      const rad = Math.PI / 180;
+      const phi1 = lat1 * rad, lam1 = lng1 * rad;
+      const phi2 = lat2 * rad, lam2 = lng2 * rad;
+      const x1 = Math.cos(phi1) * Math.cos(lam1), y1 = Math.cos(phi1) * Math.sin(lam1), z1 = Math.sin(phi1);
+      const x2 = Math.cos(phi2) * Math.cos(lam2), y2 = Math.cos(phi2) * Math.sin(lam2), z2 = Math.sin(phi2);
+      const dot = Math.max(-1, Math.min(1, x1 * x2 + y1 * y2 + z1 * z2));
+      const omega = Math.acos(dot);
+      const sinOmega = Math.sin(omega);
+      // 给航线叠加柔和的向北优雅弯弧（短程/中远程皆一眼可辨为航线，且首尾严丝合缝贴合站点）
+      const archAmp = Math.min(4.2, Math.max(0.012, chordDeg * 0.13));
+      let nx = -dLat / chordDeg, ny = dLng / chordDeg;
+      if (ny < 0) { nx = -nx; ny = -ny; }
+      const pts = [];
+      for (let i = 0; i <= n; i += 1) {
+        if (i === 0) { pts.push([lat1, lng1]); continue; }
+        if (i === n) { pts.push([lat2, lng2]); continue; }
+        const u = i / n;
+        let lat, lng;
+        if (sinOmega > 1e-5 && omega < Math.PI - 1e-5) {
+          const w1 = Math.sin((1 - u) * omega) / sinOmega;
+          const w2 = Math.sin(u * omega) / sinOmega;
+          const x = w1 * x1 + w2 * x2;
+          const y = w1 * y1 + w2 * y2;
+          const z = w1 * z1 + w2 * z2;
+          lat = Math.atan2(z, Math.hypot(x, y)) / rad;
+          lng = Math.atan2(y, x) / rad;
+        } else {
+          lat = lat1 + dLat * u;
+          lng = lng1 + dLng * u;
+        }
+        const lift = Math.sin(Math.PI * u) * archAmp;
+        lat = Math.max(-85, Math.min(85, lat + ny * lift));
+        lng = lng + nx * lift;
+        pts.push([Number(lat.toFixed(6)), Number(lng.toFixed(6))]);
+      }
+      return pts;
     }
     function selectTransitPlan(result, index) {
       if (!result || result.effective_mode !== "transit" || !Array.isArray(result.plans)) return result;
@@ -3122,6 +3288,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const routeLayer = L.layerGroup().addTo(map);
     const routeHitLayer = L.layerGroup().addTo(map);
     const transitStopLayer = L.layerGroup().addTo(map);
+    const flightIconLayer = L.layerGroup().addTo(map);
     const waypointLayer = L.layerGroup().addTo(map);
     const endpointLayer = L.layerGroup().addTo(map);
     const arrowLayer = L.layerGroup();
@@ -3161,6 +3328,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const segmentEndpointsEl = document.getElementById("segment-endpoints");
     const segmentDetailEl = document.getElementById("segment-detail");
     const segmentPlansEl = document.getElementById("segment-plans");
+    const segmentStyleBarEl = document.getElementById("segment-style-bar");
     const segmentCloseBtn = document.getElementById("segment-close");
     const segmentRetryBtn = document.getElementById("segment-retry");
     const segmentConfirmBtn = document.getElementById("segment-confirm");
@@ -3359,7 +3527,16 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           : [];
         const cKey = routeCacheKey(key, requestedMode, first, second, waypoints);
         const straightDistanceM = haversineMeters(first, second);
+        const note = config.routingEnabled ? segmentNoteOf(key, routePreferences) : "";
+        const straightStyle = requestedMode === "straight"
+          ? (config.routingEnabled
+              ? effectiveStraightStyle(key, straightDistanceM, note, routePreferences)
+              : (straightDistanceM >= 350000 ? "flight" : "direct"))
+          : "direct";
         const planIndex = (routePreferences.segment_plans || {})[key] || 0;
+        const straightPoints = straightStyle === "flight"
+          ? buildGreatCircleArc(first, second, 44)
+          : [[first.lat, first.lng], [second.lat, second.lng]];
         const cachedResult = requestedMode === "straight"
           ? {
               segment_key: key,
@@ -3367,7 +3544,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
               effective_mode: "straight",
               status: "straight",
               provider: "direct",
-              points: [[first.lat, first.lng], [second.lat, second.lng]],
+              points: straightPoints,
               distance_m: straightDistanceM,
               duration_s: null,
               cached: false,
@@ -3389,9 +3566,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           to: second,
           color: config.routeColors[colorIndex % config.routeColors.length],
           requestedMode: requestedMode,
+          straightStyle: straightStyle,
           planIndex: planIndex,
           waypoints: waypoints,
-          note: config.routingEnabled ? segmentNoteOf(key, routePreferences) : "",
+          note: note,
           cacheKey: cKey,
           straightDistanceM: straightDistanceM,
           result: cachedResult,
@@ -3462,26 +3640,82 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
         return header + " · 正在规划" + ROUTE_MODE_LABELS[seg.requestedMode] + "路线…" + (noteText ? " · " + noteText : "");
       }
-      const fallbackParts = [header, "直线 " + formatDistance(seg.straightDistanceM)];
+      const fallbackLabel = STRAIGHT_STYLE_LABELS[seg.straightStyle] || "直线";
+      const fallbackParts = [header, fallbackLabel + " " + formatDistance(seg.straightDistanceM)];
       if (noteText) fallbackParts.push(noteText);
       else fallbackParts.push("点击切换");
       return fallbackParts.join(" · ");
     }
+    const FLIGHT_PLANE_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" stroke="#fffdf7" stroke-width="1.2" stroke-linejoin="round" d="M12 2.2c.9 0 1.55.75 1.55 1.8v5.1l7.15 4.25v2.05l-7.15-2.15v4.6l2.35 1.75v1.65L12 20.1l-3.9 1.15V19.6l2.35-1.75v-4.6L3.3 15.4v-2.05l7.15-4.25V4c0-1.05.65-1.8 1.55-1.8z"/></svg>';
+    function addFlightPlaneMarker(seg, targetLayer, isActive) {
+      const spec = polylineMidpointAndBearing(seg.displayCoords || seg.coords);
+      if (!spec || !spec.midpoint) return null;
+      const cls = isActive ? "flight-plane-icon is-active" : "flight-plane-icon";
+      const marker = L.marker(spec.midpoint, {
+        pane: isActive ? "routeEndpointPane" : "routeStopPane",
+        interactive: false,
+        keyboard: false,
+        icon: L.divIcon({
+          html: '<span class="' + cls + '" style="--bearing:' + spec.bearing.toFixed(1) + 'deg">' + FLIGHT_PLANE_SVG + '</span>',
+          className: "flight-plane-marker",
+          iconSize: [22, 22],
+          iconAnchor: [11, 11]
+        })
+      }).addTo(targetLayer);
+      marker.segmentKey = seg.key;
+      return marker;
+    }
     function drawTransitLines(seg, group, options, tone, active) {
       for (const { leg, coords } of seg.displayLegs) {
         const walk = leg.kind === "walk";
+        const ferry = leg.kind === "ferry";
         const rail = ["subway", "rail", "tram"].includes(leg.kind);
-        const ink = walk ? brightenHex(tone, .24) : tone;
-        const weight = (walk ? 3.6 : (rail ? 5.4 : 5.0)) + (active ? .8 : 0);
-        const line = Object.assign({}, options, { color: ink, weight: weight, opacity: .99 });
-        if (walk) line.dashArray = "6 8";
-        L.polyline(coords, Object.assign({}, line, {
-          color: active ? "#ffffff" : "#fffdf7", weight: weight + (active ? 3.2 : 2.2)
-        })).addTo(group);
-        L.polyline(coords, line).addTo(group);
-        if (rail) {
+        if (walk) {
+          const ink = brightenHex(tone, .24);
+          const weight = 3.6 + (active ? .6 : 0);
+          L.polyline(coords, Object.assign({}, options, {
+            color: active ? "#ffffff" : "#fffdf7", weight: weight + 2.0, opacity: active ? .94 : .86, dashArray: "6 8"
+          })).addTo(group);
+          L.polyline(coords, Object.assign({}, options, {
+            color: ink, weight: weight, opacity: .98, dashArray: "6 8"
+          })).addTo(group);
+        } else if (ferry) {
+          const waterInk = active ? "#3792a6" : "#2b7a8c";
+          const weight = 3.8 + (active ? .6 : 0);
+          L.polyline(coords, Object.assign({}, options, {
+            color: active ? "#ffffff" : "#fffdf7", weight: weight + 2.0, opacity: active ? .94 : .86, dashArray: "8 7"
+          })).addTo(group);
+          L.polyline(coords, Object.assign({}, options, {
+            color: waterInk, weight: weight, opacity: .96, dashArray: "8 7"
+          })).addTo(group);
+        } else if (rail) {
+          const weight = 5.4 + (active ? .8 : 0);
+          L.polyline(coords, Object.assign({}, options, {
+            color: "#12241e", weight: weight + 5.2, opacity: active ? .26 : .20
+          })).addTo(group);
+          L.polyline(coords, Object.assign({}, options, {
+            color: active ? "#ffffff" : "#fffdf7", weight: weight + 3.0, opacity: 1
+          })).addTo(group);
+          L.polyline(coords, Object.assign({}, options, {
+            color: tone, weight: weight, opacity: .99
+          })).addTo(group);
           L.polyline(coords, Object.assign({}, options, {
             color: "#ffffff", weight: active ? 2.1 : 1.7, lineCap: "butt", dashArray: "6 5", opacity: .96
+          })).addTo(group);
+        } else {
+          // 公交/巴士：采用与驾车完全对称的双车道公路实线（松绿底 + 细连续白中线），一眼区分于轨交枕木与蓝色驾车
+          const weight = 5.0 + (active ? .8 : 0);
+          L.polyline(coords, Object.assign({}, options, {
+            color: "#13241e", weight: weight + 6.4, opacity: active ? .28 : .24
+          })).addTo(group);
+          L.polyline(coords, Object.assign({}, options, {
+            color: active ? "#ffffff" : "#fffdf7", weight: weight + 3.6, opacity: active ? 1 : .97
+          })).addTo(group);
+          L.polyline(coords, Object.assign({}, options, {
+            color: tone, weight: weight, opacity: .99
+          })).addTo(group);
+          L.polyline(coords, Object.assign({}, options, {
+            color: active ? "#ffffff" : "#fff8eb", weight: active ? 1.5 : 1.3, opacity: active ? .90 : .74
           })).addTo(group);
         }
       }
@@ -3568,6 +3802,14 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       } else if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 6.6 : 6.2, opacity: .88, dashArray: "6 9" })).addTo(highlightLayer);
         L.polyline(lineCoords, Object.assign({}, opts, { color: activeTone, weight: isSelected ? 4.4 : 4.0, opacity: .94, dashArray: "6 9" })).addTo(highlightLayer);
+      } else if (seg.straightStyle === "flight") {
+        const flightInk = isSelected ? "#5b7898" : "#516c8a";
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 6.0 : 5.6, opacity: .94, dashArray: "7 8" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: flightInk, weight: isSelected ? 3.8 : 3.5, opacity: 1, dashArray: "7 8" })).addTo(highlightLayer);
+      } else if (seg.straightStyle === "ferry") {
+        const ferryInk = isSelected ? "#3792a6" : "#318598";
+        L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 6.6 : 6.2, opacity: .94, dashArray: "8 7" })).addTo(highlightLayer);
+        L.polyline(lineCoords, Object.assign({}, opts, { color: ferryInk, weight: isSelected ? 4.4 : 4.0, opacity: 1, dashArray: "8 7" })).addTo(highlightLayer);
       } else {
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#1d1815", weight: isSelected ? 7.6 : 7.0, opacity: .20 })).addTo(highlightLayer);
         L.polyline(lineCoords, Object.assign({}, opts, { color: "#ffffff", weight: isSelected ? 6.6 : 6.2, opacity: .96 })).addTo(highlightLayer);
@@ -3602,6 +3844,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         marker.setOpacity(faded && !active ? .32 : 1);
         const el = marker.getElement();
         if (el) el.style.setProperty("--stop-ink", active ? brightenHex(marker.routeTone, .08) : marker.routeTone);
+      });
+      flightIconLayer.eachLayer(function(marker) {
+        const active = marker.segmentKey === selectedSegmentKey || marker.segmentKey === hoveredSegmentKey;
+        marker.setOpacity(faded && !active ? .32 : 1);
       });
       let hoveredSeg = null;
       let selectedSeg = null;
@@ -3663,19 +3909,25 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             iconAnchor: [22, 66]
           })
         }).addTo(endpointLayer);
-        const activeArrow = polylineMidpointAndBearing(selectedSeg.displayCoords || selectedSeg.coords);
-        const arrowColor = selectedSeg.routeColor || "var(--vermilion)";
-        L.marker(activeArrow.midpoint, {
-          pane: "routeArrowPane",
-          interactive: false,
-          keyboard: false,
-          icon: L.divIcon({
-            html: '<span class="route-arrow" style="--bearing:' + activeArrow.bearing.toFixed(2) + 'deg;--arrow-color:' + arrowColor + '"></span>',
-            className: "direction-arrow",
-            iconSize: [12, 14],
-            iconAnchor: [6, 7]
-          })
-        }).addTo(endpointLayer);
+        if (selectedSeg.requestedMode === "straight" && selectedSeg.straightStyle === "flight") {
+          addFlightPlaneMarker(selectedSeg, endpointLayer, true);
+        } else {
+          const activeArrow = polylineMidpointAndBearing(selectedSeg.displayCoords || selectedSeg.coords);
+          const arrowColor = selectedSeg.straightStyle === "ferry"
+            ? "#2b7a8c"
+            : (selectedSeg.routeColor || "var(--vermilion)");
+          L.marker(activeArrow.midpoint, {
+            pane: "routeArrowPane",
+            interactive: false,
+            keyboard: false,
+            icon: L.divIcon({
+              html: '<span class="route-arrow" style="--bearing:' + activeArrow.bearing.toFixed(2) + 'deg;--arrow-color:' + arrowColor + '"></span>',
+              className: "direction-arrow",
+              iconSize: [12, 14],
+              iconAnchor: [6, 7]
+            })
+          }).addTo(endpointLayer);
+        }
       }
     }
     function pointToSegmentDistPx(px, py, ax, ay, bx, by) {
@@ -3906,8 +4158,21 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       segmentRetryBtn.hidden = true;
       const res = seg.result;
       refreshTransitPlans(seg);
+      const isStraightMode = seg.requestedMode === "straight";
+      segmentStyleBarEl.hidden = !isStraightMode || !config.editable;
+      if (isStraightMode) {
+        segmentStyleBarEl.querySelectorAll("[data-straight-style]").forEach(function(btn) {
+          btn.setAttribute("aria-pressed", btn.getAttribute("data-straight-style") === seg.straightStyle ? "true" : "false");
+        });
+      }
       if (seg.requestedMode === "straight") {
-        segmentDetailEl.textContent = "直线连线 · 直线距离 " + formatDistance(seg.straightDistanceM);
+        if (seg.straightStyle === "flight") {
+          segmentDetailEl.textContent = "航班航线 · 大圆弧航距 " + formatDistance(seg.straightDistanceM);
+        } else if (seg.straightStyle === "ferry") {
+          segmentDetailEl.textContent = "水路轮渡 · 航距 " + formatDistance(seg.straightDistanceM);
+        } else {
+          segmentDetailEl.textContent = "直线连线 · 直线距离 " + formatDistance(seg.straightDistanceM);
+        }
       } else if (!res || res.status === "uncached") {
         segmentDetailEl.textContent = "正在请求" + ROUTE_MODE_LABELS[seg.requestedMode] + "路线……";
       } else if (res.status === "ok" && res.effective_mode === "transit") {
@@ -4193,6 +4458,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       routeLayer.clearLayers();
       routeHitLayer.clearLayers();
       transitStopLayer.clearLayers();
+      flightIconLayer.clearLayers();
       highlightLayer.clearLayers();
       arrowLayer.clearLayers();
       const segments = buildSegments();
@@ -4250,6 +4516,15 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         } else if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 5.8, opacity: .72, dashArray: "6 9" })).addTo(routeLayer);
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 3.8, opacity: .62, dashArray: "6 9" })).addTo(routeLayer);
+        } else if (seg.straightStyle === "flight") {
+          // 飞机航线：大圆弧 + 镂空靛灰虚线 + 弧顶小飞机图标
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 5.2, opacity: .82, dashArray: "7 8" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#4a627d", weight: 3.2, opacity: .94, dashArray: "7 8" })).addTo(routeLayer);
+          addFlightPlaneMarker(seg, flightIconLayer, false);
+        } else if (seg.straightStyle === "ferry") {
+          // 水路轮渡：海蓝青绿镂空水路虚线，干净掠过湖面/海面
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 5.8, opacity: .86, dashArray: "8 7" })).addTo(routeLayer);
+          L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#2b7a8c", weight: 3.8, opacity: .94, dashArray: "8 7" })).addTo(routeLayer);
         } else {
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: "#fffdf7", weight: 5.8, opacity: .82 })).addTo(routeLayer);
           L.polyline(lineCoords, Object.assign({}, baseOpts, { color: segTone, weight: 3.8, opacity: .90 })).addTo(routeLayer);
@@ -4445,11 +4720,13 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       routeNotice = "";
       routeNoticeWarn = false;
       const preservedWaypoints = supportsWaypoints(mode) ? routePreferences.segment_waypoints : {};
+      const preservedStyles = mode === "straight" ? (routePreferences.segment_styles || {}) : {};
       const preservedNotes = routePreferences.segment_notes || {};
       routePreferences = normaliseRoutePreferences({
         default_mode: mode,
         segments: {},
         segment_waypoints: preservedWaypoints,
+        segment_styles: preservedStyles,
         segment_notes: preservedNotes
       });
       saveRoutePreferences({ default_mode: mode, reset_segments: true });
@@ -4458,6 +4735,17 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const needed = buildSegments().filter(function(seg) { return !seg.result; });
         if (needed.length) resolveSegmentsAsync(needed, { cacheOnly: false, labelMode: mode });
       }
+    }
+    function setSegmentStraightStyle(segKey, style) {
+      if (!config.routingEnabled || !config.editable || !segKey) return;
+      if (!Object.prototype.hasOwnProperty.call(STRAIGHT_STYLE_LABELS, style)) return;
+      if (requestedSegmentMode(segKey, routePreferences) !== "straight") return;
+      resetSegmentConfirmState();
+      const nextStyles = Object.assign({}, routePreferences.segment_styles || {});
+      nextStyles[segKey] = style;
+      routePreferences = normaliseRoutePreferences(Object.assign({}, routePreferences, { segment_styles: nextStyles }));
+      saveRoutePreferences({ segment_styles: { [segKey]: style } });
+      renderRoute({ animateSegmentKey: segKey });
     }
     function setSingleSegmentMode(segKey, mode, forceRetry) {
       if (!config.routingEnabled || !segKey) return;
@@ -4790,6 +5078,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     segmentPopoverEl.querySelectorAll("[data-segment-mode]").forEach(function(btn) {
       btn.addEventListener("click", function() {
         if (selectedSegmentKey) setSingleSegmentMode(selectedSegmentKey, btn.getAttribute("data-segment-mode"), false);
+      });
+    });
+    segmentStyleBarEl.querySelectorAll("[data-straight-style]").forEach(function(btn) {
+      btn.addEventListener("click", function() {
+        if (selectedSegmentKey) setSegmentStraightStyle(selectedSegmentKey, btn.getAttribute("data-straight-style"));
       });
     });
     segmentRetryBtn.addEventListener("click", function() {

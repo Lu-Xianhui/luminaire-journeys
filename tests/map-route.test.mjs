@@ -59,6 +59,9 @@ function loadRouteHelpers() {
       requestedSegmentMode,
       segmentWaypointsOf,
       segmentNoteOf,
+      segmentStyleOf,
+      effectiveStraightStyle,
+      buildGreatCircleArc,
       insertWaypointSmart,
       routeCacheKey,
       haversineMeters,
@@ -410,4 +413,29 @@ test('normaliseRoutePreferences preserves segment_notes and maps google provider
   assert.equal(helpers.segmentNoteOf('p1-->p2', prefs), '箱根海贼船 芦之湖');
   assert.equal(helpers.segmentNoteOf('p2-->p3', prefs), '');
   assert.equal(helpers.providerDisplayName('google'), 'Google 地图公交');
+});
+
+test('effectiveStraightStyle and buildGreatCircleArc classify flights/ferries and build smooth arcs', () => {
+  const prefs = helpers.normaliseRoutePreferences({
+    default_mode: 'walking',
+    segments: { 'a-->b': 'straight', 'c-->d': 'straight', 'e-->f': 'straight' },
+    segment_styles: { 'c-->d': 'ferry', 'x-->y': 'flight' },
+  });
+  // x-->y 不是 straight 模式，应被清理
+  assert.deepEqual(prefs.segment_styles, { 'c-->d': 'ferry' });
+  assert.equal(helpers.effectiveStraightStyle('a-->b', 2884000, '', prefs), 'flight');
+  assert.equal(helpers.effectiveStraightStyle('c-->d', 3600, '', prefs), 'ferry');
+  assert.equal(helpers.effectiveStraightStyle('e-->f', 500, '箱根海贼船', prefs), 'ferry');
+  assert.equal(helpers.effectiveStraightStyle('e-->f', 500, 'CZ385 航班', prefs), 'flight');
+  assert.equal(helpers.effectiveStraightStyle('e-->f', 500, '箱根空中缆车', prefs), 'direct');
+
+  const gzh = { lat: 23.3826, lng: 113.2999 };
+  const hnd = { lat: 35.5491, lng: 139.7742 };
+  const arc = helpers.buildGreatCircleArc(gzh, hnd, 32);
+  assert.equal(arc.length, 33);
+  assert.deepEqual(arc[0], [gzh.lat, gzh.lng]);
+  assert.deepEqual(arc.at(-1), [hnd.lat, hnd.lng]);
+  // 弧顶应向北优雅拱起高于简单中点纬度
+  const midLat = (gzh.lat + hnd.lat) / 2;
+  assert.ok(arc[16][0] > midLat + 1.0, 'flight arc should arch visibly above chord midpoint');
 });

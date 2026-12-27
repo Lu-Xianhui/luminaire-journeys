@@ -26,6 +26,7 @@ INDEX_FILENAME = ".travel_log_index.json"
 SCHEMA_VERSION = "1.0"
 MAX_ROUTE_SEGMENT_OVERRIDES = 2_000
 MAX_SEGMENT_NOTE_LENGTH = 120
+VALID_STRAIGHT_STYLES = ("direct", "flight", "ferry")
 _index_lock = threading.RLock()
 
 INDEX_SCHEMA = {
@@ -198,9 +199,10 @@ def update_journey_route_preferences(
     waypoint_updates: Optional[dict] = None,
     plan_updates: Optional[dict] = None,
     note_updates: Optional[dict] = None,
+    style_updates: Optional[dict] = None,
     reset_segments: bool = False,
 ) -> Optional[dict]:
-    """原子更新默认方式、路段覆盖、道路途经点、公交方案和手写备注。"""
+    """原子更新默认方式、路段覆盖、道路途经点、公交方案、直线样式和手写备注。"""
     if default_mode is not None:
         if not isinstance(default_mode, str) or default_mode not in ROUTE_MODES:
             raise ValueError("不支持的路线模式")
@@ -250,6 +252,16 @@ def update_journey_route_preferences(
                     raise ValueError("路段备注应为文字内容")
                 if len(" ".join(text.split())) > MAX_SEGMENT_NOTE_LENGTH:
                     raise ValueError(f"单段备注不能超过 {MAX_SEGMENT_NOTE_LENGTH} 字")
+    if style_updates is not None:
+        if not isinstance(style_updates, dict) or len(style_updates) > MAX_ROUTE_SEGMENT_OVERRIDES:
+            raise ValueError("直线样式格式不正确或数量过多")
+        for seg_key, style in style_updates.items():
+            if not _is_valid_segment_key(seg_key):
+                raise ValueError("路段标识格式不正确")
+            if style not in (None, "") and (
+                not isinstance(style, str) or style not in VALID_STRAIGHT_STYLES
+            ):
+                raise ValueError("不支持的直线样式")
 
     with _index_lock:
         data = load_index(source_dir)
@@ -260,6 +272,11 @@ def update_journey_route_preferences(
             next_default = default_mode if default_mode is not None else current["default_mode"]
             next_segments = {} if reset_segments else dict(current["segments"])
             next_plans = {} if reset_segments else dict(current.get("segment_plans") or {})
+            next_styles = (
+                {}
+                if (reset_segments and next_default != "straight")
+                else dict(current.get("segment_styles") or {})
+            )
             next_notes = dict(current.get("segment_notes") or {})
             next_waypoints = (
                 {}
@@ -283,6 +300,11 @@ def update_journey_route_preferences(
                     next_notes[seg_key] = cleaned
                 else:
                     next_notes.pop(seg_key, None)
+            for seg_key, style in (style_updates or {}).items():
+                if style in VALID_STRAIGHT_STYLES:
+                    next_styles[seg_key] = style
+                else:
+                    next_styles.pop(seg_key, None)
             if waypoint_updates:
                 for seg_key, pts in waypoint_updates.items():
                     if not pts:
@@ -302,6 +324,8 @@ def update_journey_route_preferences(
                 payload["segment_waypoints"] = next_waypoints
             if next_plans:
                 payload["segment_plans"] = next_plans
+            if next_styles:
+                payload["segment_styles"] = next_styles
             if next_notes:
                 payload["segment_notes"] = next_notes
             normalised = _normalise_route_preferences(payload)
@@ -385,7 +409,7 @@ def delete_entry(source_dir: Path, journey_id: str, entry_id: str) -> bool:
             if len(journey["photos"]) == before:
                 return False
             prefs = _normalise_route_preferences(journey.get("route_preferences"))
-            for field in ("segments", "segment_waypoints", "segment_plans", "segment_notes"):
+            for field in ("segments", "segment_waypoints", "segment_plans", "segment_styles", "segment_notes"):
                 if field in prefs:
                     prefs[field] = {
                         key: value for key, value in prefs[field].items()
@@ -693,6 +717,18 @@ def _normalise_route_preferences(raw: object) -> dict:
                 clean_plans[key] = index
         if clean_plans:
             result["segment_plans"] = clean_plans
+    raw_styles = raw.get("segment_styles")
+    if isinstance(raw_styles, dict):
+        clean_styles = {}
+        for key, style in raw_styles.items():
+            if len(clean_styles) >= MAX_ROUTE_SEGMENT_OVERRIDES:
+                break
+            if not _is_valid_segment_key(key) or clean_segments.get(key, default_mode) != "straight":
+                continue
+            if isinstance(style, str) and style in VALID_STRAIGHT_STYLES:
+                clean_styles[key] = style
+        if clean_styles:
+            result["segment_styles"] = clean_styles
     raw_notes = raw.get("segment_notes")
     if isinstance(raw_notes, dict):
         clean_notes = {}
