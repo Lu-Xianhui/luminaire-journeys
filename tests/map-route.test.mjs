@@ -309,21 +309,22 @@ test('transit preferences omit default and stale choices, while retaining road w
   assert.equal(helpers.routeSegmentColor('transit', .5), '#146c56');
 });
 
-test('time shading stays closer to its own mode than to other modes, including selected colors', () => {
+test('time shading shows visible progression while keeping the five palettes clearly separated', () => {
   const rgb = hex => hex.slice(1).match(/../g).map(part => parseInt(part, 16));
   const gap = (a, b) => Math.hypot(...a.map((value, i) => value - b[i]));
   const palette = Object.keys(helpers.ROUTE_MODE_LABELS).map(mode => {
     const shades = Array.from({length: 11}, (_,i) => helpers.routeSegmentColor(mode, i / 10));
     const steps = shades.map(rgb);
     const extent = gap(steps[0], steps.at(-1));
-    assert.ok(extent > 20 && extent < 55, mode);
+    assert.ok(extent >= 72 && extent <= 105, mode + ' extent=' + extent);
     assert.ok(steps.slice(1).every((color, i) => color.every((v, c) => v <= steps[i][c])));
-    return {mode, extent, colors: steps.concat(shades.map(hex => rgb(helpers.brightenHex(hex, .08))))};
+    return {mode, extent, mid: steps[5], colors: steps.concat(shades.map(hex => rgb(helpers.brightenHex(hex, .08))))};
   });
   for (const a of palette) for (const b of palette) {
     if (a === b) continue;
     const nearest = Math.min(...a.colors.flatMap(x => b.colors.map(y => gap(x,y))));
-    assert.ok(nearest > Math.max(a.extent, b.extent), a.mode + ' / ' + b.mode);
+    assert.ok(nearest >= 60, a.mode + ' / ' + b.mode + ' nearest=' + nearest);
+    assert.ok(gap(a.mid, b.mid) >= 90, a.mode + ' / ' + b.mode + ' mid gap');
   }
 });
 

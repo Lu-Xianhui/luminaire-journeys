@@ -330,8 +330,8 @@ def test_map_exposes_route_controls_only_when_routing_api_is_configured():
     assert 'function sliceDisplayLegsByProgress(' in editable
     assert 'id="segment-note-input"' in editable
     assert 'segment_notes' in editable
-    assert 'dashArray: "11 11"' in editable
-    assert 'dashArray: "1 8"' in editable
+    assert 'dashArray: "11 10"' in editable
+    assert 'dashArray: "4 8"' in editable
     assert 'Google 地图公交' in editable
 
     assert '"routingEnabled":false' in readonly
