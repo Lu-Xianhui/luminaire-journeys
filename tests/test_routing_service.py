@@ -569,10 +569,11 @@ def test_osrm_same_node_short_hop_and_implausible_canyon_detour_guardrails(tmp_p
     assert hop["status"] == "short_distance"
     assert hop["effective_mode"] == "straight"
     assert hop["cached"] is False
+    calls_after_first = len(same_node_calls)
     hop_cached = route_segment(34.8323, 138.9326, 34.8327, 138.9329, "walking", cache_dir=tmp_path, cache_only=True)
     assert hop_cached["status"] == "short_distance"
     assert hop_cached["cached"] is True and hop_cached["needs_fetch"] is False
-    assert len(same_node_calls) == 1
+    assert len(same_node_calls) == calls_after_first
 
     # 2. 直线仅 200 米却因 OSM 峡谷步道断链绕行 50 公里时，应触发断链护栏回退为直线而不画跨半岛绕路
     def fake_detour(*args, **kwargs):
@@ -648,3 +649,58 @@ def test_osrm_same_node_short_hop_and_implausible_canyon_detour_guardrails(tmp_p
     assert boomerang["effective_mode"] == "straight"
     assert "林间步道" in boomerang["fallback_reason"]
     assert 140.0 < boomerang["distance_m"] < 180.0
+
+
+def test_osrm_walking_rescues_rural_road_and_omits_small_offroad_whiskers(tmp_path: Path, monkeypatch):
+    # 模拟旧天城街道：OSRM foot.lua 过滤了无侧道旧国道导致 50km 大绕行，
+    # 而 routed-car 紧贴照片（4m / 19m）返回真实旧道几何，此时步行应自动用道路几何兜底并重算步行耗时，
+    # 且 <=35m 的出隧道 GPS 偏移不横向扯出离路毛刺。
+    seen_urls = []
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        seen_urls.append(url)
+        if "/route/v1/foot/" in url:
+            return _mock_response(
+                {
+                    "code": "Ok",
+                    "routes": [
+                        {
+                            "distance": 50163.0,
+                            "duration": 40135.0,
+                            "geometry": {
+                                "type": "LineString",
+                                "coordinates": [[138.93286, 34.83221], [139.05, 34.95], [138.93709, 34.82963]],
+                            },
+                        }
+                    ],
+                }
+            )
+        return _mock_response(
+            {
+                "code": "Ok",
+                "routes": [
+                    {
+                        "distance": 486.0,
+                        "duration": 22.3,
+                        "geometry": {
+                            "type": "LineString",
+                            # 终点紧贴旧道（距偏进树林的照片约 19m），不应被拉偏离路
+                            "coordinates": [[138.93288, 34.83219], [138.93490, 34.83085], [138.93693, 34.82952]],
+                        },
+                    }
+                ],
+            }
+        )
+
+    monkeypatch.setattr("app.services.routing_service.requests.get", fake_get)
+    rescued = route_segment(34.832206, 138.932861, 34.829631, 138.937089, "walking", cache_dir=tmp_path)
+    assert any("/route/v1/foot/" in u for u in seen_urls)
+    assert any("/route/v1/driving/" in u for u in seen_urls)
+    assert rescued["status"] == "ok"
+    assert rescued["effective_mode"] == "walking"
+    assert rescued["provider"] == "osrm"
+    assert rescued["distance_m"] == 486.0
+    # 耗时应按人类步速（约 4.5 km/h）重算，而非车行 22 秒
+    assert rescued["duration_s"] > 300.0
+    # 终点保持贴合路网，不横向拉出 19m 离路毛刺到 34.829631, 138.937089
+    assert rescued["points"][-1] == [34.82952, 138.93693]

@@ -43,8 +43,10 @@ ROUTE_MODES = ("straight", "walking", "cycling", "transit", "driving")
 VALID_PROVIDERS = ("auto", "amap", "osrm", "transitous", "google")
 
 CACHE_VERSION = "v1"
+ROAD_CACHE_VERSION = "v2"
 CACHE_TTL_SECONDS = 30 * 24 * 3600
 SHORT_SEGMENT_METERS = 30.0
+ROAD_SNAP_TOLERANCE_METERS = 35.0
 MAX_WALKING_STRAIGHT_METERS = 80_000.0
 MAX_CYCLING_STRAIGHT_METERS = 400_000.0
 MIN_TRANSIT_METERS = 150.0
@@ -387,13 +389,17 @@ def route_segment(
             if backend == "amap":
                 routed = _fetch_amap_route(lat1, lng1, lat2, lng2, mode, amap_api_key)
             else:
-                if mode == "walking":
-                    base_url = osrm_walking_base_url
-                elif mode == "cycling":
-                    base_url = osrm_cycling_base_url
-                else:
-                    base_url = osrm_driving_base_url
-                routed = _fetch_osrm_route(lat1, lng1, lat2, lng2, mode, base_url)
+                routed = _fetch_osrm_with_rural_road_rescue(
+                    lat1,
+                    lng1,
+                    lat2,
+                    lng2,
+                    mode,
+                    straight_distance=straight_distance,
+                    osrm_walking_base_url=osrm_walking_base_url,
+                    osrm_cycling_base_url=osrm_cycling_base_url,
+                    osrm_driving_base_url=osrm_driving_base_url,
+                )
             if routed.get("same_node_short_hop"):
                 reason = "两点紧邻同一路网节点，已直接连线"
                 payload = {
@@ -451,8 +457,8 @@ def route_segment(
                     needs_fetch=False,
                     fallback_reason=reason,
                 )
-            anchored = _anchor_endpoints(routed["points"], (lat1, lng1), (lat2, lng2))
-            if _is_collapsed_offroad_snap(mode, straight_distance, route_dist, anchored):
+            diag_anchored = _anchor_endpoints(routed["points"], (lat1, lng1), (lat2, lng2), min_gap=2.0)
+            if _is_collapsed_offroad_snap(mode, straight_distance, route_dist, diag_anchored):
                 reason = "此处林间步道未收录在路网中，已直接连线（可点「调整走法」手点路径）"
                 payload = {
                     "provider": "direct",
@@ -480,6 +486,10 @@ def route_segment(
                     needs_fetch=False,
                     fallback_reason=reason,
                 )
+            # 照片 GPS 仅偏离道路 <= 35m 时保持贴合路网中心线，避免把沿路轨迹横向扯进林地/建筑形成毛刺
+            anchored = _anchor_endpoints(
+                routed["points"], (lat1, lng1), (lat2, lng2), min_gap=ROAD_SNAP_TOLERANCE_METERS
+            )
             simplified = _simplify_polyline(
                 anchored,
                 tolerance=0.00003,
@@ -1297,12 +1307,110 @@ def _fetch_osrm_route(
     return {"points": points, "distance_m": distance_m, "duration_s": duration_s}
 
 
+def _osrm_endpoint_snaps(
+    points: list[list[float]],
+    lat1: float,
+    lng1: float,
+    lat2: float,
+    lng2: float,
+) -> tuple[float, float]:
+    if not points:
+        return float("inf"), float("inf")
+    s1 = haversine_meters(lat1, lng1, points[0][0], points[0][1])
+    s2 = haversine_meters(lat2, lng2, points[-1][0], points[-1][1])
+    return s1, s2
+
+
+def _fetch_osrm_with_rural_road_rescue(
+    lat1: float,
+    lng1: float,
+    lat2: float,
+    lng2: float,
+    mode: str,
+    *,
+    straight_distance: float,
+    osrm_walking_base_url: str,
+    osrm_cycling_base_url: str,
+    osrm_driving_base_url: str,
+) -> dict:
+    """步行/骑行优先走 foot/bike 路网；遇乡村公路/旧国道被 foot.lua 过滤时自动以车行路网兜底。"""
+    if mode == "walking":
+        base_url = osrm_walking_base_url
+    elif mode == "cycling":
+        base_url = osrm_cycling_base_url
+    else:
+        return _fetch_osrm_route(lat1, lng1, lat2, lng2, mode, osrm_driving_base_url)
+
+    primary: dict | None = None
+    primary_error: RoutingError | None = None
+    try:
+        primary = _fetch_osrm_route(lat1, lng1, lat2, lng2, mode, base_url)
+    except RoutingError as exc:
+        if not exc.no_route:
+            raise
+        primary_error = exc
+
+    needs_rescue = False
+    primary_usable = False
+    foot_s1 = foot_s2 = float("inf")
+    if primary is None:
+        needs_rescue = True
+    elif primary.get("same_node_short_hop"):
+        needs_rescue = straight_distance >= SHORT_SEGMENT_METERS
+    else:
+        pts = primary["points"]
+        dist = round(float(primary["distance_m"]), 1)
+        foot_s1, foot_s2 = _osrm_endpoint_snaps(pts, lat1, lng1, lat2, lng2)
+        diag_anchored = _anchor_endpoints(pts, (lat1, lng1), (lat2, lng2), min_gap=2.0)
+        if _is_implausible_detour(mode, straight_distance, dist) or _is_collapsed_offroad_snap(
+            mode, straight_distance, dist, diag_anchored
+        ):
+            needs_rescue = True
+        else:
+            primary_usable = True
+            if max(foot_s1, foot_s2) > 65.0 and (foot_s1 + foot_s2) > max(90.0, straight_distance * 0.35):
+                needs_rescue = True
+
+    clean_driving_url = str(osrm_driving_base_url or "").strip()
+    if needs_rescue and clean_driving_url and clean_driving_url.rstrip("/") != str(base_url or "").strip().rstrip("/"):
+        try:
+            car = _fetch_osrm_route(lat1, lng1, lat2, lng2, "driving", clean_driving_url)
+        except RoutingError:
+            car = None
+        if car and not car.get("same_node_short_hop"):
+            car_pts = car["points"]
+            car_dist = round(float(car["distance_m"]), 1)
+            car_s1, car_s2 = _osrm_endpoint_snaps(car_pts, lat1, lng1, lat2, lng2)
+            car_diag = _anchor_endpoints(car_pts, (lat1, lng1), (lat2, lng2), min_gap=2.0)
+            tightly_on_road = max(car_s1, car_s2) <= ROAD_SNAP_TOLERANCE_METERS
+            plausible_road = (
+                not _is_implausible_detour(mode, straight_distance, car_dist)
+                and not _is_collapsed_offroad_snap(mode, straight_distance, car_dist, car_diag)
+                and car_dist <= max(1200.0, straight_distance * 6.0)
+            )
+            clearly_closer = (not primary_usable) or (car_s1 + car_s2 + 40.0 < foot_s1 + foot_s2)
+            if tightly_on_road and plausible_road and clearly_closer:
+                human_speed_mps = 1.25 if mode == "walking" else 4.2
+                return {
+                    "points": car_pts,
+                    "distance_m": car_dist,
+                    "duration_s": round(car_dist / human_speed_mps, 1),
+                }
+
+    if primary is not None:
+        return primary
+    assert primary_error is not None
+    raise primary_error
+
+
 def _anchor_endpoints(
     points: list[list[float]],
     start_wgs: tuple[float, float],
     end_wgs: tuple[float, float],
+    *,
+    min_gap: float = ROAD_SNAP_TOLERANCE_METERS,
 ) -> list[list[float]]:
-    """当路网吸附起终点靠近原照片坐标时，平滑衔接到标记中心。"""
+    """当照片明显位于路网之外（> min_gap 且 <= 350m）时衔接到标记中心；贴路 GPS 误差直接保留路网端点。"""
     if len(points) < 2:
         return points
     anchored = [list(pt) for pt in points]
@@ -1310,11 +1418,11 @@ def _anchor_endpoints(
     end_pt = [round(end_wgs[0], 6), round(end_wgs[1], 6)]
 
     start_gap = haversine_meters(start_pt[0], start_pt[1], anchored[0][0], anchored[0][1])
-    if 2.0 < start_gap <= MAX_SNAP_ANCHOR_METERS:
+    if min_gap < start_gap <= MAX_SNAP_ANCHOR_METERS:
         anchored.insert(0, start_pt)
 
     end_gap = haversine_meters(end_pt[0], end_pt[1], anchored[-1][0], anchored[-1][1])
-    if 2.0 < end_gap <= MAX_SNAP_ANCHOR_METERS:
+    if min_gap < end_gap <= MAX_SNAP_ANCHOR_METERS:
         anchored.append(end_pt)
     return anchored
 
@@ -1327,9 +1435,10 @@ def _cache_key(
     lng2: float,
     chain: tuple[str, ...],
 ) -> str:
+    version = ROAD_CACHE_VERSION if mode in {"walking", "cycling", "driving"} else CACHE_VERSION
     descriptor = json.dumps(
         [
-            CACHE_VERSION,
+            version,
             mode,
             list(chain),
             round(lat1, 5),

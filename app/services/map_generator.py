@@ -2478,6 +2478,209 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       }
       return sliced.length ? sliced : displayLegs.slice(0, 1);
     }
+    function pointToPolylineProjection(pt, polyline) {
+      if (!pt || !Array.isArray(polyline) || polyline.length < 2) return null;
+      const refLat = pt[0];
+      const cosLat = Math.cos(refLat * Math.PI / 180);
+      const mLat = 111320;
+      const mLng = 111320 * cosLat;
+      const px = pt[1] * mLng, py = pt[0] * mLat;
+      let bestDistSq = Infinity;
+      let bestEdge = 0, bestT = 0, bestAlong = 0, bestPt = polyline[0];
+      let cumLen = 0;
+      for (let i = 0; i < polyline.length - 1; i += 1) {
+        const a = polyline[i], b = polyline[i + 1];
+        const ax = a[1] * mLng, ay = a[0] * mLat;
+        const bx = b[1] * mLng, by = b[0] * mLat;
+        const dx = bx - ax, dy = by - ay;
+        const segLenSq = dx * dx + dy * dy;
+        const segLen = Math.sqrt(segLenSq);
+        let t = segLenSq > 1e-9 ? ((px - ax) * dx + (py - ay) * dy) / segLenSq : 0;
+        t = Math.max(0, Math.min(1, t));
+        const qx = ax + dx * t, qy = ay + dy * t;
+        const dSq = (px - qx) * (px - qx) + (py - qy) * (py - qy);
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestEdge = i;
+          bestT = t;
+          bestAlong = cumLen + segLen * t;
+          bestPt = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        }
+        cumLen += segLen;
+      }
+      return {
+        point: bestPt,
+        distM: Math.sqrt(bestDistSq),
+        alongM: bestAlong,
+        totalM: cumLen,
+        edgeIndex: bestEdge,
+        t: bestT
+      };
+    }
+    function slicePolylinePrefix(polyline, edgeIndex, t, projPoint) {
+      const out = polyline.slice(0, edgeIndex + 1).map(function(p) { return [p[0], p[1]]; });
+      const last = out[out.length - 1];
+      if (!last || Math.abs(last[0] - projPoint[0]) > 1e-7 || Math.abs(last[1] - projPoint[1]) > 1e-7) {
+        out.push([projPoint[0], projPoint[1]]);
+      }
+      return out.length >= 2 ? out : [[polyline[0][0], polyline[0][1]], [projPoint[0], projPoint[1]]];
+    }
+    function slicePolylineSuffix(polyline, edgeIndex, t, projPoint) {
+      const out = [[projPoint[0], projPoint[1]]];
+      for (let i = edgeIndex + 1; i < polyline.length; i += 1) {
+        const p = polyline[i];
+        const prev = out[out.length - 1];
+        if (Math.abs(prev[0] - p[0]) > 1e-7 || Math.abs(prev[1] - p[1]) > 1e-7) {
+          out.push([p[0], p[1]]);
+        }
+      }
+      return out.length >= 2 ? out : [[projPoint[0], projPoint[1]], [polyline[polyline.length - 1][0], polyline[polyline.length - 1][1]]];
+    }
+    function pairDistMeters(a, b) {
+      return haversineMeters({ lat: a[0], lng: a[1] }, { lat: b[0], lng: b[1] });
+    }
+    function isRoadCorridorMode(mode) {
+      return mode === "walking" || mode === "cycling" || mode === "driving";
+    }
+    function isRoutedRoadSegment(seg) {
+      return Boolean(
+        seg && isRoadCorridorMode(seg.requestedMode)
+        && seg.result && seg.result.status === "ok"
+        && seg.result.effective_mode === seg.requestedMode
+        && Array.isArray(seg.coords) && seg.coords.length >= 2
+      );
+    }
+    function isSmoothableMicroHop(seg) {
+      return Boolean(
+        seg && isRoadCorridorMode(seg.requestedMode)
+        && (!seg.waypoints || !seg.waypoints.length)
+        && !(seg.note && String(seg.note).trim())
+        && seg.result && seg.result.status === "short_distance"
+      );
+    }
+    function smoothRoadCorridorSegments(segments) {
+      if (!Array.isArray(segments) || segments.length < 2) return segments;
+      // 1. 克隆可调坐标，避免就地污染 routeCache 里的原始数组
+      for (let i = 0; i < segments.length; i += 1) {
+        segments[i].hiddenJitter = false;
+        if (Array.isArray(segments[i].coords)) {
+          segments[i].coords = segments[i].coords.map(function(p) { return [p[0], p[1]]; });
+        }
+      }
+      // 2. 处理夹在路网路段之间（或单侧相邻）的短距 GPS 漂移/连拍微段：
+      //    消除出隧道/山谷 GPS 漂移造成的折返三角与离路毛刺，保持单向顺滑沿路推进
+      let idx = 0;
+      while (idx < segments.length) {
+        if (!isSmoothableMicroHop(segments[idx])) {
+          idx += 1;
+          continue;
+        }
+        const runStart = idx;
+        const runMode = segments[idx].requestedMode;
+        while (idx < segments.length && isSmoothableMicroHop(segments[idx]) && segments[idx].requestedMode === runMode) {
+          idx += 1;
+        }
+        const runEnd = idx - 1;
+        const prevSeg = runStart > 0 ? segments[runStart - 1] : null;
+        const nextSeg = runEnd + 1 < segments.length ? segments[runEnd + 1] : null;
+        const prevOk = Boolean(prevSeg && isRoutedRoadSegment(prevSeg) && prevSeg.requestedMode === runMode);
+        const nextOk = Boolean(nextSeg && isRoutedRoadSegment(nextSeg) && nextSeg.requestedMode === runMode);
+
+        if (prevOk && nextOk) {
+          const E = prevSeg.coords[prevSeg.coords.length - 1];
+          const S = nextSeg.coords[0];
+          const pS = pointToPolylineProjection(S, prevSeg.coords);
+          const pE = pointToPolylineProjection(E, nextSeg.coords);
+          // 情形 A：前段因出隧道/林间 GPS 漂移稍微过冲，后段起点已落在前段同一条路上
+          if (pS && pS.distM <= 14 && (pS.totalM - pS.alongM) <= 60 && pS.alongM >= 4) {
+            prevSeg.coords = slicePolylinePrefix(prevSeg.coords, pS.edgeIndex, pS.t, pS.point);
+            nextSeg.coords[0] = [pS.point[0], pS.point[1]];
+            for (let k = runStart; k <= runEnd; k += 1) {
+              segments[k].coords = [[pS.point[0], pS.point[1]], [pS.point[0], pS.point[1]]];
+              segments[k].hiddenJitter = true;
+            }
+            continue;
+          }
+          // 情形 B：后段起点向后漂移回前段之前，前段终点已落在后段同一条路上
+          if (pE && pE.distM <= 14 && pE.alongM <= 60 && (pE.totalM - pE.alongM) >= 4) {
+            nextSeg.coords = slicePolylineSuffix(nextSeg.coords, pE.edgeIndex, pE.t, pE.point);
+            prevSeg.coords[prevSeg.coords.length - 1] = [pE.point[0], pE.point[1]];
+            for (let k = runStart; k <= runEnd; k += 1) {
+              segments[k].coords = [[pE.point[0], pE.point[1]], [pE.point[0], pE.point[1]]];
+              segments[k].hiddenJitter = true;
+            }
+            continue;
+          }
+          // 情形 C：两段路网之间有少量顺向短距连拍，沿路端点 E -> S 单调顺滑衔接，避免横向锯齿
+          const gapM = pairDistMeters(E, S);
+          if (gapM <= 3.0) {
+            nextSeg.coords[0] = [E[0], E[1]];
+            for (let k = runStart; k <= runEnd; k += 1) {
+              segments[k].coords = [[E[0], E[1]], [E[0], E[1]]];
+              segments[k].hiddenJitter = true;
+            }
+            continue;
+          }
+          if (gapM <= 55.0) {
+            const cosLat = Math.cos(((E[0] + S[0]) * 0.5) * Math.PI / 180);
+            const vx = (S[1] - E[1]) * cosLat, vy = S[0] - E[0];
+            const vLenSq = vx * vx + vy * vy || 1e-12;
+            let prevT = 0;
+            for (let k = runStart; k <= runEnd; k += 1) {
+              let nextT = 1;
+              if (k < runEnd) {
+                const rawTo = segments[k].to;
+                const rx = (rawTo.lng - E[1]) * cosLat, ry = rawTo.lat - E[0];
+                const projT = (rx * vx + ry * vy) / vLenSq;
+                nextT = Math.max(prevT, Math.min(1, projT));
+              }
+              const p0 = [E[0] + (S[0] - E[0]) * prevT, E[1] + (S[1] - E[1]) * prevT];
+              const p1 = [E[0] + (S[0] - E[0]) * nextT, E[1] + (S[1] - E[1]) * nextT];
+              segments[k].coords = [p0, p1];
+              if (pairDistMeters(p0, p1) < 1.2) segments[k].hiddenJitter = true;
+              prevT = nextT;
+            }
+            continue;
+          }
+        }
+        // 单侧邻接路网的短距驻留连拍：将路端无缝衔接并折叠 <= 16m 原地抖动
+        if (prevOk || nextOk) {
+          const anchorPt = prevOk ? prevSeg.coords[prevSeg.coords.length - 1] : nextSeg.coords[0];
+          let maxDev = 0;
+          for (let k = runStart; k <= runEnd; k += 1) {
+            maxDev = Math.max(
+              maxDev,
+              pairDistMeters(anchorPt, [segments[k].from.lat, segments[k].from.lng]),
+              pairDistMeters(anchorPt, [segments[k].to.lat, segments[k].to.lng])
+            );
+          }
+          if (maxDev <= 18.0) {
+            for (let k = runStart; k <= runEnd; k += 1) {
+              segments[k].coords = [[anchorPt[0], anchorPt[1]], [anchorPt[0], anchorPt[1]]];
+              segments[k].hiddenJitter = true;
+            }
+          } else if (prevOk && pairDistMeters(anchorPt, segments[runStart].coords[0]) <= 38.0) {
+            segments[runStart].coords[0] = [anchorPt[0], anchorPt[1]];
+          } else if (nextOk && pairDistMeters(anchorPt, segments[runEnd].coords[segments[runEnd].coords.length - 1]) <= 38.0) {
+            segments[runEnd].coords[segments[runEnd].coords.length - 1] = [anchorPt[0], anchorPt[1]];
+          }
+        }
+      }
+      // 3. 直接相邻的两段路网之间若有微小接缝（<= 25m，如步行道衔接乡村公路兜底段），无缝缝合
+      for (let i = 0; i < segments.length - 1; i += 1) {
+        const a = segments[i], b = segments[i + 1];
+        if (!isRoutedRoadSegment(a) || !isRoutedRoadSegment(b) || a.requestedMode !== b.requestedMode) continue;
+        const E = a.coords[a.coords.length - 1];
+        const S = b.coords[0];
+        const seam = pairDistMeters(E, S);
+        if (seam > 0.5 && seam <= 25.0) {
+          const mid = [(E[0] + S[0]) * 0.5, (E[1] + S[1]) * 0.5];
+          a.coords[a.coords.length - 1] = mid;
+          b.coords[0] = [mid[0], mid[1]];
+        }
+      }
+      return segments;
+    }
     /* ROUTE_HELPERS_END */
     const mapNetworkState = document.getElementById("map-network-state");
     function setMapNetworkState(kind, message) {
@@ -3619,6 +3822,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           seg.routeColor = routeSegmentColor(bucketMode, t);
         });
       });
+      smoothRoadCorridorSegments(segments);
+      segments.forEach(function(seg) { seg.displayCoords = seg.coords; });
       const displayIndices = [];
       if (segments.length >= 2 && map && typeof map.getZoom === "function") {
         const zoom = map.getZoom();
@@ -4530,6 +4735,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       let hasRoadRoute = false;
       const baseOpts = { pane: "routeBasePane", renderer: routeBaseRenderer, lineCap: "round", lineJoin: "round", interactive: false };
       segments.forEach(function(seg) {
+        if (seg.hiddenJitter && seg.key !== selectedSegmentKey) return;
         const res = seg.result;
         const effectiveMode = res ? res.effective_mode : "straight";
         const lineCoords = seg.displayCoords || seg.coords;
@@ -4613,6 +4819,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const step = Math.max(1, Math.ceil(segments.length / 90));
       for (let index = 0; index < segments.length; index += step) {
         const seg = segments[index];
+        if (seg.hiddenJitter) continue;
         const arrowSpec = polylineMidpointAndBearing(seg.displayCoords || seg.coords);
         const angle = arrowSpec.bearing.toFixed(2) + "deg";
         const arrowTone = seg.routeColor || "var(--vermilion)";

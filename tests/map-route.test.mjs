@@ -77,6 +77,7 @@ function loadRouteHelpers() {
       computeParallelDisplayCoords,
       slicePolylineByProgress,
       sliceDisplayLegsByProgress,
+      smoothRoadCorridorSegments,
     };
   `;
   return new Function(snippet)();
@@ -447,4 +448,100 @@ test('effectiveStraightStyle and buildGreatCircleArc classify flights/ferries an
   // 弧顶应向北优雅拱起高于简单中点纬度
   const midLat = (gzh.lat + hnd.lat) / 2;
   assert.ok(arc[16][0] > midLat + 1.0, 'flight arc should arch visibly above chord midpoint');
+});
+
+test('smoothRoadCorridorSegments trims GPS-drift road overshoots and hides stationary zigzag micro-hops', () => {
+  // 模拟旧天城隧道南口：#642 出隧道首点漂移过冲 21m，随后短距回跳至路网上的 #646，
+  // #646 又略过冲 #652 约 11m，平滑后应形成单向贴路连续线且折叠全部往返毛刺
+  const segments = [
+    {
+      index: 0,
+      key: 'p642-->p643',
+      requestedMode: 'walking',
+      from: { lat: 34.832206, lng: 138.932861 },
+      to: { lat: 34.829631, lng: 138.937089 },
+      result: { status: 'ok', effective_mode: 'walking', distance_m: 486 },
+      coords: [
+        [34.83217, 138.93288],
+        [34.82965, 138.93677],
+        [34.82952, 138.93693], // 过冲约 21m
+      ],
+      waypoints: [],
+      note: '',
+    },
+    {
+      index: 1,
+      key: 'p643-->p646',
+      requestedMode: 'walking',
+      from: { lat: 34.829631, lng: 138.937089 },
+      to: { lat: 34.829675, lng: 138.936753 },
+      result: { status: 'short_distance', effective_mode: 'straight', distance_m: 22.5 },
+      coords: [
+        [34.829631, 138.937089],
+        [34.829675, 138.936753],
+      ],
+      waypoints: [],
+      note: '',
+    },
+    {
+      index: 2,
+      key: 'p646-->p647',
+      requestedMode: 'walking',
+      from: { lat: 34.829675, lng: 138.936753 },
+      to: { lat: 34.829342, lng: 138.936967 },
+      result: { status: 'ok', effective_mode: 'walking', distance_m: 40 },
+      coords: [
+        [34.82965, 138.93677],
+        [34.82945, 138.93701],
+        [34.82938, 138.93709], // 过冲约 11m
+      ],
+      waypoints: [],
+      note: '',
+    },
+    {
+      index: 3,
+      key: 'p647-->p652',
+      requestedMode: 'walking',
+      from: { lat: 34.829342, lng: 138.936967 },
+      to: { lat: 34.829433, lng: 138.936967 },
+      result: { status: 'short_distance', effective_mode: 'straight', distance_m: 10 },
+      coords: [
+        [34.829342, 138.936967],
+        [34.829433, 138.936967],
+      ],
+      waypoints: [],
+      note: '',
+    },
+    {
+      index: 4,
+      key: 'p652-->p653',
+      requestedMode: 'walking',
+      from: { lat: 34.829433, lng: 138.936967 },
+      to: { lat: 34.825711, lng: 138.938264 },
+      result: { status: 'ok', effective_mode: 'walking', distance_m: 879 },
+      coords: [
+        [34.82945, 138.93701],
+        [34.82880, 138.93805],
+        [34.82571, 138.93826],
+      ],
+      waypoints: [],
+      note: '',
+    },
+  ];
+
+  helpers.smoothRoadCorridorSegments(segments);
+  // 两个过冲微段均被收拢隐藏，且三段主路首尾严丝合缝衔接
+  assert.equal(segments[1].hiddenJitter, true);
+  assert.equal(segments[3].hiddenJitter, true);
+  assert.equal(segments[0].hiddenJitter, false);
+  assert.equal(segments[2].hiddenJitter, false);
+  assert.equal(segments[4].hiddenJitter, false);
+  assert.ok(helpers.haversineMeters(
+    { lat: segments[0].coords.at(-1)[0], lng: segments[0].coords.at(-1)[1] },
+    { lat: segments[2].coords[0][0], lng: segments[2].coords[0][1] },
+  ) < 0.5, '#642 end should meet #646 start seamlessly on the road');
+  assert.ok(helpers.haversineMeters(
+    { lat: segments[2].coords.at(-1)[0], lng: segments[2].coords.at(-1)[1] },
+    { lat: segments[4].coords[0][0], lng: segments[4].coords[0][1] },
+  ) < 0.5, '#646 end should meet #652 start seamlessly on the road');
 });
