@@ -1196,16 +1196,22 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     .flight-plane-icon {
       display: grid;
       place-items: center;
-      width: 22px;
-      height: 22px;
+      width: var(--plane-box, 38px);
+      height: var(--plane-box, 38px);
       color: var(--route-flight);
       transform: rotate(var(--bearing, 0deg));
-      filter: drop-shadow(0 0 2px #fffdf7) drop-shadow(0 2px 4px rgba(28, 40, 56, .30));
-      transition: transform .18s ease, color .18s ease;
+      filter: drop-shadow(0 0 2.5px #fffdf7) drop-shadow(0 4px 6px rgba(24, 36, 52, .30));
+      transition: transform .18s cubic-bezier(.2, .9, .25, 1.2), color .18s ease, filter .18s ease;
+    }
+    .flight-plane-icon svg {
+      width: var(--plane-svg, 32px);
+      height: var(--plane-svg, 32px);
+      display: block;
     }
     .flight-plane-icon.is-active {
-      color: #36506e;
-      transform: rotate(var(--bearing, 0deg)) scale(1.16);
+      color: #314b68;
+      transform: rotate(var(--bearing, 0deg)) scale(1.12);
+      filter: drop-shadow(0 0 3px #ffffff) drop-shadow(0 5px 9px rgba(24, 36, 52, .38));
     }
     .transit-plan {
       display: grid;
@@ -3646,20 +3652,23 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       else fallbackParts.push("点击切换");
       return fallbackParts.join(" · ");
     }
-    const FLIGHT_PLANE_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" stroke="#fffdf7" stroke-width="1.2" stroke-linejoin="round" d="M12 2.2c.9 0 1.55.75 1.55 1.8v5.1l7.15 4.25v2.05l-7.15-2.15v4.6l2.35 1.75v1.65L12 20.1l-3.9 1.15V19.6l2.35-1.75v-4.6L3.3 15.4v-2.05l7.15-4.25V4c0-1.05.65-1.8 1.55-1.8z"/></svg>';
+    const FLIGHT_PLANE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="#fffdf7" stroke-width="1.35" stroke-linejoin="round" d="M12 1.8c.92 0 1.58.78 1.58 1.85v5.05l7.52 4.4v2.15l-7.52-2.2v4.65l2.55 1.85v1.7L12 20.05l-4.13 1.2v-1.7l2.55-1.85v-4.65l-7.52 2.2V13.1l7.52-4.4V3.65c0-1.07.66-1.85 1.58-1.85z"/></svg>';
     function addFlightPlaneMarker(seg, targetLayer, isActive) {
       const spec = polylineMidpointAndBearing(seg.displayCoords || seg.coords);
       if (!spec || !spec.midpoint) return null;
+      const isLongHaul = Number.isFinite(seg.straightDistanceM) && seg.straightDistanceM >= 800000;
+      const box = isLongHaul ? 40 : 32;
+      const svgPx = isLongHaul ? 34 : 26;
       const cls = isActive ? "flight-plane-icon is-active" : "flight-plane-icon";
       const marker = L.marker(spec.midpoint, {
         pane: isActive ? "routeEndpointPane" : "routeStopPane",
         interactive: false,
         keyboard: false,
         icon: L.divIcon({
-          html: '<span class="' + cls + '" style="--bearing:' + spec.bearing.toFixed(1) + 'deg">' + FLIGHT_PLANE_SVG + '</span>',
+          html: '<span class="' + cls + '" style="--bearing:' + spec.bearing.toFixed(1) + 'deg;--plane-box:' + box + 'px;--plane-svg:' + svgPx + 'px">' + FLIGHT_PLANE_SVG + '</span>',
           className: "flight-plane-marker",
-          iconSize: [22, 22],
-          iconAnchor: [11, 11]
+          iconSize: [box, box],
+          iconAnchor: [box / 2, box / 2]
         })
       }).addTo(targetLayer);
       marker.segmentKey = seg.key;
@@ -3846,7 +3855,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         if (el) el.style.setProperty("--stop-ink", active ? brightenHex(marker.routeTone, .08) : marker.routeTone);
       });
       flightIconLayer.eachLayer(function(marker) {
-        const active = marker.segmentKey === selectedSegmentKey || marker.segmentKey === hoveredSegmentKey;
+        if (marker.segmentKey === selectedSegmentKey) {
+          marker.setOpacity(0);
+          return;
+        }
+        const active = marker.segmentKey === hoveredSegmentKey;
         marker.setOpacity(faded && !active ? .32 : 1);
       });
       let hoveredSeg = null;
