@@ -421,8 +421,17 @@ test('effectiveStraightStyle and buildGreatCircleArc classify flights/ferries an
     segments: { 'a-->b': 'straight', 'c-->d': 'straight', 'e-->f': 'straight' },
     segment_styles: { 'c-->d': 'ferry', 'x-->y': 'flight' },
   });
-  // x-->y 不是 straight 模式，应被清理
+  // x-->y 不是 straight 模式，应被清理；transit 下的 bus_road 样式及其途经点应保留
   assert.deepEqual(prefs.segment_styles, { 'c-->d': 'ferry' });
+  const busPrefs = helpers.normaliseRoutePreferences({
+    default_mode: 'walking',
+    segments: { 'k1-->k2': 'transit' },
+    segment_styles: { 'k1-->k2': 'bus_road' },
+    segment_waypoints: { 'k1-->k2': [[34.812, 138.934]] },
+  });
+  assert.deepEqual(busPrefs.segment_styles, { 'k1-->k2': 'bus_road' });
+  assert.deepEqual(busPrefs.segment_waypoints, { 'k1-->k2': [[34.812, 138.934]] });
+  assert.equal(helpers.providerDisplayName('bus_road'), '公路贴合（公交车）');
   assert.equal(helpers.effectiveStraightStyle('a-->b', 2884000, '', prefs), 'flight');
   assert.equal(helpers.effectiveStraightStyle('c-->d', 3600, '', prefs), 'ferry');
   assert.equal(helpers.effectiveStraightStyle('e-->f', 500, '箱根海贼船', prefs), 'ferry');

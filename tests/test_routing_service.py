@@ -598,3 +598,53 @@ def test_osrm_same_node_short_hop_and_implausible_canyon_detour_guardrails(tmp_p
     assert detour["effective_mode"] == "straight"
     assert "未连通" in detour["fallback_reason"]
     assert detour["distance_m"] < 250.0
+
+    # 3. 直线 481 米的隧道/林间步道被 OSRM 误吸附到远处公路并返回物理不可能的 41 米短折线时，应识别并回退
+    def fake_collapsed_snap(*args, **kwargs):
+        return _mock_response(
+            {
+                "code": "Ok",
+                "routes": [
+                    {
+                        "distance": 41.0,
+                        "duration": 30.0,
+                        "geometry": {
+                            "type": "LineString",
+                            "coordinates": [[138.9300, 34.8310], [138.9304, 34.8308]],
+                        },
+                    }
+                ],
+            }
+        )
+
+    monkeypatch.setattr("app.services.routing_service.requests.get", fake_collapsed_snap)
+    tunnel = route_segment(34.83221, 138.93286, 34.82963, 138.93709, "walking", cache_dir=tmp_path)
+    assert tunnel["status"] == "fallback"
+    assert tunnel["effective_mode"] == "straight"
+    assert "林间步道" in tunnel["fallback_reason"]
+    assert tunnel["distance_m"] > 400.0
+
+    # 4. 直线 157 米却因两端分别被吸附到 330 米 / 230 米外的不同路网形成折返大三角时，同样应识别并回退
+    def fake_boomerang_snap(*args, **kwargs):
+        return _mock_response(
+            {
+                "code": "Ok",
+                "routes": [
+                    {
+                        "distance": 229.0,
+                        "duration": 165.0,
+                        "geometry": {
+                            "type": "LineString",
+                            "coordinates": [[138.934938, 34.831057], [138.933335, 34.830208], [138.932827, 34.830208]],
+                        },
+                    }
+                ],
+            }
+        )
+
+    monkeypatch.setattr("app.services.routing_service.requests.get", fake_boomerang_snap)
+    boomerang = route_segment(34.833633, 138.933119, 34.832275, 138.932647, "walking", cache_dir=tmp_path)
+    assert boomerang["status"] == "fallback"
+    assert boomerang["effective_mode"] == "straight"
+    assert "林间步道" in boomerang["fallback_reason"]
+    assert 140.0 < boomerang["distance_m"] < 180.0

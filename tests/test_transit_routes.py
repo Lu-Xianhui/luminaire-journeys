@@ -65,7 +65,7 @@ def _itineraries():
 
 
 def _response(data):
-    return Mock(json=Mock(return_value=data), raise_for_status=Mock(return_value=None))
+    return Mock(status_code=200, json=Mock(return_value=data), raise_for_status=Mock(return_value=None))
 
 
 def test_provider_order_and_public_transport_distance_guards(monkeypatch):
@@ -428,3 +428,39 @@ def test_straight_segment_styles_persist_and_prune_on_mode_change(client, tmp_pa
     # 删除端点 a 时同步清理 a-->b 的样式
     assert delete_entry(tmp_path, jid, "a")
     assert "segment_styles" not in get_journey(tmp_path, jid)["route_preferences"]
+
+
+def test_transitous_skips_cancelled_in_station_walk_transfer_and_supports_bus_road_style(tmp_path, monkeypatch):
+    # 1. MOTIS/Transitous 跨运营商站内换乘（如小田原 JR -> 箱根登山铁道）常带 cancelled=True 空步行占位段
+    start, mid, end = (35.33744, 139.48909), (35.25620, 139.15580), (35.25171, 139.05194)
+    leg1 = _leg("REGIONAL_RAIL", "JT", start, mid, "藤沢", "小田原", precision=7)
+    broken_walk = {"mode": "WALK", "cancelled": True, "legGeometry": {"points": "", "precision": 6},
+                   "from": {"name": "小田原", "lat": mid[0], "lon": mid[1]},
+                   "to": {"name": "小田原", "lat": mid[0] + 0.0002, "lon": mid[1] - 0.0002}}
+    leg2 = _leg("REGIONAL_RAIL", "OH", (mid[0] + 0.0002, mid[1] - 0.0002), end, "小田原", "強羅", precision=7)
+    plans = normalise_plans([{"duration": 4200, "legs": [leg1, broken_walk, leg2]}], "transitous", start, end)
+    assert len(plans) == 1
+    assert plans[0]["lines"] == ["JT", "OH"]
+    assert plans[0]["transfers"] == 1
+
+    # 2. 缺班次的山区公交启用 bus_road 样式时，沿公路路网绘制绿色公交车线并支持途经点
+    monkeypatch.setattr(
+        routes.requests,
+        "get",
+        lambda *args, **kwargs: _response({
+            "code": "Ok",
+            "routes": [{
+                "distance": 4003.0,
+                "duration": 500.0,
+                "geometry": {"type": "LineString", "coordinates": [[138.93648, 34.82406], [138.934, 34.812], [138.93330, 34.80086]]},
+            }],
+        }),
+    )
+    bus = routes.route_segment(
+        34.82406, 138.93648, 34.80086, 138.93330, "transit",
+        transit_style="bus_road", cache_dir=tmp_path,
+    )
+    assert bus["status"] == "ok" and bus["effective_mode"] == "transit"
+    assert bus["provider"] == "bus_road"
+    assert bus["plans"][0]["sub_legs"][0]["kind"] == "bus"
+    assert bus["distance_m"] == 4003.0

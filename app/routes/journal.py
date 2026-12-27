@@ -609,7 +609,9 @@ def api_journey_routes_resolve(journey_id: str):
         return jsonify({"error": f"单次最多规划 {MAX_BATCH_SEGMENTS} 段路线"}), 400
 
     entry_by_id = {entry["id"]: entry for entry in journey.get("photos", [])}
-    saved_plans = (journey.get("route_preferences") or {}).get("segment_plans", {})
+    saved_prefs = journey.get("route_preferences") or {}
+    saved_plans = saved_prefs.get("segment_plans", {})
+    saved_styles = saved_prefs.get("segment_styles", {})
     specs: list[dict] = []
     for item in raw_segments:
         if not isinstance(item, dict):
@@ -632,14 +634,20 @@ def api_journey_routes_resolve(journey_id: str):
             or end_entry.get("lng") is None
         ):
             return jsonify({"error": "路段起终点缺少有效坐标"}), 400
-        raw_waypoints = None if mode == "transit" else item.get("waypoints")
+        segment_key = f"{from_id}-->{to_id}"
+        transit_style = (
+            str(item.get("transit_style", saved_styles.get(segment_key, "")) or "").strip().lower()
+            if mode == "transit"
+            else ""
+        )
+        raw_waypoints = None if (mode == "transit" and transit_style != "bus_road") else item.get("waypoints")
         if raw_waypoints is not None and not isinstance(raw_waypoints, list):
             return jsonify({"error": "途经点格式不正确"}), 400
-        segment_key = f"{from_id}-->{to_id}"
         specs.append(
             {
                 "segment_key": segment_key,
                 "plan_index": item.get("plan_index", saved_plans.get(segment_key, 0)),
+                "transit_style": transit_style,
                 "start_lat": start_entry["lat"],
                 "start_lng": start_entry["lng"],
                 "end_lat": end_entry["lat"],

@@ -141,10 +141,17 @@ def _transitous_line_name(raw) -> str:
 def _transitous_legs(itinerary):
     for raw in itinerary.get("legs") or []:
         kind = _MODES.get(_text(raw.get("mode")).upper())
-        if not kind or raw.get("cancelled"):
+        if not kind:
             raise ValueError("不可用的公交区段")
         geom = raw.get("legGeometry") or {}
-        points = decode_polyline(geom.get("points", ""), geom.get("precision", 6))
+        encoded = _text(geom.get("points"))
+        # MOTIS/Transitous 在跨运营商站内换乘时可能返回 cancelled=True 且无几何的 WALK 占位段；
+        # 跳过该步行占位由 _connect_walks 平滑衔接两站台，避免误丢整条有效联程铁路。
+        if kind == "walk" and (raw.get("cancelled") or not encoded):
+            continue
+        if raw.get("cancelled"):
+            raise ValueError("不可用的公交区段")
+        points = decode_polyline(encoded, geom.get("precision", 6))
         line = _transitous_line_name(raw)
         yield _leg(
             kind, line, raw.get("from") or {}, raw.get("to") or {}, points,

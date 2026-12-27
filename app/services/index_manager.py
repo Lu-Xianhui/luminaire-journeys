@@ -27,6 +27,8 @@ SCHEMA_VERSION = "1.0"
 MAX_ROUTE_SEGMENT_OVERRIDES = 2_000
 MAX_SEGMENT_NOTE_LENGTH = 120
 VALID_STRAIGHT_STYLES = ("direct", "flight", "ferry")
+VALID_TRANSIT_STYLES = ("auto", "bus_road")
+VALID_SEGMENT_STYLES = VALID_STRAIGHT_STYLES + VALID_TRANSIT_STYLES
 _index_lock = threading.RLock()
 
 INDEX_SCHEMA = {
@@ -254,14 +256,14 @@ def update_journey_route_preferences(
                     raise ValueError(f"单段备注不能超过 {MAX_SEGMENT_NOTE_LENGTH} 字")
     if style_updates is not None:
         if not isinstance(style_updates, dict) or len(style_updates) > MAX_ROUTE_SEGMENT_OVERRIDES:
-            raise ValueError("直线样式格式不正确或数量过多")
+            raise ValueError("路段样式格式不正确或数量过多")
         for seg_key, style in style_updates.items():
             if not _is_valid_segment_key(seg_key):
                 raise ValueError("路段标识格式不正确")
             if style not in (None, "") and (
-                not isinstance(style, str) or style not in VALID_STRAIGHT_STYLES
+                not isinstance(style, str) or style not in VALID_SEGMENT_STYLES
             ):
-                raise ValueError("不支持的直线样式")
+                raise ValueError("不支持的路段样式")
 
     with _index_lock:
         data = load_index(source_dir)
@@ -274,7 +276,7 @@ def update_journey_route_preferences(
             next_plans = {} if reset_segments else dict(current.get("segment_plans") or {})
             next_styles = (
                 {}
-                if (reset_segments and next_default != "straight")
+                if (reset_segments and next_default not in ("straight", "transit"))
                 else dict(current.get("segment_styles") or {})
             )
             next_notes = dict(current.get("segment_notes") or {})
@@ -301,7 +303,7 @@ def update_journey_route_preferences(
                 else:
                     next_notes.pop(seg_key, None)
             for seg_key, style in (style_updates or {}).items():
-                if style in VALID_STRAIGHT_STYLES:
+                if style in VALID_SEGMENT_STYLES and style != "auto":
                     next_styles[seg_key] = style
                 else:
                     next_styles.pop(seg_key, None)
@@ -684,6 +686,19 @@ def _normalise_route_preferences(raw: object) -> dict:
             if seg_mode == default_mode:
                 continue
             clean_segments[seg_key] = seg_mode
+    raw_styles = raw.get("segment_styles")
+    clean_styles: dict[str, str] = {}
+    if isinstance(raw_styles, dict):
+        for key, style in raw_styles.items():
+            if len(clean_styles) >= MAX_ROUTE_SEGMENT_OVERRIDES:
+                break
+            if not _is_valid_segment_key(key) or not isinstance(style, str):
+                continue
+            eff_mode = clean_segments.get(key, default_mode)
+            if eff_mode == "straight" and style in VALID_STRAIGHT_STYLES:
+                clean_styles[key] = style
+            elif eff_mode == "transit" and style == "bus_road":
+                clean_styles[key] = style
     clean_waypoints: dict[str, list[list[float]]] = {}
     raw_waypoints = raw.get("segment_waypoints")
     if isinstance(raw_waypoints, dict):
@@ -693,7 +708,9 @@ def _normalise_route_preferences(raw: object) -> dict:
             if not _is_valid_segment_key(seg_key) or not isinstance(raw_list, list):
                 continue
             effective_mode = clean_segments.get(seg_key, default_mode)
-            if effective_mode in ("straight", "transit"):
+            if effective_mode == "straight" or (
+                effective_mode == "transit" and clean_styles.get(seg_key) != "bus_road"
+            ):
                 continue
             clean_list: list[list[float]] = []
             for item in raw_list[:MAX_SEGMENT_WAYPOINTS]:
@@ -713,22 +730,14 @@ def _normalise_route_preferences(raw: object) -> dict:
                 break
             if not _is_valid_segment_key(key) or clean_segments.get(key, default_mode) != "transit":
                 continue
+            if clean_styles.get(key) == "bus_road":
+                continue
             if type(index) is int and 0 < index < MAX_TRANSIT_PLANS:
                 clean_plans[key] = index
         if clean_plans:
             result["segment_plans"] = clean_plans
-    raw_styles = raw.get("segment_styles")
-    if isinstance(raw_styles, dict):
-        clean_styles = {}
-        for key, style in raw_styles.items():
-            if len(clean_styles) >= MAX_ROUTE_SEGMENT_OVERRIDES:
-                break
-            if not _is_valid_segment_key(key) or clean_segments.get(key, default_mode) != "straight":
-                continue
-            if isinstance(style, str) and style in VALID_STRAIGHT_STYLES:
-                clean_styles[key] = style
-        if clean_styles:
-            result["segment_styles"] = clean_styles
+    if clean_styles:
+        result["segment_styles"] = clean_styles
     raw_notes = raw.get("segment_notes")
     if isinstance(raw_notes, dict):
         clean_notes = {}

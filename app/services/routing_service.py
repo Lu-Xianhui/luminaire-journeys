@@ -169,6 +169,7 @@ def route_segment(
     google_maps_api_key: str = "",
     google_routes_base_url: str = DEFAULT_GOOGLE_ROUTES_BASE_URL,
     plan_index: int = 0,
+    transit_style: str = "",
     cache_only: bool = False,
     segment_key: str = "",
 ) -> dict:
@@ -178,6 +179,19 @@ def route_segment(
     lat1, lng1 = _validate_coordinate(start_lat, start_lng)
     lat2, lng2 = _validate_coordinate(end_lat, end_lng)
     if mode == "transit":
+        if str(transit_style or "").strip().lower() == "bus_road":
+            return _route_bus_road_transit(
+                (lat1, lng1), (lat2, lng2),
+                waypoints=waypoints,
+                cache_dir=cache_dir,
+                amap_api_key=amap_api_key,
+                provider=provider,
+                osrm_walking_base_url=osrm_walking_base_url,
+                osrm_cycling_base_url=osrm_cycling_base_url,
+                osrm_driving_base_url=osrm_driving_base_url,
+                cache_only=cache_only,
+                segment_key=segment_key,
+            )
         return _route_transit(
             (lat1, lng1), (lat2, lng2), plan_index=_plan_index(plan_index),
             provider=provider, amap_api_key=amap_api_key, transitous_base_url=transitous_base_url,
@@ -321,6 +335,22 @@ def route_segment(
                 needs_fetch=False,
                 fallback_reason="此处景区步道在路网中未连通（规划路线绕行过远），已保持直线连线",
             )
+        if cached_status == "ok" and _is_collapsed_offroad_snap(
+            mode, straight_distance, cached_payload["distance_m"], cached_payload["points"]
+        ):
+            return _result_dict(
+                segment_key=segment_key,
+                mode=mode,
+                effective_mode="straight",
+                status="fallback",
+                provider="direct",
+                points=straight_points,
+                distance_m=straight_distance,
+                duration_s=None,
+                cached=True,
+                needs_fetch=False,
+                fallback_reason="此处林间步道未收录在路网中，已直接连线（可点「调整走法」手点路径）",
+            )
         return _result_dict(
             segment_key=segment_key,
             mode=mode,
@@ -421,8 +451,37 @@ def route_segment(
                     needs_fetch=False,
                     fallback_reason=reason,
                 )
+            anchored = _anchor_endpoints(routed["points"], (lat1, lng1), (lat2, lng2))
+            if _is_collapsed_offroad_snap(mode, straight_distance, route_dist, anchored):
+                reason = "此处林间步道未收录在路网中，已直接连线（可点「调整走法」手点路径）"
+                payload = {
+                    "provider": "direct",
+                    "mode": mode,
+                    "effective_mode": "straight",
+                    "status": "fallback",
+                    "fallback_reason": reason,
+                    "points": straight_points,
+                    "distance_m": straight_distance,
+                    "duration_s": None,
+                    "cached_at": time.time(),
+                }
+                if cache_dir is not None:
+                    _write_cache(cache_dir, cache_key, payload)
+                return _result_dict(
+                    segment_key=segment_key,
+                    mode=mode,
+                    effective_mode="straight",
+                    status="fallback",
+                    provider="direct",
+                    points=straight_points,
+                    distance_m=straight_distance,
+                    duration_s=None,
+                    cached=False,
+                    needs_fetch=False,
+                    fallback_reason=reason,
+                )
             simplified = _simplify_polyline(
-                _anchor_endpoints(routed["points"], (lat1, lng1), (lat2, lng2)),
+                anchored,
                 tolerance=0.00003,
                 max_points=MAX_SIMPLIFIED_POINTS,
             )
@@ -599,7 +658,9 @@ def _route_segment_with_waypoints(
             duration_s=None,
             cached=False,
             needs_fetch=False,
-            fallback_reason=first_reason or "途经路段暂无可用路线，已暂按途经点直连",
+            fallback_reason="已按你标记的途经点顺次连线（此林间步道暂未收录在路网中）"
+            if ("林间步道" in first_reason or "未连通" in first_reason)
+            else (first_reason or "途经路段暂无可用路线，已暂按途经点直连"),
         )
 
     stitched: list[list[float]] = []
@@ -673,7 +734,11 @@ def resolve_route_segments(
         lat1, lng1 = _validate_coordinate(item.get("start_lat"), item.get("start_lng"))
         lat2, lng2 = _validate_coordinate(item.get("end_lat"), item.get("end_lng"))
         plan_index = _plan_index(item.get("plan_index", 0)) if mode == "transit" else 0
-        waypoints = () if mode == "transit" else tuple(_validate_waypoints(item.get("waypoints")))
+        transit_style = str(item.get("transit_style") or "").strip().lower() if mode == "transit" else ""
+        if transit_style not in ("", "auto", "bus_road"):
+            raise ValueError("不支持的公交路线样式")
+        allow_waypoints = mode != "transit" or transit_style == "bus_road"
+        waypoints = tuple(_validate_waypoints(item.get("waypoints"))) if allow_waypoints else ()
 
         # 先尝试零网络开销解析（直线、短距、超距、或已命中磁盘缓存）
         local_result = route_segment(
@@ -693,6 +758,7 @@ def resolve_route_segments(
             google_maps_api_key=google_maps_api_key,
             google_routes_base_url=google_routes_base_url,
             plan_index=plan_index,
+            transit_style=transit_style,
             cache_only=True,
             segment_key=seg_key,
         )
@@ -701,13 +767,13 @@ def resolve_route_segments(
             continue
 
         wp_sig = tuple((round(lat, 5), round(lng, 5)) for lat, lng in waypoints)
-        signature = (mode, round(lat1, 5), round(lng1, 5), round(lat2, 5), round(lng2, 5), wp_sig)
+        signature = (mode, transit_style, round(lat1, 5), round(lng1, 5), round(lat2, 5), round(lng2, 5), wp_sig)
         pending_by_signature.setdefault(signature, []).append((index, seg_key, plan_index))
-        pending_specs.setdefault(signature, (lat1, lng1, lat2, lng2, mode, waypoints))
+        pending_specs.setdefault(signature, (lat1, lng1, lat2, lng2, mode, transit_style, waypoints))
 
     if pending_specs:
         def _fetch_one(signature: tuple) -> tuple[tuple, dict]:
-            lat1, lng1, lat2, lng2, mode, waypoints = pending_specs[signature]
+            lat1, lng1, lat2, lng2, mode, transit_style, waypoints = pending_specs[signature]
             resolved = route_segment(
                 lat1,
                 lng1,
@@ -724,6 +790,7 @@ def resolve_route_segments(
                 transitous_base_url=transitous_base_url,
                 google_maps_api_key=google_maps_api_key,
                 google_routes_base_url=google_routes_base_url,
+                transit_style=transit_style,
                 cache_only=False,
             )
             return signature, resolved
@@ -764,6 +831,71 @@ def _select_plan(result: dict, requested: int) -> dict:
         "points": plan["points"],
         "distance_m": plan["distance_m"],
         "duration_s": plan["duration_s"],
+    }
+
+
+def _route_bus_road_transit(
+    start: tuple[float, float],
+    end: tuple[float, float],
+    *,
+    waypoints: Iterable[Iterable[float]] | None,
+    cache_dir: Path | None,
+    amap_api_key: str,
+    provider: str,
+    osrm_walking_base_url: str,
+    osrm_cycling_base_url: str,
+    osrm_driving_base_url: str,
+    cache_only: bool,
+    segment_key: str,
+) -> dict:
+    """无在线公交班次数据时，沿真实公路路网绘制绿色公交车线路（支持隐藏途经点）。"""
+    road_provider = "auto" if str(provider or "").strip().lower() in ("transitous", "google") else provider
+    road = route_segment(
+        start[0], start[1], end[0], end[1], "driving",
+        waypoints=waypoints,
+        cache_dir=cache_dir,
+        amap_api_key=amap_api_key,
+        provider=road_provider,
+        osrm_walking_base_url=osrm_walking_base_url,
+        osrm_cycling_base_url=osrm_cycling_base_url,
+        osrm_driving_base_url=osrm_driving_base_url,
+        cache_only=cache_only,
+        segment_key=segment_key,
+    )
+    if road["status"] != "ok":
+        return {**road, "mode": "transit"}
+    pts = road["points"]
+    bus_leg = {
+        "kind": "bus",
+        "line": "公路公交",
+        "from_stop": "",
+        "to_stop": "",
+        "from_coord": pts[0],
+        "to_coord": pts[-1],
+        "via_stops": [],
+        "points": pts,
+        "distance_m": road["distance_m"],
+        "duration_s": road["duration_s"],
+    }
+    plan = {
+        "index": 0,
+        "summary": "按公路贴合（公交车）",
+        "lines": ["公路公交"],
+        "primary_kind": "bus",
+        "distance_m": road["distance_m"],
+        "duration_s": road["duration_s"],
+        "walking_distance_m": 0.0,
+        "transfers": 0,
+        "points": pts,
+        "sub_legs": [bus_leg],
+    }
+    return {
+        **road,
+        "mode": "transit",
+        "effective_mode": "transit",
+        "provider": "bus_road",
+        "selected_plan": 0,
+        "plans": [plan],
     }
 
 
@@ -1233,6 +1365,27 @@ def _is_implausible_detour(mode: str, straight_distance: float, route_distance: 
     if mode not in {"walking", "cycling"}:
         return False
     return straight_distance < 2000.0 and route_distance > max(5000.0, straight_distance * 20.0)
+
+
+def _is_collapsed_offroad_snap(
+    mode: str,
+    straight_distance: float,
+    route_distance: float,
+    anchored_points: list[list[float]] | None = None,
+) -> bool:
+    """识别林间步道/隧道缺失时照片被吸附到远处路网导致的缩水短线或折返大三角。"""
+    if mode not in {"walking", "cycling", "driving"}:
+        return False
+    if (straight_distance >= 30.0 and route_distance <= 5.0) or (
+        straight_distance >= 45.0 and route_distance < straight_distance * 0.45
+    ):
+        return True
+    if anchored_points and len(anchored_points) >= 2 and straight_distance < 2000.0:
+        poly_len = _polyline_length_meters(anchored_points)
+        snap_extra = poly_len - max(route_distance, 0.0)
+        if snap_extra > max(80.0, straight_distance * 0.9) and snap_extra > max(80.0, route_distance * 0.8):
+            return True
+    return False
 
 
 def _read_cache(cache_dir: Path, cache_key: str) -> dict | None:
