@@ -2681,6 +2681,64 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       }
       return segments;
     }
+    function isSnapTargetRoad(seg) {
+      if (isRoutedRoadSegment(seg)) return true;
+      return Boolean(
+        seg && seg.requestedMode === "transit" && seg.transitStyle === "bus_road"
+        && seg.result && seg.result.status === "ok"
+        && Array.isArray(seg.coords) && seg.coords.length >= 2
+      );
+    }
+    function computeSnappedMarkerPositions(route, segments, maxSnapMeters) {
+      const limit = Number.isFinite(maxSnapMeters) ? maxSnapMeters : 30.0;
+      const snapped = new Map();
+      if (!Array.isArray(route) || !route.length || !Array.isArray(segments) || !segments.length) return snapped;
+      const candidatesByVertex = route.map(function() { return []; });
+      function pushCandidate(vertexIdx, seg) {
+        if (vertexIdx < 0 || vertexIdx >= candidatesByVertex.length || !seg) return;
+        const list = candidatesByVertex[vertexIdx];
+        if (list.indexOf(seg) === -1) list.push(seg);
+      }
+      for (let i = 0; i < segments.length; i += 1) {
+        if (isSnapTargetRoad(segments[i])) {
+          pushCandidate(i, segments[i]);
+          pushCandidate(i + 1, segments[i]);
+        }
+      }
+      let idx = 0;
+      while (idx < segments.length) {
+        if (!isSmoothableMicroHop(segments[idx])) {
+          idx += 1;
+          continue;
+        }
+        const runStart = idx;
+        while (idx < segments.length && isSmoothableMicroHop(segments[idx])) idx += 1;
+        const runEnd = idx - 1;
+        const prevSeg = runStart > 0 && isSnapTargetRoad(segments[runStart - 1]) ? segments[runStart - 1] : null;
+        const nextSeg = runEnd + 1 < segments.length && isSnapTargetRoad(segments[runEnd + 1]) ? segments[runEnd + 1] : null;
+        if (prevSeg || nextSeg) {
+          for (let v = runStart; v <= runEnd + 1; v += 1) {
+            if (prevSeg) pushCandidate(v, prevSeg);
+            if (nextSeg) pushCandidate(v, nextSeg);
+          }
+        }
+      }
+      for (let v = 0; v < route.length; v += 1) {
+        const point = route[v];
+        if (!point || point.kind === "manual" || !Number.isFinite(point.lat) || !Number.isFinite(point.lng)) continue;
+        const cands = candidatesByVertex[v];
+        if (!cands.length) continue;
+        let best = null;
+        for (let c = 0; c < cands.length; c += 1) {
+          const proj = pointToPolylineProjection([point.lat, point.lng], cands[c].coords);
+          if (proj && (!best || proj.distM < best.distM)) best = proj;
+        }
+        if (best && best.distM <= limit && best.distM >= 0.5) {
+          snapped.set(point.id, [Number(best.point[0].toFixed(6)), Number(best.point[1].toFixed(6))]);
+        }
+      }
+      return snapped;
+    }
     /* ROUTE_HELPERS_END */
     const mapNetworkState = document.getElementById("map-network-state");
     function setMapNetworkState(kind, message) {
@@ -3446,6 +3504,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }, 8000);
 
     const markerById = new Map();
+    let snappedMarkerCoords = new Map();
     const markers = L.markerClusterGroup({
       maxClusterRadius: clusterRadiusForZoom,
       showCoverageOnHover: true,
@@ -3687,6 +3746,36 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         }
       }
     }
+    function markerDisplayPosition(point) {
+      if (point && point.kind !== "manual") {
+        const snapped = snappedMarkerCoords.get(point.id);
+        if (snapped) return snapped;
+      }
+      return [point.lat, point.lng];
+    }
+    function syncSnappedMarkerPositions(segments) {
+      const route = routePoints();
+      const nextSnapped = config.routingEnabled
+        ? computeSnappedMarkerPositions(route, segments, 30.0)
+        : new Map();
+      const changed = [];
+      points.forEach(function(point) {
+        if (!isLocated(point) || point.kind === "manual") return;
+        const marker = markerById.get(point.id);
+        if (!marker) return;
+        const target = nextSnapped.get(point.id) || [point.lat, point.lng];
+        const cur = marker.getLatLng();
+        if (Math.abs(cur.lat - target[0]) > 1e-6 || Math.abs(cur.lng - target[1]) > 1e-6) {
+          changed.push({ marker: marker, target: target });
+        }
+      });
+      snappedMarkerCoords = nextSnapped;
+      if (!changed.length) return;
+      const layersToMove = changed.map(function(item) { return item.marker; });
+      markers.removeLayers(layersToMove);
+      changed.forEach(function(item) { item.marker.setLatLng(item.target); });
+      markers.addLayers(layersToMove);
+    }
     function renderMarkers() {
       markers.clearLayers();
       manualMarkers.clearLayers();
@@ -3695,7 +3784,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       points.forEach(function(point, index) {
         if (!isLocated(point)) return;
         const label = markerLabel(point);
-        const marker = L.marker([point.lat, point.lng], {
+        const marker = L.marker(markerDisplayPosition(point), {
           icon: markerIcon(point, index + 1), title: label, alt: label, keyboard: true
         });
         marker._pointIndex = index + 1;
@@ -4716,6 +4805,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       highlightLayer.clearLayers();
       arrowLayer.clearLayers();
       const segments = buildSegments();
+      syncSnappedMarkerPositions(segments);
       if (!segments.length) {
         document.body.classList.remove("has-active-route");
         routeToolbarEl.hidden = true;
@@ -5134,8 +5224,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const marker = markerById.get(point.id);
       openExisting(point);
       if (marker) {
-        if (point.kind === "manual") map.flyTo([point.lat, point.lng], Math.max(map.getZoom(), 14), { duration: .58 });
-        else markers.zoomToShowLayer(marker, function() { map.panTo([point.lat, point.lng], { animate: true, duration: .32 }); });
+        const displayPos = marker.getLatLng ? marker.getLatLng() : [point.lat, point.lng];
+        if (point.kind === "manual") map.flyTo(displayPos, Math.max(map.getZoom(), 14), { duration: .58 });
+        else markers.zoomToShowLayer(marker, function() { map.panTo(displayPos, { animate: true, duration: .32 }); });
       }
     }
     let draftMarker = null;

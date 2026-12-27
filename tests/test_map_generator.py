@@ -340,5 +340,7 @@ def test_map_exposes_route_controls_only_when_routing_api_is_configured():
     assert 'id="segment-transit-road-bar"' in editable
     assert 'id="segment-transit-road-btn"' in editable
     assert '按公路贴合（公交车）' in editable
+    assert 'function smoothRoadCorridorSegments(' in editable
+    assert 'function computeSnappedMarkerPositions(' in editable
 
     assert '"routingEnabled":false' in readonly

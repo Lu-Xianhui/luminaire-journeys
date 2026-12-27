@@ -78,6 +78,7 @@ function loadRouteHelpers() {
       slicePolylineByProgress,
       sliceDisplayLegsByProgress,
       smoothRoadCorridorSegments,
+      computeSnappedMarkerPositions,
     };
   `;
   return new Function(snippet)();
@@ -544,4 +545,32 @@ test('smoothRoadCorridorSegments trims GPS-drift road overshoots and hides stati
     { lat: segments[2].coords.at(-1)[0], lng: segments[2].coords.at(-1)[1] },
     { lat: segments[4].coords[0][0], lng: segments[4].coords[0][1] },
   ) < 0.5, '#646 end should meet #652 start seamlessly on the road');
+
+  // 展示层弱磁吸上路：漂移 <= 30m 的沿路照片（如 654 偏 19m、4张偏 12m）应轻吸到对应道路投影点，
+  // 原始 EXIF 对象不变；超过 30m 的点、手记点、以及切回直线的路段都不应被吸附
+  const routePts = [
+    { id: 'p642', lat: 34.832206, lng: 138.932861, kind: 'photo' },
+    { id: 'p643', lat: 34.829631, lng: 138.937089, kind: 'photo' }, // 距旧道约 19m
+    { id: 'p646', lat: 34.829675, lng: 138.936753, kind: 'photo' }, // 距旧道约 4m
+    { id: 'p647', lat: 34.829342, lng: 138.936967, kind: 'photo' }, // 距旧道约 12m
+    { id: 'p652', lat: 34.829433, lng: 138.936967, kind: 'photo' },
+    { id: 'p653', lat: 34.825711, lng: 138.938264, kind: 'photo' },
+  ];
+  const snapped = helpers.computeSnappedMarkerPositions(routePts, segments, 30.0);
+  assert.ok(snapped.has('p643'), '19m off-road photo should magnetically snap onto road display');
+  assert.ok(snapped.has('p647'), '12m off-road photo should magnetically snap onto road display');
+  assert.equal(routePts[1].lat, 34.829631, 'raw EXIF latitude must never be mutated');
+  const dist643 = helpers.haversineMeters(
+    { lat: routePts[1].lat, lng: routePts[1].lng },
+    { lat: snapped.get('p643')[0], lng: snapped.get('p643')[1] },
+  );
+  assert.ok(dist643 > 10 && dist643 <= 30, 'snapped offset should match actual ~19m road projection');
+
+  // 切回直线后不再吸附，图钉自然复原回原始 EXIF 位置
+  const straightOnly = segments.map((s) => ({
+    ...s,
+    requestedMode: 'straight',
+    result: { status: 'straight', effective_mode: 'straight', distance_m: 100 },
+  }));
+  assert.equal(helpers.computeSnappedMarkerPositions(routePts, straightOnly, 30.0).size, 0);
 });
