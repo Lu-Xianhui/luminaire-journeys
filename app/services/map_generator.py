@@ -144,6 +144,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       --route-walk: #cc4048;
       --route-cycle: #c6860c;
       --route-transit: #146c56;
+      --route-rail: #2f343b;
       --route-drive: #2660b8;
       --route-flight: #4a627d;
       --route-ferry: #2b7a8c;
@@ -834,7 +835,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       background: linear-gradient(90deg, var(--swatch-ink) 0 6px, transparent 6px 8.2px, var(--swatch-ink) 8.2px 10.6px, transparent 10.6px 12.8px, var(--swatch-ink) 12.8px 17px);
     }
     .route-swatch.is-transit {
-      --swatch-ink: var(--route-transit);
+      --swatch-ink: var(--route-rail);
       height: 5px;
       border: 1px solid var(--swatch-ink);
       border-radius: 1px;
@@ -876,8 +877,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     .route-btn[data-route-mode="transit"][aria-pressed="true"],
     .route-btn[data-segment-mode="transit"][aria-pressed="true"] {
-      background: var(--route-transit);
-      box-shadow: 0 2px 6px rgba(20, 108, 86, .22), inset 0 1px rgba(255, 255, 255, .25);
+      background: var(--route-rail);
+      box-shadow: 0 2px 7px rgba(24, 28, 33, .28), inset 0 1px rgba(255, 255, 255, .24);
     }
     .route-btn[data-route-mode="driving"][aria-pressed="true"],
     .route-btn[data-segment-mode="driving"][aria-pressed="true"] {
@@ -2218,8 +2219,13 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         { t: 1.00, rgb: [22, 74, 150] }
       ]
     };
-    function routeSegmentColor(mode, t) {
-      const stops = ROUTE_MODE_RAMPS[mode] || ROUTE_MODE_RAMPS.straight;
+    // 铁路/地铁/缆索铁道采用传统印刷铁道图的炭墨黑白交替枕木色阶（早段铁灰 → 晚段深炭墨）
+    const RAIL_TIME_RAMPS = [
+      { t: 0.00, rgb: [78, 84, 92] },
+      { t: 0.50, rgb: [48, 53, 60] },
+      { t: 1.00, rgb: [24, 28, 33] }
+    ];
+    function sampleColorRamp(stops, t) {
       const clamped = Math.max(0, Math.min(1, Number.isFinite(t) ? t : 0.5));
       for (let i = 0; i < stops.length - 1; i += 1) {
         const left = stops[i], right = stops[i + 1];
@@ -2234,6 +2240,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         }
       }
       return rgbToHex(stops[stops.length - 1].rgb);
+    }
+    function routeSegmentColor(mode, t) {
+      return sampleColorRamp(ROUTE_MODE_RAMPS[mode] || ROUTE_MODE_RAMPS.straight, t);
+    }
+    function railSegmentColor(t) {
+      return sampleColorRamp(RAIL_TIME_RAMPS, t);
     }
     function brightenHex(hex, ratio) {
       const clean = String(hex || "").replace("#", "");
@@ -3911,6 +3923,28 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           seg.routeColor = routeSegmentColor(bucketMode, t);
         });
       });
+      // 为铁路/地铁/电车段单独按先后顺序分配炭墨铁道色阶，与松绿双车道公交车清晰分层
+      const railSegments = [];
+      segments.forEach(function(seg) {
+        seg.isRailTransit = false;
+        seg.railColor = null;
+        if (seg.requestedMode !== "transit" || seg.transitStyle === "bus_road") return;
+        const res = seg.result;
+        if (!res || res.effective_mode !== "transit" || !Array.isArray(res.plans)) return;
+        const plan = res.plans[res.selected_plan || 0] || res.plans[0];
+        const subLegs = plan && Array.isArray(plan.sub_legs) ? plan.sub_legs : [];
+        const hasRail = subLegs.some(function(leg) {
+          return leg && (leg.kind === "rail" || leg.kind === "subway" || leg.kind === "tram");
+        });
+        if (hasRail) {
+          seg.isRailTransit = true;
+          railSegments.push(seg);
+        }
+      });
+      railSegments.forEach(function(seg, rank) {
+        const t = railSegments.length > 1 ? rank / (railSegments.length - 1) : 0.45;
+        seg.railColor = railSegmentColor(t);
+      });
       smoothRoadCorridorSegments(segments);
       segments.forEach(function(seg) { seg.displayCoords = seg.coords; });
       const displayIndices = [];
@@ -3985,12 +4019,15 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       return marker;
     }
     function drawTransitLines(seg, group, options, tone, active) {
+      const baseRailTone = seg.railColor || railSegmentColor(seg.chronologyT);
+      const railInk = active ? brightenHex(baseRailTone, .14) : baseRailTone;
       for (const { leg, coords } of seg.displayLegs) {
         const walk = leg.kind === "walk";
         const ferry = leg.kind === "ferry";
         const rail = ["subway", "rail", "tram"].includes(leg.kind);
         if (walk) {
-          const ink = brightenHex(tone, .24);
+          const walkBase = seg.isRailTransit ? railInk : tone;
+          const ink = brightenHex(walkBase, .24);
           const weight = 3.6 + (active ? .6 : 0);
           L.polyline(coords, Object.assign({}, options, {
             color: active ? "#ffffff" : "#fffdf7", weight: weight + 2.0, opacity: active ? .94 : .86, dashArray: "6 8"
@@ -4008,21 +4045,22 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             color: waterInk, weight: weight, opacity: .96, dashArray: "8 7"
           })).addTo(group);
         } else if (rail) {
-          const weight = 5.4 + (active ? .8 : 0);
+          // 经典黑白铁道枕木线：柔影 + 暖白外描边 + 炭墨黑轨底 + 纯白交替轨格
+          const weight = 5.6 + (active ? .8 : 0);
           L.polyline(coords, Object.assign({}, options, {
-            color: "#12241e", weight: weight + 5.2, opacity: active ? .26 : .20
+            color: "#141619", weight: weight + 5.2, opacity: active ? .28 : .22
           })).addTo(group);
           L.polyline(coords, Object.assign({}, options, {
             color: active ? "#ffffff" : "#fffdf7", weight: weight + 3.0, opacity: 1
           })).addTo(group);
           L.polyline(coords, Object.assign({}, options, {
-            color: tone, weight: weight, opacity: .99
+            color: railInk, weight: weight, opacity: .99
           })).addTo(group);
           L.polyline(coords, Object.assign({}, options, {
-            color: "#ffffff", weight: active ? 2.1 : 1.7, lineCap: "butt", dashArray: "6 5", opacity: .96
+            color: "#ffffff", weight: active ? 2.8 : 2.4, lineCap: "butt", dashArray: "6.5 5.5", opacity: .98
           })).addTo(group);
         } else {
-          // 公交/巴士：采用与驾车完全对称的双车道公路实线（松绿底 + 细连续白中线），一眼区分于轨交枕木与蓝色驾车
+          // 公交/巴士：采用与驾车完全对称的双车道公路实线（松绿底 + 细连续白中线），一眼区分于黑白铁道与蓝色驾车
           const weight = 5.0 + (active ? .8 : 0);
           L.polyline(coords, Object.assign({}, options, {
             color: "#13241e", weight: weight + 6.4, opacity: active ? .28 : .24
@@ -4041,8 +4079,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     function drawTransitStops(seg, segments, animateStops) {
       const stops = [];
+      const railTone = seg.railColor || railSegmentColor(seg.chronologyT);
       for (const { leg, coords } of seg.displayLegs) {
         if (leg.kind === "walk") continue;
+        const isRail = ["subway", "rail", "tram"].includes(leg.kind);
+        const legTone = isRail ? railTone : (leg.kind === "ferry" ? "#2b7a8c" : seg.routeColor);
         const endpoints = [
           [coords[0], leg.from_stop, "上车"],
           [coords[coords.length - 1], leg.to_stop, "下车"]
@@ -4053,8 +4094,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           const pixel = map.latLngToLayerPoint(coord);
           if (previous && previous.name === name && pixel.distanceTo(previous.pixel) < 10) {
             previous.labels.push(label);
+            if (isRail) previous.tone = railTone;
           } else {
-            stops.push({ coord: coord, name: name, pixel: pixel, labels: [label] });
+            stops.push({ coord: coord, name: name, pixel: pixel, labels: [label], tone: legTone });
           }
         }
       }
@@ -4067,10 +4109,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           icon: L.divIcon({ className: shouldPop ? "transit-stop is-entering" : "transit-stop", iconSize: [16, 16], iconAnchor: [8, 8] })
         }).addTo(transitStopLayer);
         marker.segmentKey = seg.key;
-        marker.routeTone = seg.routeColor;
+        marker.routeTone = stop.tone || seg.routeColor;
         const el = marker.getElement();
         if (el) {
           el.setAttribute("aria-label", tip.textContent);
+          el.style.setProperty("--stop-ink", marker.routeTone);
           if (shouldPop) el.style.setProperty("--stop-delay", Math.min(stopIndex * 28, 168) + "ms");
         }
         marker.bindTooltip(tip, { direction: "auto", opacity: 1, className: "transit-stop-tip" });
@@ -4912,7 +4955,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         if (seg.hiddenJitter) continue;
         const arrowSpec = polylineMidpointAndBearing(seg.displayCoords || seg.coords);
         const angle = arrowSpec.bearing.toFixed(2) + "deg";
-        const arrowTone = seg.routeColor || "var(--vermilion)";
+        const arrowTone = (seg.isRailTransit ? seg.railColor : seg.routeColor) || "var(--vermilion)";
         L.marker(arrowSpec.midpoint, { pane: "routeArrowPane", interactive: false, keyboard: false, icon: L.divIcon({ html: '<span class="route-arrow" style="--bearing:' + angle + ';--arrow-color:' + arrowTone + '"></span>', className: "direction-arrow", iconSize: [12, 14], iconAnchor: [6, 7] }) }).addTo(arrowLayer);
       }
       syncArrowVisibility();

@@ -73,6 +73,7 @@ function loadRouteHelpers() {
       chunkArray,
       summarizeRouteSegments,
       routeSegmentColor,
+      railSegmentColor,
       brightenHex,
       computeParallelDisplayCoords,
       slicePolylineByProgress,
@@ -292,6 +293,16 @@ test('routeSegmentColor provides distinct chronological light-to-deep progressio
   // 不同交通方式的色系起点不应撞色
   assert.notEqual(helpers.routeSegmentColor('walking', 0.5), helpers.routeSegmentColor('cycling', 0.5));
   assert.notEqual(helpers.routeSegmentColor('cycling', 0.5), helpers.routeSegmentColor('driving', 0.5));
+
+  // 经典炭墨黑白铁道色阶应从浅铁灰平滑加深至深炭黑，且明显区别于松绿公交车与朱红步行
+  const r0 = helpers.railSegmentColor(0);
+  const r5 = helpers.railSegmentColor(0.5);
+  const r1 = helpers.railSegmentColor(1);
+  assert.equal(r0, '#4e545c');
+  assert.equal(r5, '#30353c');
+  assert.equal(r1, '#181c21');
+  assert.notEqual(r5, helpers.routeSegmentColor('transit', 0.5));
+  assert.notEqual(r5, helpers.routeSegmentColor('walking', 0.5));
 });
 
 test('transit preferences omit default and stale choices, while retaining road waypoints', () => {
