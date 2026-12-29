@@ -15,7 +15,7 @@
       <select class="lang-select" data-lang-select aria-label="{{ t('nav.language_aria') }}">
         {% for item in supported_locales %}<option value="{{ item.code }}" {{ 'selected' if item.code == current_locale else '' }}>{{ item.label }}</option>{% endfor %}
       </select>
-      <span class="lang-switcher-caret" aria-hidden="true">▾</span>
+      <svg class="lang-switcher-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5L5 4.75L8.5 1.5"/></svg>
     </div>
   </header>
   <section class="sb-photo-rail" id="photos-panel" aria-label="{{ t('scrapbook.ribbon.panel_aria') }}">

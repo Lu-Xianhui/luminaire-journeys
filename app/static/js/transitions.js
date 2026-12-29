@@ -37,7 +37,9 @@
     if (!toggle || !navigation) return;
     navigation.classList.toggle('open', open);
     toggle.setAttribute('aria-expanded', String(open));
-    toggle.setAttribute('aria-label', open ? '收起导航' : '展开导航');
+    const labelKey = open ? 'nav.collapse_aria' : 'nav.toggle_aria';
+    const fallback = open ? '收起导航' : '展开导航';
+    toggle.setAttribute('aria-label', window.t ? window.t(labelKey) : fallback);
     if (!open && returnFocus) toggle.focus();
   };
 

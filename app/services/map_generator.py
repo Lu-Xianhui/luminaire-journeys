@@ -1019,6 +1019,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       font-size: 11.5px;
       line-height: 1.5;
       letter-spacing: .02em;
+      word-break: keep-all;
+      overflow-wrap: break-word;
     }
     .route-summary.is-busy { color: var(--pine); }
     .route-summary.is-warn { color: var(--vermilion); }
@@ -1824,9 +1826,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const MAP_HTML_LANG = __HTML_LANG_JSON__;
     function mt(key, params) {
       let text = Object.prototype.hasOwnProperty.call(MAP_I18N, key) ? MAP_I18N[key] : key;
-      if (params) {
-        Object.keys(params).forEach(function(name) {
-          text = text.split("{" + name + "}").join(String(params[name]));
+      if (params && typeof text === "string") {
+        text = text.replace(/\{([A-Za-z0-9_]+)\}/g, function(match, name) {
+          return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match;
         });
       }
       return text;

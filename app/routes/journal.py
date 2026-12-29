@@ -203,13 +203,16 @@ def journey_map_view(journey_id: str):
     if not journey:
         return render_template("journal/map_missing.html"), 404
     region_illustration = select_journey_illustration(journey).as_dict()
+    doc_params = {"journey_id": journey_id, "source": str(source)}
+    if request.args.get("lang"):
+        doc_params["lang"] = get_locale()
     return render_template(
         "journal/map_view.html",
         legacy_map=False,
         journey=journey,
         region_illustration=region_illustration,
         source_root=str(source),
-        map_document_url=url_for("journal.journey_map_document", journey_id=journey_id, source=str(source)),
+        map_document_url=url_for("journal.journey_map_document", **doc_params),
     )
 
 
@@ -686,13 +689,41 @@ def api_journey_routes_resolve(journey_id: str):
 
     active_locale = get_locale()
     if active_locale != "zh":
-        for item in results:
-            if isinstance(item, dict) and item.get("fallback_reason"):
-                item["fallback_reason"] = _localize_route_fallback(
-                    str(item["fallback_reason"]),
-                    mode=str(item.get("mode") or ""),
+        bus_road_line = t("journal.map_route.provider_bus_road", locale=active_locale)
+        bus_road_summary = t("journal.map_route.transit_road_btn_enable", locale=active_locale)
+        for idx, item in enumerate(results):
+            if not isinstance(item, dict):
+                continue
+            patched = dict(item)
+            if patched.get("fallback_reason"):
+                patched["fallback_reason"] = _localize_route_fallback(
+                    str(patched["fallback_reason"]),
+                    mode=str(patched.get("mode") or ""),
                     locale=active_locale,
                 )
+            if isinstance(patched.get("plans"), list):
+                new_plans = []
+                for plan in patched["plans"]:
+                    if not isinstance(plan, dict):
+                        new_plans.append(plan)
+                        continue
+                    p_copy = dict(plan)
+                    if p_copy.get("summary") == "按公路贴合（公交车）":
+                        p_copy["summary"] = bus_road_summary
+                    if isinstance(p_copy.get("lines"), list):
+                        p_copy["lines"] = [
+                            bus_road_line if ln == "公路公交" else ln for ln in p_copy["lines"]
+                        ]
+                    if isinstance(p_copy.get("legs"), list):
+                        p_copy["legs"] = [
+                            {**leg, "line": bus_road_line}
+                            if isinstance(leg, dict) and leg.get("line") == "公路公交"
+                            else leg
+                            for leg in p_copy["legs"]
+                        ]
+                    new_plans.append(p_copy)
+                patched["plans"] = new_plans
+            results[idx] = patched
 
     response = jsonify({"ok": True, "results": results})
     response.headers["Cache-Control"] = "private, no-store"

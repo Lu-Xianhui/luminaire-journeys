@@ -139,3 +139,14 @@ def test_map_view_and_map_document_i18n_and_single_typography_link(client, app, 
     assert "80 km" in _localize_route_fallback("两地相距超过 80 公里，步行路线已保持直线", locale="ja")
     assert "retry" in _localize_route_fallback("步行路线服务暂时不可用，已先保持直线，稍后可重试", locale="en").lower()
     assert "再試行" in _localize_route_fallback("公交服务暂时无法连接，已保留直线，稍后可重试。", locale="ja")
+
+    # Query-string ?lang=en on map view propagates to iframe src even when cookie is zh
+    assert client.post("/api/language", json={"lang": "zh"}).status_code == 200
+    qs_map = client.get(f"/journal/journey/{jid}/map?{query}&lang=en").get_data(as_text=True)
+    assert "Back to Journeys" in qs_map
+    assert "lang=en" in qs_map
+
+    # Bare :lang(ja) must not override global vintage typography on <html lang="ja">
+    typo_css = client.get("/static/css/typography.css").get_data(as_text=True)
+    assert ".classic-quote-text:lang(ja)" in typo_css
+    assert "\n:lang(ja)" not in typo_css

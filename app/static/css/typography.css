@@ -122,5 +122,5 @@
   --font-script: "Pinyon Script", "Monotype Corsiva", cursive;
 }
 body { font-synthesis: none; }
-:lang(ja) { font-family: "Klee One", "Yu Kyokasho", "Yu Mincho", serif; font-style: normal; }
+.classic-quote-text:lang(ja) { font-family: "Klee One", "Yu Kyokasho", "Yu Mincho", serif; font-style: normal; }
 .classic-quote-text:lang(zh-Hans) { font-family: "Ma Shan Zheng", "LXGW WenKai GB", serif; }

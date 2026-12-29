@@ -23,6 +23,7 @@
   "nav": {
     "home_aria": "雑遊旅記",
     "toggle_aria": "ナビゲーションを開く",
+    "collapse_aria": "ナビゲーションを閉じる",
     "scrapbook": "旅の手帳",
     "journeys": "旅の一覧",
     "upload": "写真追加",
@@ -39,6 +40,7 @@
   },
   "home": {
     "title": "雑遊旅記 · 旅路の光を収める",
+    "postcard_caption": "潮風がその一日をゆっくりと留めていた",
     "hero_intro": "写真は光を覚え、地図は道を覚えている。そしてあなたの書き添えたひと言が、旅にもう一度ぬくもりを宿します。",
     "open_journeys": "旅の一覧をひらく",
     "add_journey": "新たな旅を記す",

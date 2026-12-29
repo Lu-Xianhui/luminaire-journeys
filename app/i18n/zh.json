@@ -23,6 +23,7 @@
   "nav": {
     "home_aria": "杂游旅记首页",
     "toggle_aria": "展开导航",
+    "collapse_aria": "收起导航",
     "scrapbook": "旅行手账",
     "journeys": "旅程册",
     "upload": "收进照片",
@@ -39,6 +40,7 @@
   },
   "home": {
     "title": "杂游旅记 · 把路上的光收进来",
+    "postcard_caption": "海风把那一天留得很慢",
     "hero_intro": "照片记住光，地图记住路，而你写下的那一句，才让一段旅程重新有了温度。",
     "open_journeys": "翻开我的旅程册",
     "add_journey": "收进一段新旅程",

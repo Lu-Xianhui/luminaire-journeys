@@ -23,6 +23,7 @@
   "nav": {
     "home_aria": "Luminaire Journeys Home",
     "toggle_aria": "Toggle navigation",
+    "collapse_aria": "Close navigation",
     "scrapbook": "Scrapbook",
     "journeys": "Journeys",
     "upload": "Add Photos",
@@ -39,6 +40,7 @@
   },
   "home": {
     "title": "Luminaire Journeys · Keep the Light Along the Way",
+    "postcard_caption": "The sea breeze kept that afternoon unhurried",
     "hero_intro": "Photographs remember the light, maps remember the road—and the lines you write give a journey back its warmth.",
     "open_journeys": "Open My Journeys",
     "add_journey": "Start a New Journey",
