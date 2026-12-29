@@ -1,9 +1,7 @@
 """Select a decorative journey illustration from local GPS coordinates.
 
-The classifier is intentionally coarse: it maps a journey to an aesthetic
-geographic theme, rather than pretending to be an administrative reverse
-geocoder.  It performs no network requests, does not persist coordinates and
-only returns names of bundled static assets.
+The original broad themes provide the page palette and fallback. An offline
+atlas supplies subdivision names, silhouettes and more specific artwork.
 
 Photo coordinates take precedence over manually added map notes.  This keeps
 the illustration tied to the imported journey even after the user adds a note
@@ -16,6 +14,8 @@ from collections import Counter
 from dataclasses import dataclass
 from statistics import median
 from typing import Iterable, Mapping, Sequence
+
+from app.services.region_atlas import journey_plates
 
 
 @dataclass(frozen=True)
@@ -38,6 +38,7 @@ class JourneyIllustration:
     total_points: int
     representative_lat: float | None = None
     representative_lng: float | None = None
+    plates: tuple[dict, ...] = ()
 
     def as_dict(self) -> dict:
         """Return the small, template-friendly representation used by Flask."""
@@ -52,6 +53,7 @@ class JourneyIllustration:
             "total_points": self.total_points,
             "representative_lat": self.representative_lat,
             "representative_lng": self.representative_lng,
+            "plates": list(self.plates),
         }
 
 
@@ -225,6 +227,7 @@ def select_journey_illustration(journey_or_entries: Mapping | Iterable[Mapping])
         total_points=len(coordinates),
         representative_lat=round(lat_center, 4),
         representative_lng=round(lng_center, 4),
+        plates=tuple(journey_plates(coordinates, (lat_center, lng_center))),
     )
 
 

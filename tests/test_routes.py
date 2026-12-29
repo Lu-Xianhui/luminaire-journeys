@@ -363,3 +363,130 @@ def test_optional_ai_reports_missing_configuration(client):
 
 def test_recommendation_rejects_bad_coordinates(client):
     assert client.get("/recommend/api/nearby?lat=999&lng=1").status_code == 400
+
+
+def test_journey_route_preferences_and_resolve_use_server_coordinates(app, client, tmp_path: Path, monkeypatch):
+    from unittest.mock import MagicMock
+    from app.services.index_manager import add_journey
+
+    jid = add_journey(
+        tmp_path,
+        "京都步行日",
+        [
+            {"path": "a.jpg", "lat": 35.0116, "lng": 135.7681, "timestamp": "2026-10-01T09:00:00"},
+            {"path": "b.jpg", "lat": 34.9949, "lng": 135.7850, "timestamp": "2026-10-01T10:30:00"},
+            {"path": "c.jpg", "lat": None, "lng": None, "timestamp": "2026-10-01T11:00:00"},
+        ],
+    )
+    entries = get_journey(tmp_path, jid)["photos"]
+    a_id, b_id, c_id = entries[0]["id"], entries[1]["id"], entries[2]["id"]
+    seg_key = f"{a_id}-->{b_id}"
+
+    # 保存路线偏好并在地图文档中带出
+    pref_res = client.patch(
+        f"/journal/api/journey/{jid}/route-preferences",
+        json={"source": str(tmp_path), "default_mode": "straight", "segments": {seg_key: "walking"}},
+    )
+    assert pref_res.status_code == 200
+    assert pref_res.get_json()["route_preferences"] == {
+        "default_mode": "straight",
+        "segments": {seg_key: "walking"},
+    }
+
+    doc = client.get(
+        f"/journal/api/journey/{jid}/map-document",
+        query_string={"source": str(tmp_path)},
+    ).get_data(as_text=True)
+    assert '"routingEnabled":true' in doc
+    assert f'"{seg_key}":"walking"' in doc
+
+    # 规划接口仅读取服务端索引坐标，忽略外部伪造坐标并拒绝非法路段
+    seen = []
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        seen.append(url)
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.raise_for_status.return_value = None
+        resp.json.return_value = {
+            "code": "Ok",
+            "routes": [
+                {
+                    "distance": 2410.0,
+                    "duration": 1850.0,
+                    "geometry": {
+                        "type": "LineString",
+                        "coordinates": [[135.7681, 35.0116], [135.776, 35.004], [135.785, 34.9949]],
+                    },
+                }
+            ],
+        }
+        return resp
+
+    monkeypatch.setattr("app.services.routing_service.requests.get", fake_get)
+    resolved = client.post(
+        f"/journal/api/journey/{jid}/routes/resolve",
+        json={
+            "source": str(tmp_path),
+            "segments": [{"from_id": a_id, "to_id": b_id, "mode": "walking", "start_lat": 0.0, "start_lng": 0.0}],
+        },
+    )
+    assert resolved.status_code == 200
+    assert resolved.headers.get("Cache-Control") == "private, no-store"
+    payload = resolved.get_json()
+    assert payload["ok"] is True
+    assert payload["results"][0]["status"] == "ok"
+    assert payload["results"][0]["effective_mode"] == "walking"
+    assert payload["results"][0]["distance_m"] == 2410.0
+    assert "135.768100,35.011600;135.785000,34.994900" in seen[0]
+
+    # 骑行模式同样可通过接口规划与保存
+    bike_pref = client.patch(
+        f"/journal/api/journey/{jid}/route-preferences",
+        json={"source": str(tmp_path), "segments": {seg_key: "cycling"}},
+    )
+    assert bike_pref.status_code == 200
+    assert bike_pref.get_json()["route_preferences"]["segments"][seg_key] == "cycling"
+    bike_res = client.post(
+        f"/journal/api/journey/{jid}/routes/resolve",
+        json={"source": str(tmp_path), "segments": [{"from_id": a_id, "to_id": b_id, "mode": "cycling"}]},
+    )
+    assert bike_res.status_code == 200
+    assert bike_res.get_json()["results"][0]["effective_mode"] == "cycling"
+    assert "/route/v1/bike/" in seen[-1]
+
+    # 隐藏途经点偏好保存与分片规划接口
+    wp_pref = client.patch(
+        f"/journal/api/journey/{jid}/route-preferences",
+        json={"source": str(tmp_path), "segment_waypoints": {seg_key: [[35.003, 135.776]]}},
+    )
+    assert wp_pref.status_code == 200
+    assert wp_pref.get_json()["route_preferences"]["segment_waypoints"][seg_key] == [[35.003, 135.776]]
+    wp_res = client.post(
+        f"/journal/api/journey/{jid}/routes/resolve",
+        json={
+            "source": str(tmp_path),
+            "segments": [{"from_id": a_id, "to_id": b_id, "mode": "cycling", "waypoints": [[35.003, 135.776]]}],
+        },
+    )
+    assert wp_res.status_code == 200
+    assert wp_res.get_json()["results"][0]["status"] == "ok"
+    assert wp_res.get_json()["results"][0]["distance_m"] == 4820.0
+
+    # 无坐标照片、不存在条目、非法模式、越界显式 source 均被拒绝
+    assert client.post(
+        f"/journal/api/journey/{jid}/routes/resolve",
+        json={"source": str(tmp_path), "segments": [{"from_id": a_id, "to_id": c_id, "mode": "walking"}]},
+    ).status_code == 400
+    assert client.post(
+        f"/journal/api/journey/{jid}/routes/resolve",
+        json={"source": str(tmp_path), "segments": [{"from_id": a_id, "to_id": "missing", "mode": "walking"}]},
+    ).status_code == 400
+    assert client.post(
+        f"/journal/api/journey/{jid}/routes/resolve",
+        json={"source": str(tmp_path), "segments": [{"from_id": a_id, "to_id": b_id, "mode": "subway"}]},
+    ).status_code == 400
+    assert client.patch(
+        f"/journal/api/journey/{jid}/route-preferences",
+        json={"source": str(tmp_path / "does-not-exist"), "default_mode": "driving"},
+    ).status_code == 400

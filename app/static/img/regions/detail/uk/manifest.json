@@ -1,0 +1,1586 @@
+{
+  "GB-ENG-bedfordshire": {
+    "name": "Bedfordshire",
+    "label": "贝德福德郡",
+    "alt": "贝德福德石桥、圣保罗教堂尖塔与白睡莲",
+    "file": "england-01.png",
+    "crop": [
+      1,
+      1,
+      417,
+      231
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-ENG-berkshire": {
+    "name": "Berkshire",
+    "label": "伯克郡",
+    "alt": "温莎城堡圆塔、泰晤士河岸与粉玫瑰",
+    "file": "england-01.png",
+    "crop": [
+      420,
+      1,
+      419,
+      229
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-ENG-bristol": {
+    "name": "Bristol",
+    "label": "布里斯托尔",
+    "alt": "克利夫顿吊桥、埃文河峡谷与红缬草",
+    "file": "england-01.png",
+    "crop": [
+      841,
+      1,
+      419,
+      231
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-ENG-buckinghamshire": {
+    "name": "Buckinghamshire",
+    "label": "白金汉郡",
+    "alt": "沃德斯登庄园的蓝顶塔楼与报春花",
+    "file": "england-01.png",
+    "crop": [
+      1262,
+      1,
+      420,
+      233
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-ENG-cambridgeshire": {
+    "name": "Cambridgeshire",
+    "label": "剑桥郡",
+    "alt": "国王学院礼拜堂、康河撑篙小船和垂柳",
+    "file": "england-01.png",
+    "crop": [
+      1,
+      234,
+      417,
+      246
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-ENG-cheshire": {
+    "name": "Cheshire",
+    "label": "柴郡",
+    "alt": "切斯特东门大钟、木架民居与蓝铃花",
+    "file": "england-01.png",
+    "crop": [
+      420,
+      232,
+      416,
+      233
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-ENG-city-of-london": {
+    "name": "City of London",
+    "label": "伦敦金融城",
+    "alt": "圣保罗大教堂圆顶、千禧桥与悬铃木叶",
+    "file": "england-01.png",
+    "crop": [
+      838,
+      234,
+      420,
+      232
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-ENG-cornwall": {
+    "name": "Cornwall",
+    "label": "康沃尔郡",
+    "alt": "圣迈克尔山的潮汐岛城堡、石堤与海石竹",
+    "file": "england-01.png",
+    "crop": [
+      1260,
+      236,
+      422,
+      231
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-ENG-cumbria": {
+    "name": "Cumbria",
+    "label": "坎布里亚郡",
+    "alt": "温德米尔湖游船、湖区群峰与黄水仙",
+    "file": "england-01.png",
+    "crop": [
+      1,
+      482,
+      419,
+      200
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-ENG-derbyshire": {
+    "name": "Derbyshire",
+    "label": "德比郡",
+    "alt": "查茨沃斯庄园、喷泉和白色毛地黄",
+    "file": "england-01.png",
+    "crop": [
+      422,
+      467,
+      417,
+      228
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-ENG-devon": {
+    "name": "Devon",
+    "label": "德文郡",
+    "alt": "达特穆尔花岗岩、矮种马与金雀花",
+    "file": "england-01.png",
+    "crop": [
+      841,
+      468,
+      419,
+      233
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-ENG-dorset": {
+    "name": "Dorset",
+    "label": "多塞特郡",
+    "alt": "杜德尔门海蚀拱、石灰岩岸与虞美人",
+    "file": "england-01.png",
+    "crop": [
+      1262,
+      469,
+      420,
+      236
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-ENG-county-durham": {
+    "name": "County Durham",
+    "label": "达勒姆郡",
+    "alt": "达勒姆大教堂、威尔河与常春藤",
+    "file": "england-01.png",
+    "crop": [
+      1,
+      684,
+      418,
+      250
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-ENG-east-riding-of-yorkshire": {
+    "name": "East Riding of Yorkshire",
+    "label": "约克郡东区",
+    "alt": "弗兰伯勒角的白垩崖、白色灯塔与粉色海岸野花",
+    "file": "england-01.png",
+    "crop": [
+      421,
+      697,
+      417,
+      237
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-ENG-east-sussex": {
+    "name": "East Sussex",
+    "label": "东萨塞克斯郡",
+    "alt": "比奇角的红白灯塔、海崖与薰衣草",
+    "file": "england-01.png",
+    "crop": [
+      840,
+      703,
+      421,
+      231
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-ENG-essex": {
+    "name": "Essex",
+    "label": "埃塞克斯郡",
+    "alt": "黑水河口的木船屋、红帆驳船与芦苇",
+    "file": "england-01.png",
+    "crop": [
+      1263,
+      707,
+      419,
+      227
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-ENG-gloucestershire": {
+    "name": "Gloucestershire",
+    "label": "格洛斯特郡",
+    "alt": "拜伯里阿灵顿排屋与柳兰",
+    "file": "england-02.png",
+    "crop": [
+      1,
+      1,
+      415,
+      236
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-greater-london": {
+    "name": "Greater London",
+    "label": "大伦敦",
+    "alt": "威斯敏斯特钟楼、红色双层巴士与红玫瑰",
+    "file": "england-02.png",
+    "crop": [
+      418,
+      1,
+      421,
+      236
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-greater-manchester": {
+    "name": "Greater Manchester",
+    "label": "大曼彻斯特郡",
+    "alt": "约翰·赖兰兹图书馆的哥特式拱窗与棉桃",
+    "file": "england-02.png",
+    "crop": [
+      841,
+      1,
+      415,
+      246
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-hampshire": {
+    "name": "Hampshire",
+    "label": "汉普郡",
+    "alt": "朴次茅斯帆塔、古帆船与金雀花",
+    "file": "england-02.png",
+    "crop": [
+      1258,
+      1,
+      422,
+      232
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-herefordshire": {
+    "name": "Herefordshire",
+    "label": "赫里福德郡",
+    "alt": "赫里福德大教堂、瓦伊河老桥与红苹果",
+    "file": "england-02.png",
+    "crop": [
+      1,
+      239,
+      416,
+      227
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-hertfordshire": {
+    "name": "Hertfordshire",
+    "label": "赫特福德郡",
+    "alt": "哈特菲尔德庄园红砖宅邸、绿篱与山楂花",
+    "file": "england-02.png",
+    "crop": [
+      419,
+      239,
+      419,
+      232
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-isle-of-wight": {
+    "name": "Isle of Wight",
+    "label": "怀特岛",
+    "alt": "尼德尔斯白垩海蚀柱、条纹灯塔与海石竹",
+    "file": "england-02.png",
+    "crop": [
+      840,
+      249,
+      420,
+      212
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-kent": {
+    "name": "Kent",
+    "label": "肯特郡",
+    "alt": "肯特郡锥顶啤酒花烘房与啤酒花藤",
+    "file": "england-02.png",
+    "crop": [
+      1262,
+      235,
+      418,
+      231
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-lancashire": {
+    "name": "Lancashire",
+    "label": "兰开夏郡",
+    "alt": "布莱克浦铁塔、海滨栈桥与红玫瑰",
+    "file": "england-02.png",
+    "crop": [
+      1,
+      468,
+      417,
+      230
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-leicestershire": {
+    "name": "Leicestershire",
+    "label": "莱斯特郡",
+    "alt": "布拉德盖特庄园遗址、鹿和秋蕨",
+    "file": "england-02.png",
+    "crop": [
+      420,
+      473,
+      417,
+      231
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-lincolnshire": {
+    "name": "Lincolnshire",
+    "label": "林肯郡",
+    "alt": "林肯座堂、陡坡街木架房与亚麻花",
+    "file": "england-02.png",
+    "crop": [
+      839,
+      463,
+      419,
+      237
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-merseyside": {
+    "name": "Merseyside",
+    "label": "默西塞德郡",
+    "alt": "利物浦皇家利物大厦、默西河渡轮与紫色葱花",
+    "file": "england-02.png",
+    "crop": [
+      1260,
+      468,
+      420,
+      240
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-norfolk": {
+    "name": "Norfolk",
+    "label": "诺福克郡",
+    "alt": "布罗兹湿地风车、帆船和香蒲",
+    "file": "england-02.png",
+    "crop": [
+      1,
+      700,
+      415,
+      235
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-north-yorkshire": {
+    "name": "North Yorkshire",
+    "label": "北约克郡",
+    "alt": "惠特比修道院的尖拱残垣与紫色石楠",
+    "file": "england-02.png",
+    "crop": [
+      418,
+      707,
+      419,
+      228
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-northamptonshire": {
+    "name": "Northamptonshire",
+    "label": "北安普敦郡",
+    "alt": "拉什顿三角屋的三座山墙与黄花九轮草",
+    "file": "england-02.png",
+    "crop": [
+      839,
+      702,
+      417,
+      233
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-northumberland": {
+    "name": "Northumberland",
+    "label": "诺森伯兰郡",
+    "alt": "班堡城堡、滨海沙丘与沙生草",
+    "file": "england-02.png",
+    "crop": [
+      1258,
+      710,
+      422,
+      225
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-nottinghamshire": {
+    "name": "Nottinghamshire",
+    "label": "诺丁汉郡",
+    "alt": "舍伍德森林的古橡树、枝叶与橡果",
+    "file": "england-03.png",
+    "crop": [
+      1,
+      1,
+      419,
+      237
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-oxfordshire": {
+    "name": "Oxfordshire",
+    "label": "牛津郡",
+    "alt": "拉德克利夫图书馆圆顶、学院尖塔与紫藤",
+    "file": "england-03.png",
+    "crop": [
+      422,
+      1,
+      418,
+      236
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-rutland": {
+    "name": "Rutland",
+    "label": "拉特兰郡",
+    "alt": "拉特兰水库中的诺曼顿教堂、天鹅与灯心草",
+    "file": "england-03.png",
+    "crop": [
+      842,
+      1,
+      418,
+      233
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-shropshire": {
+    "name": "Shropshire",
+    "label": "什罗普郡",
+    "alt": "塞文河谷的红色铸铁拱桥与橡树枝",
+    "file": "england-03.png",
+    "crop": [
+      1262,
+      1,
+      418,
+      240
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-somerset": {
+    "name": "Somerset",
+    "label": "萨默塞特郡",
+    "alt": "格拉斯顿堡山丘、独立钟塔与苹果花",
+    "file": "england-03.png",
+    "crop": [
+      1,
+      240,
+      417,
+      225
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-south-yorkshire": {
+    "name": "South Yorkshire",
+    "label": "南约克郡",
+    "alt": "谢菲尔德冬季花园玻璃拱顶、砖房与香豌豆",
+    "file": "england-03.png",
+    "crop": [
+      420,
+      239,
+      418,
+      231
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-staffordshire": {
+    "name": "Staffordshire",
+    "label": "斯塔福德郡",
+    "alt": "斯托克的瓶形陶窑、瓷杯与雏菊",
+    "file": "england-03.png",
+    "crop": [
+      844,
+      236,
+      415,
+      228
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-suffolk": {
+    "name": "Suffolk",
+    "label": "萨福克郡",
+    "alt": "奥尔德堡砾石海岸的渔船、木屋与海甘蓝",
+    "file": "england-03.png",
+    "crop": [
+      1261,
+      243,
+      419,
+      224
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-surrey": {
+    "name": "Surrey",
+    "label": "萨里郡",
+    "alt": "吉尔福德城堡主塔与红色郁金香",
+    "file": "england-03.png",
+    "crop": [
+      1,
+      467,
+      418,
+      230
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-tyne-and-wear": {
+    "name": "Tyne and Wear",
+    "label": "泰恩-威尔郡",
+    "alt": "山岗上的北方天使钢像与黄花九轮草",
+    "file": "england-03.png",
+    "crop": [
+      421,
+      472,
+      417,
+      224
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-warwickshire": {
+    "name": "Warwickshire",
+    "label": "沃里克郡",
+    "alt": "斯特拉特福安妮·海瑟薇故居的茅顶木屋与蜀葵",
+    "file": "england-03.png",
+    "crop": [
+      840,
+      466,
+      420,
+      240
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-west-midlands": {
+    "name": "West Midlands",
+    "label": "西米德兰兹郡",
+    "alt": "伯明翰运河窄船、砖拱桥与鸢尾花",
+    "file": "england-03.png",
+    "crop": [
+      1262,
+      469,
+      418,
+      228
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-west-sussex": {
+    "name": "West Sussex",
+    "label": "西萨塞克斯郡",
+    "alt": "阿伦德尔城堡、教堂和阿伦河畔的垂柳",
+    "file": "england-03.png",
+    "crop": [
+      1,
+      699,
+      416,
+      236
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-west-yorkshire": {
+    "name": "West Yorkshire",
+    "label": "西约克郡",
+    "alt": "索尔泰尔纺织厂、砖烟囱、运河与白玫瑰",
+    "file": "england-03.png",
+    "crop": [
+      419,
+      698,
+      420,
+      237
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-wiltshire": {
+    "name": "Wiltshire",
+    "label": "威尔特郡",
+    "alt": "索尔兹伯里平原的巨石阵与红虞美人",
+    "file": "england-03.png",
+    "crop": [
+      841,
+      708,
+      421,
+      227
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-ENG-worcestershire": {
+    "name": "Worcestershire",
+    "label": "伍斯特郡",
+    "alt": "莫尔文丘陵、小镇教堂与梨树枝",
+    "file": "england-03.png",
+    "crop": [
+      1264,
+      699,
+      416,
+      236
+    ],
+    "size": [
+      1681,
+      936
+    ]
+  },
+  "GB-SCT-aberdeen-city": {
+    "name": "Aberdeen City",
+    "label": "阿伯丁市",
+    "alt": "马歇尔学院花岗岩尖塔与金雀花",
+    "file": "scotland-01.png",
+    "crop": [
+      1,
+      1,
+      418,
+      233
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-SCT-aberdeenshire": {
+    "name": "Aberdeenshire",
+    "label": "阿伯丁郡",
+    "alt": "邓诺特城堡遗址、海崖与苏格兰蓝铃花",
+    "file": "scotland-01.png",
+    "crop": [
+      421,
+      1,
+      419,
+      228
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-SCT-angus": {
+    "name": "Angus",
+    "label": "安格斯",
+    "alt": "阿布罗斯修道院的红砂岩圆窗山墙与花楸果",
+    "file": "scotland-01.png",
+    "crop": [
+      842,
+      1,
+      416,
+      234
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-SCT-argyll-and-bute": {
+    "name": "Argyll and Bute",
+    "label": "阿盖尔-比特",
+    "alt": "因弗雷里城堡尖塔、法恩湖与杜鹃花",
+    "file": "scotland-01.png",
+    "crop": [
+      1260,
+      1,
+      422,
+      227
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-SCT-city-of-edinburgh": {
+    "name": "City of Edinburgh",
+    "label": "爱丁堡市",
+    "alt": "岩石上的爱丁堡城堡、老城屋顶和蓟花",
+    "file": "scotland-01.png",
+    "crop": [
+      1,
+      236,
+      418,
+      226
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-SCT-clackmannanshire": {
+    "name": "Clackmannanshire",
+    "label": "克拉克曼南郡",
+    "alt": "多勒山谷间的坎贝尔城堡与翠绿蕨叶",
+    "file": "scotland-01.png",
+    "crop": [
+      421,
+      231,
+      419,
+      227
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-SCT-dumfries-and-galloway": {
+    "name": "Dumfries and Galloway",
+    "label": "邓弗里斯-加洛韦",
+    "alt": "卡尔拉沃克城堡、护城河与驴蹄草",
+    "file": "scotland-01.png",
+    "crop": [
+      842,
+      237,
+      420,
+      232
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-SCT-dundee-city": {
+    "name": "Dundee City",
+    "label": "邓迪市",
+    "alt": "邓迪设计博物馆、发现号帆船与泰河",
+    "file": "scotland-01.png",
+    "crop": [
+      1264,
+      230,
+      418,
+      230
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-SCT-east-ayrshire": {
+    "name": "East Ayrshire",
+    "label": "东艾尔郡",
+    "alt": "基尔马诺克迪恩城堡、阶梯山墙与毛地黄",
+    "file": "scotland-01.png",
+    "crop": [
+      1,
+      464,
+      417,
+      232
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-SCT-east-dunbartonshire": {
+    "name": "East Dunbartonshire",
+    "label": "东邓巴顿郡",
+    "alt": "柯金蒂洛赫老教堂、运河船和柳兰",
+    "file": "scotland-01.png",
+    "crop": [
+      420,
+      460,
+      420,
+      234
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-SCT-east-lothian": {
+    "name": "East Lothian",
+    "label": "东洛锡安",
+    "alt": "北贝里克外海的巴斯岩、灯塔与鲣鸟",
+    "file": "scotland-01.png",
+    "crop": [
+      842,
+      471,
+      418,
+      226
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-SCT-east-renfrewshire": {
+    "name": "East Renfrewshire",
+    "label": "东伦弗鲁郡",
+    "alt": "鲁肯格伦公园林间石桥、瀑布和蓝铃花",
+    "file": "scotland-01.png",
+    "crop": [
+      1262,
+      462,
+      420,
+      244
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-SCT-falkirk": {
+    "name": "Falkirk",
+    "label": "福尔柯克",
+    "alt": "运河边的凯尔派双马首雕塑与黄菖蒲",
+    "file": "scotland-01.png",
+    "crop": [
+      1,
+      698,
+      418,
+      236
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-SCT-fife": {
+    "name": "Fife",
+    "label": "法夫",
+    "alt": "圣安德鲁斯大教堂遗址、圣鲁尔塔和三叶草",
+    "file": "scotland-01.png",
+    "crop": [
+      421,
+      696,
+      419,
+      238
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-SCT-glasgow-city": {
+    "name": "Glasgow City",
+    "label": "格拉斯哥市",
+    "alt": "凯尔文格罗夫艺术博物馆红色穹顶与榆树枝",
+    "file": "scotland-01.png",
+    "crop": [
+      842,
+      699,
+      419,
+      235
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-SCT-highland": {
+    "name": "Highland",
+    "label": "苏格兰高地",
+    "alt": "爱莲·朵娜城堡、湖上石拱桥与石楠",
+    "file": "scotland-01.png",
+    "crop": [
+      1263,
+      708,
+      419,
+      226
+    ],
+    "size": [
+      1683,
+      935
+    ]
+  },
+  "GB-SCT-inverclyde": {
+    "name": "Inverclyde",
+    "label": "因弗克莱德",
+    "alt": "格里诺克克莱德河畔的桨轮船、起重机与红缬草",
+    "file": "scotland-02.png",
+    "crop": [
+      1,
+      1,
+      416,
+      227
+    ],
+    "size": [
+      1681,
+      935
+    ]
+  },
+  "GB-SCT-midlothian": {
+    "name": "Midlothian",
+    "label": "中洛锡安",
+    "alt": "罗斯林礼拜堂精雕尖塔和野蔷薇",
+    "file": "scotland-02.png",
+    "crop": [
+      419,
+      1,
+      422,
+      227
+    ],
+    "size": [
+      1681,
+      935
+    ]
+  },
+  "GB-SCT-moray": {
+    "name": "Moray",
+    "label": "马里",
+    "alt": "埃尔金大教堂遗址双塔和黄花九轮草",
+    "file": "scotland-02.png",
+    "crop": [
+      843,
+      1,
+      419,
+      229
+    ],
+    "size": [
+      1681,
+      935
+    ]
+  },
+  "GB-SCT-na-h-eileanan-siar": {
+    "name": "Na h-Eileanan Siar",
+    "label": "外赫布里底群岛",
+    "alt": "卡拉尼什立石阵、海岸荒原与白色棉花莎草",
+    "file": "scotland-02.png",
+    "crop": [
+      1264,
+      1,
+      416,
+      227
+    ],
+    "size": [
+      1681,
+      935
+    ]
+  },
+  "GB-SCT-north-ayrshire": {
+    "name": "North Ayrshire",
+    "label": "北艾尔郡",
+    "alt": "阿伦岛布罗迪克城堡、戈特山与红色杜鹃",
+    "file": "scotland-02.png",
+    "crop": [
+      1,
+      230,
+      417,
+      236
+    ],
+    "size": [
+      1681,
+      935
+    ]
+  },
+  "GB-SCT-north-lanarkshire": {
+    "name": "North Lanarkshire",
+    "label": "北拉纳克郡",
+    "alt": "科特布里奇萨默利铁厂、旧电车与矢车菊",
+    "file": "scotland-02.png",
+    "crop": [
+      420,
+      230,
+      420,
+      231
+    ],
+    "size": [
+      1681,
+      935
+    ]
+  },
+  "GB-SCT-orkney-islands": {
+    "name": "Orkney Islands",
+    "label": "奥克尼群岛",
+    "alt": "斯卡拉布雷草顶石屋遗址、海崖和海石竹",
+    "file": "scotland-02.png",
+    "crop": [
+      842,
+      232,
+      419,
+      232
+    ],
+    "size": [
+      1681,
+      935
+    ]
+  },
+  "GB-SCT-perth-and-kinross": {
+    "name": "Perth and Kinross",
+    "label": "珀斯-金罗斯",
+    "alt": "泰湖水上茅顶圆屋、群山与花楸果",
+    "file": "scotland-02.png",
+    "crop": [
+      1263,
+      230,
+      417,
+      233
+    ],
+    "size": [
+      1681,
+      935
+    ]
+  },
+  "GB-SCT-renfrewshire": {
+    "name": "Renfrewshire",
+    "label": "伦弗鲁郡",
+    "alt": "佩斯利修道院方塔与常春藤",
+    "file": "scotland-02.png",
+    "crop": [
+      1,
+      468,
+      416,
+      226
+    ],
+    "size": [
+      1681,
+      935
+    ]
+  },
+  "GB-SCT-scottish-borders": {
+    "name": "Scottish Borders",
+    "label": "苏格兰边区",
+    "alt": "梅尔罗斯修道院红砂岩残拱与艾尔登丘陵",
+    "file": "scotland-02.png",
+    "crop": [
+      419,
+      463,
+      420,
+      221
+    ],
+    "size": [
+      1681,
+      935
+    ]
+  },
+  "GB-SCT-shetland-islands": {
+    "name": "Shetland Islands",
+    "label": "设得兰群岛",
+    "alt": "设得兰矮马、萨姆堡角灯塔与海崖",
+    "file": "scotland-02.png",
+    "crop": [
+      841,
+      466,
+      418,
+      228
+    ],
+    "size": [
+      1681,
+      935
+    ]
+  },
+  "GB-SCT-south-ayrshire": {
+    "name": "South Ayrshire",
+    "label": "南艾尔郡",
+    "alt": "卡尔津城堡的海崖城墙与苏格兰松",
+    "file": "scotland-02.png",
+    "crop": [
+      1261,
+      465,
+      419,
+      224
+    ],
+    "size": [
+      1681,
+      935
+    ]
+  },
+  "GB-SCT-south-lanarkshire": {
+    "name": "South Lanarkshire",
+    "label": "南拉纳克郡",
+    "alt": "新拉纳克纺织厂、红砖烟囱与秋叶",
+    "file": "scotland-02.png",
+    "crop": [
+      1,
+      696,
+      417,
+      238
+    ],
+    "size": [
+      1681,
+      935
+    ]
+  },
+  "GB-SCT-stirling": {
+    "name": "Stirling",
+    "label": "斯特灵",
+    "alt": "林间山岗上的华莱士纪念塔与紫色蓟花",
+    "file": "scotland-02.png",
+    "crop": [
+      420,
+      688,
+      409,
+      246
+    ],
+    "size": [
+      1681,
+      935
+    ]
+  },
+  "GB-SCT-west-dunbartonshire": {
+    "name": "West Dunbartonshire",
+    "label": "西邓巴顿郡",
+    "alt": "邓巴顿城堡、双峰火山岩与两河汇流处",
+    "file": "scotland-02.png",
+    "crop": [
+      835,
+      696,
+      426,
+      238
+    ],
+    "size": [
+      1681,
+      935
+    ]
+  },
+  "GB-SCT-west-lothian": {
+    "name": "West Lothian",
+    "label": "西洛锡安",
+    "alt": "林利斯戈宫、石尖塔与湖面白睡莲",
+    "file": "scotland-02.png",
+    "crop": [
+      1263,
+      691,
+      417,
+      243
+    ],
+    "size": [
+      1681,
+      935
+    ]
+  },
+  "GB-WLS-clwyd": {
+    "name": "Clwyd",
+    "label": "克卢伊德郡",
+    "alt": "庞特基西斯特水道桥、红色窄船与蕨叶",
+    "file": "wales.png",
+    "crop": [
+      1,
+      1,
+      625,
+      310
+    ],
+    "size": [
+      1254,
+      1254
+    ]
+  },
+  "GB-WLS-dyfed": {
+    "name": "Dyfed",
+    "label": "迪费德郡",
+    "alt": "彭布罗克郡山谷中的圣戴维斯大教堂与毛地黄",
+    "file": "wales.png",
+    "crop": [
+      628,
+      1,
+      625,
+      308
+    ],
+    "size": [
+      1254,
+      1254
+    ]
+  },
+  "GB-WLS-gwent": {
+    "name": "Gwent",
+    "label": "格温特郡",
+    "alt": "廷特恩修道院高耸的露天哥特式窗拱与常春藤",
+    "file": "wales.png",
+    "crop": [
+      1,
+      313,
+      622,
+      313
+    ],
+    "size": [
+      1254,
+      1254
+    ]
+  },
+  "GB-WLS-gwynedd": {
+    "name": "Gwynedd",
+    "label": "格温内斯郡",
+    "alt": "卡那封城堡多边形城塔与港湾帆船",
+    "file": "wales.png",
+    "crop": [
+      625,
+      311,
+      628,
+      323
+    ],
+    "size": [
+      1254,
+      1254
+    ]
+  },
+  "GB-WLS-mid-glamorgan": {
+    "name": "Mid Glamorgan",
+    "label": "中格拉摩根郡",
+    "alt": "卡菲利城堡的斜塔、护城河和黄菖蒲",
+    "file": "wales.png",
+    "crop": [
+      1,
+      628,
+      624,
+      298
+    ],
+    "size": [
+      1254,
+      1254
+    ]
+  },
+  "GB-WLS-powys": {
+    "name": "Powys",
+    "label": "波伊斯郡",
+    "alt": "布雷肯群山的佩尼范峰、山谷小马与石楠",
+    "file": "wales.png",
+    "crop": [
+      627,
+      636,
+      626,
+      301
+    ],
+    "size": [
+      1254,
+      1254
+    ]
+  },
+  "GB-WLS-south-glamorgan": {
+    "name": "South Glamorgan",
+    "label": "南格拉摩根郡",
+    "alt": "加的夫城堡钟楼与威尔士黄水仙",
+    "file": "wales.png",
+    "crop": [
+      1,
+      935,
+      622,
+      318
+    ],
+    "size": [
+      1254,
+      1254
+    ]
+  },
+  "GB-WLS-west-glamorgan": {
+    "name": "West Glamorgan",
+    "label": "西格拉摩根郡",
+    "alt": "曼布尔斯灯塔、礁石、帆船与海石竹",
+    "file": "wales.png",
+    "crop": [
+      625,
+      939,
+      628,
+      314
+    ],
+    "size": [
+      1254,
+      1254
+    ]
+  },
+  "GB-NIR-antrim-and-newtownabbey": {
+    "name": "Antrim and Newtownabbey",
+    "label": "安特里姆-纽敦阿比",
+    "alt": "安特里姆城堡花园里的克洛特沃西庄园、拱桥与蔷薇",
+    "file": "northern-ireland.png",
+    "crop": [
+      1,
+      1,
+      487,
+      266
+    ],
+    "size": [
+      1484,
+      1060
+    ]
+  },
+  "GB-NIR-ards-and-north-down": {
+    "name": "Ards and North Down",
+    "label": "阿兹-北唐",
+    "alt": "多纳哈迪港白色灯塔、渔船与金雀花",
+    "file": "northern-ireland.png",
+    "crop": [
+      490,
+      1,
+      494,
+      273
+    ],
+    "size": [
+      1484,
+      1060
+    ]
+  },
+  "GB-NIR-armagh-city-banbridge-and-craigavon": {
+    "name": "Armagh City, Banbridge and Craigavon",
+    "label": "阿马市、班布里奇和克雷加文",
+    "alt": "阿马圣帕特里克大教堂双尖塔与苹果花",
+    "file": "northern-ireland.png",
+    "crop": [
+      989,
+      1,
+      494,
+      266
+    ],
+    "size": [
+      1484,
+      1060
+    ]
+  },
+  "GB-NIR-belfast": {
+    "name": "Belfast",
+    "label": "贝尔法斯特",
+    "alt": "泰坦尼克号博物馆、黄漆龙门吊与蓝色亚麻花",
+    "file": "northern-ireland.png",
+    "crop": [
+      1,
+      269,
+      489,
+      258
+    ],
+    "size": [
+      1484,
+      1060
+    ]
+  },
+  "GB-NIR-causeway-coast-and-glens": {
+    "name": "Causeway Coast and Glens",
+    "label": "堤道海岸与峡谷",
+    "alt": "巨人堤的六角玄武岩石柱、海浪与海石竹",
+    "file": "northern-ireland.png",
+    "crop": [
+      492,
+      276,
+      492,
+      249
+    ],
+    "size": [
+      1484,
+      1060
+    ]
+  },
+  "GB-NIR-derry-city-and-strabane": {
+    "name": "Derry City and Strabane",
+    "label": "德里市和斯特拉班",
+    "alt": "福伊尔河和平桥、城墙与倒挂金钟",
+    "file": "northern-ireland.png",
+    "crop": [
+      986,
+      269,
+      497,
+      259
+    ],
+    "size": [
+      1484,
+      1060
+    ]
+  },
+  "GB-NIR-fermanagh-and-omagh": {
+    "name": "Fermanagh and Omagh",
+    "label": "弗马纳和奥马",
+    "alt": "恩尼斯基林城堡双塔水门、厄恩湖与芦苇",
+    "file": "northern-ireland.png",
+    "crop": [
+      1,
+      529,
+      490,
+      262
+    ],
+    "size": [
+      1484,
+      1060
+    ]
+  },
+  "GB-NIR-lisburn-and-castlereagh": {
+    "name": "Lisburn and Castlereagh",
+    "label": "利斯本和卡斯尔雷",
+    "alt": "德拉姆博古圆塔、教堂与蓝铃花",
+    "file": "northern-ireland.png",
+    "crop": [
+      493,
+      527,
+      492,
+      266
+    ],
+    "size": [
+      1484,
+      1060
+    ]
+  },
+  "GB-NIR-mid-and-east-antrim": {
+    "name": "Mid and East Antrim",
+    "label": "中东安特里姆",
+    "alt": "卡里克弗格斯城堡的方塔、港湾与花楸果",
+    "file": "northern-ireland.png",
+    "crop": [
+      987,
+      530,
+      496,
+      261
+    ],
+    "size": [
+      1484,
+      1060
+    ]
+  },
+  "GB-NIR-mid-ulster": {
+    "name": "Mid Ulster",
+    "label": "中乌尔斯特",
+    "alt": "比格莫尔石圈、斯佩林山与石楠荒原",
+    "file": "northern-ireland.png",
+    "crop": [
+      1,
+      793,
+      488,
+      266
+    ],
+    "size": [
+      1484,
+      1060
+    ]
+  },
+  "GB-NIR-newry-mourne-and-down": {
+    "name": "Newry, Mourne and Down",
+    "label": "纽里、莫恩和唐",
+    "alt": "莫恩山石墙、寂静谷水库和紫色石楠",
+    "file": "northern-ireland.png",
+    "crop": [
+      491,
+      795,
+      497,
+      264
+    ],
+    "size": [
+      1484,
+      1060
+    ]
+  }
+}

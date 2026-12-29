@@ -115,6 +115,7 @@ def _ensure_directories(app: Flask) -> None:
         Path(app.config["DATA_DIR"]),
         Path(app.config["LIBRARY_DIR"]),
         Path(app.config["THUMBNAIL_CACHE_DIR"]),
+        Path(app.config["ROUTE_CACHE_DIR"]),
     ]
     for d in dirs:
         d.mkdir(parents=True, exist_ok=True)

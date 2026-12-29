@@ -133,16 +133,21 @@ def test_photo_marker_opens_journal_then_large_preview_and_stays_keyboard_access
     assert "markers.zoomToShowLayer(marker" in online
     assert "L.markerClusterGroup({" in online
 
-    # Photo pins use a Tiffany-blue fountain-nib silhouette and a separate photo-only cluster
-    # layer, so map road shields, one photo and a multi-photo count are distinct.
-    assert 'html: \'<div class="marker-pin \' + markerKind + \'"><span>\'' in online
+    # Photo pins use a miniature Polaroid photo frame with lazy thumbnail + Palette 3 badge,
+    # unified with the continuous amber-to-lacquer postal-seal cluster scale.
+    assert '<div class="polaroid-card">' in online
+    assert 'thumb.className = "polaroid-thumb";' in online
     assert 'class="cluster-unit">张照片</span>' in online
-    assert ".cluster-unit { align-self: start; margin-top: 1px; font-size: 10px;" in output
-    assert "蒂芙尼蓝笔尖是旅记序号 · 浅色圆章是照片数量 · 点击空白处写手记" in online
-    assert "#91d7cf" in output
-    assert "clip-path: polygon(12% 0,88% 0,98% 30%" in output
+    assert "font-variant-numeric: lining-nums tabular-nums;" in output
+    assert "function applyVintagePaperStyle()" in online
+    assert "拍立得相签为单张照片 · 邮戳圆章由浅至深代表照片数量 · 点击空白处写手记" in online
+    assert "#91d7cf" not in output
+    assert "clip-path: polygon(12% 0,88% 0,98% 30%" not in output
+    assert "maxClusterRadius: clusterRadiusForZoom," in online
+    assert "disableClusteringAtZoom: 17" not in online
+    assert "spiderfyOnMaxZoom: true," in online
     assert "var(--font-numeral)" in output
-    assert 'className: "custom-marker", iconSize: [44, 48]' in online
+    assert 'className: "custom-marker", iconSize: [40, 46]' in online
     assert 'const manualMarkers = L.layerGroup().addTo(map);' in online
     assert 'manualMarkers.clearLayers();' in online
     assert 'markers.addLayers(photoBatch);' in online
@@ -243,3 +248,103 @@ def test_editor_uses_an_accessible_postcard_stack_without_rebuilding_entries_on_
     assert "syncEntrySelection(null)" in close_editor
     assert "renderEntries()" not in close_editor
     assert 'event.key !== "Escape"' in online
+
+
+def test_map_exposes_route_controls_only_when_routing_api_is_configured():
+    editable = generate_map_html(
+        [
+            {"id": "p1", "lat": 35.0116, "lng": 135.7681},
+            {"id": "p2", "lat": 34.9949, "lng": 135.7850},
+        ],
+        journey_id="j1",
+        source="C:/photos",
+        entry_api="/entries",
+        route_api="/routes/resolve",
+        route_preferences_api="/route-preferences",
+        route_preferences={"default_mode": "walking", "segments": {"p1-->p2": "driving"}},
+    )
+    readonly = generate_map_html(
+        [
+            {"id": "p1", "lat": 35.0116, "lng": 135.7681},
+            {"id": "p2", "lat": 34.9949, "lng": 135.7850},
+        ],
+        title="只读旧地图",
+    )
+
+    assert '"routingEnabled":true' in editable
+    assert '"default_mode":"walking"' in editable
+    assert '"p1-->p2":"driving"' in editable
+    assert 'id="route-toolbar"' in editable
+    assert 'id="segment-popover"' in editable
+    assert 'id="segment-confirm"' in editable
+    assert 'id="segment-waypoint-bar"' in editable
+    assert 'id="segment-waypoint-toggle"' in editable
+    assert 'map.createPane("routeWaypointPane")' in editable
+    assert 'function insertWaypointSmart(' in editable
+    assert 'data-route-mode="walking"' in editable
+    assert 'data-route-mode="cycling"' in editable
+    assert 'data-route-mode="transit"' in editable
+    assert 'data-route-mode="driving"' in editable
+    assert 'data-segment-mode="walking"' in editable
+    assert 'data-segment-mode="cycling"' in editable
+    assert 'data-segment-mode="transit"' in editable
+    assert 'id="segment-plans"' in editable
+    assert 'map.createPane("routeStopPane")' in editable
+    assert "Transitous" in editable.split('id="route-privacy-note"', 1)[1].split("</p>", 1)[0]
+    assert 'data-segment-mode="driving"' in editable
+    assert "L.DomEvent.disableClickPropagation(routeToolbarEl)" in editable
+    assert "polylineMidpointAndBearing" in editable
+    assert "data:image" not in editable
+    open_segment = editable.split("function openSegmentPopover(", 1)[1].split("function closeSegmentPopover", 1)[0]
+    assert "hasRoadRoute" not in open_segment
+    assert 'id="segment-overlap-bar"' in editable
+    assert 'id="segment-prev"' in editable
+    assert 'id="segment-next"' in editable
+    assert 'function findOverlappingSegmentKeys(' in editable
+    assert 'seg-endpoint-tag' in editable
+    assert 'direction: "auto"' in editable
+    assert "/osmfr/" not in editable
+    assert "tiles.openfreemap.org/styles/liberty" in editable
+    assert "localIdeographFontFamily" in editable
+    assert "fitJourney(); mountVectorBasemap();" in editable
+    assert "tile.openstreetmap.de/{z}/{x}/{y}.png" in editable
+    assert ".leaflet-tooltip.route-tooltip" in editable
+    assert "width: max-content;" in editable
+    assert "white-space: nowrap;" in editable
+    assert 'map.createPane("routeBasePane")' in editable
+    assert 'map.createPane("routeActivePane")' in editable
+    assert 'function drawActiveSegment(seg, isSelected)' in editable
+    assert '.custom-marker.is-selected .polaroid-card' in editable
+    assert 'layout("park_outline", "visibility", "none")' in editable
+    assert 'vintage_path_casing' in editable
+    assert 'vintage_building_2d' in editable
+    assert 'vintage_footbridge_shadow' in editable
+    assert 'vintage_steps' in editable
+    assert 'function showDraftMarker(latlng)' in editable
+    assert '@keyframes popoverSlideIn' in editable
+    assert '@keyframes popoverSlideOut' in editable
+    assert '@keyframes badgePop' in editable
+    assert '@keyframes stopPop' in editable
+    assert '.segment-popover.closing' in editable
+    assert 'function slicePolylineByProgress(' in editable
+    assert 'function sliceDisplayLegsByProgress(' in editable
+    assert 'id="segment-note-input"' in editable
+    assert 'segment_notes' in editable
+    assert 'dashArray: "11 10"' in editable
+    assert 'dashArray: "4 8"' in editable
+    assert 'Google 地图公交' in editable
+    assert 'id="segment-style-bar"' in editable
+    assert 'function buildGreatCircleArc(' in editable
+    assert 'function effectiveStraightStyle(' in editable
+    assert 'flight-plane-icon' in editable
+    assert 'id="segment-transit-road-bar"' in editable
+    assert 'id="segment-transit-road-btn"' in editable
+    assert '按公路贴合（公交车）' in editable
+    assert 'function smoothRoadCorridorSegments(' in editable
+    assert 'function computeSnappedMarkerPositions(' in editable
+    assert 'const RAIL_TIME_RAMPS' in editable
+    assert 'function railSegmentColor(' in editable
+    assert '/static/css/typography.css' in editable
+    assert 'Monotype Corsiva' not in editable
+
+    assert '"routingEnabled":false' in readonly

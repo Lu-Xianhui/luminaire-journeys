@@ -13,12 +13,16 @@ def app(tmp_path):
         "DATA_DIR": data_dir,
         "LIBRARY_DIR": data_dir / "library",
         "THUMBNAIL_CACHE_DIR": data_dir / "thumbnail-cache",
+        "ROUTE_CACHE_DIR": data_dir / "route-cache",
         "LIBRARY_STATE_FILE": data_dir / "library-state.json",
         "LLM_API_KEY": "",
         "DEEPSEEK_API_KEY": "",
+        "AMAP_API_KEY": "",
+        "ROUTING_PROVIDER": "auto",
     })
     (data_dir / "library").mkdir(parents=True)
     (data_dir / "thumbnail-cache").mkdir(parents=True)
+    (data_dir / "route-cache").mkdir(parents=True)
     return application
 
 
