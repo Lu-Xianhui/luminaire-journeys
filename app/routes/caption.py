@@ -13,6 +13,7 @@ from flask import Blueprint, current_app, jsonify, redirect, render_template, re
 
 from app.services.ai_service import analyze_images
 from app.services.exif_parser import extract_gps
+from app.services.i18n import t
 
 pillow_heif.register_heif_opener()
 caption_bp = Blueprint("caption", __name__)
@@ -32,12 +33,12 @@ def generate_page():
 @caption_bp.route("/api/analyze", methods=["POST"])
 def analyze_caption():
     if not current_app.config.get("LLM_API_KEY"):
-        return jsonify({"error": "尚未配置图像模型。请在 .env 中设置 LLM_API_KEY 后重启应用。"}), 503
+        return jsonify({"error": t("error.caption_no_key")}), 503
     files = [item for item in request.files.getlist("images") if item and item.filename]
     if not files:
-        return jsonify({"error": "请先选择至少一张照片"}), 400
+        return jsonify({"error": t("error.caption_no_files")}), 400
     if len(files) > 8:
-        return jsonify({"error": "一次最多分析 8 张照片，以免占用过多内存"}), 400
+        return jsonify({"error": t("error.caption_too_many")}), 400
 
     data_urls: list[str] = []
     exif_info = None
@@ -49,7 +50,7 @@ def analyze_caption():
                 temporary = temp_root / f"photo-{index}{suffix}"
                 storage.save(temporary)
                 if temporary.stat().st_size > 30 * 1024 * 1024:
-                    return jsonify({"error": f"{storage.filename} 超过 30MB，请先缩小图片"}), 400
+                    return jsonify({"error": t("error.caption_file_too_big", name=storage.filename)}), 400
                 if index == 0:
                     gps = extract_gps(temporary)
                     if gps:
@@ -61,12 +62,12 @@ def analyze_caption():
                 data_urls.append(_image_data_url(temporary))
     except Exception:
         logger.exception("照片文案预处理失败")
-        return jsonify({"error": "有照片无法读取，请确认格式没有损坏"}), 415
+        return jsonify({"error": t("error.caption_unreadable")}), 415
 
     tags = [item.strip() for item in request.form.get("tags", "").split(",") if item.strip()]
     summary = analyze_images(data_urls, request.form.get("prompt", ""), exif_info, tags)
     if not summary or summary.startswith("分析失败:"):
-        return jsonify({"error": "图像模型暂时没有返回结果，请稍后重试"}), 502
+        return jsonify({"error": t("error.caption_no_result")}), 502
     return jsonify({"summary": summary})
 
 

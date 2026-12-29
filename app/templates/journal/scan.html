@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}翻阅旧照片文件夹 · 杂游旅记{% endblock %}
+{% block title %}{{ t('journal.scan.page_title') }}{% endblock %}
 {% block head %}
 <style>
   .scan-head { position:relative; isolation:isolate; display:grid; grid-template-columns:1fr .72fr; gap:clamp(36px,7vw,90px); align-items:end; margin-bottom:38px; padding:24px clamp(18px,3vw,32px); overflow:hidden; border-top:1px solid rgba(91,76,58,.12); border-bottom:1px solid rgba(91,76,58,.16); background:linear-gradient(112deg,rgba(255,255,255,.42),transparent 62%); }
@@ -63,36 +63,36 @@
 {% block content %}
 <div class="container-wabi narrow-wabi">
   <header class="scan-head fade-in-up">
-    <div><div class="eyebrow-wabi">Reopen old albums</div><h1 class="heading-lg heading-serif">翻阅旧照片文件夹</h1><p class="lead-wabi">先看目录结构，再给出旅程分组。你可以展开每一组、改名、排除或恢复路径，确认后才会写入索引。</p></div>
-    <div class="scan-explain"><strong>不配置在线 AI 也能用。</strong><br>应用会优先识别“日志用 / 精选”等整理目录，其余含照片的路径仍会列在预览中，随时可以恢复。ZIP 压缩包只会列出来，不会在原相册旁解压；请改用<a href="{{ url_for('journal.upload_page') }}">“收进照片”</a>安全导入。</div>
+    <div><div class="eyebrow-wabi">Reopen old albums</div><h1 class="heading-lg heading-serif">{{ t('journal.scan.heading') }}</h1><p class="lead-wabi">{{ t('journal.scan.lead') }}</p></div>
+    <div class="scan-explain"><strong>{{ t('journal.scan.explain_title') }}</strong><br>{{ t('journal.scan.explain_body_1') }}<a href="{{ url_for('journal.upload_page') }}">{{ t('journal.scan.explain_upload_link') }}</a>{{ t('journal.scan.explain_body_2') }}</div>
   </header>
 
   <section class="card-wabi scan-stage fade-in-up stagger-2">
     <div id="step-input">
-      <div class="form-group"><label for="folder-path">照片文件夹</label><div class="path-row"><input type="text" id="folder-path" class="input-wabi" value="{{ source_root }}" placeholder="尚未选择照片文件夹" readonly aria-describedby="folder-help folder-status"><button class="btn-wabi primary" type="button" id="btn-browse">浏览文件夹</button><button class="btn-wabi" type="button" id="btn-scan" {{ 'disabled' if not source_root else '' }}>分析所选目录</button></div>
-        <details class="path-fallback" id="manual-fallback"><summary>无法弹出系统窗口？手动粘贴路径</summary><div class="path-fallback-row"><input type="text" id="manual-folder-path" class="input-wabi" list="recent-libraries" value="{{ source_root }}" placeholder="例如：G:\旅游照片"><button class="btn-wabi" type="button" id="btn-use-manual">使用并分析</button></div></details>
+      <div class="form-group"><label for="folder-path">{{ t('journal.scan.folder_label') }}</label><div class="path-row"><input type="text" id="folder-path" class="input-wabi" value="{{ source_root }}" placeholder="{{ t('journal.scan.folder_placeholder') }}" readonly aria-describedby="folder-help folder-status"><button class="btn-wabi primary" type="button" id="btn-browse">{{ t('journal.scan.browse_btn') }}</button><button class="btn-wabi" type="button" id="btn-scan" {{ 'disabled' if not source_root else '' }}>{{ t('journal.scan.analyze_btn') }}</button></div>
+        <details class="path-fallback" id="manual-fallback"><summary>{{ t('journal.scan.manual_summary') }}</summary><div class="path-fallback-row"><input type="text" id="manual-folder-path" class="input-wabi" list="recent-libraries" value="{{ source_root }}" placeholder="{{ t('journal.scan.manual_placeholder') }}"><button class="btn-wabi" type="button" id="btn-use-manual">{{ t('journal.scan.use_manual_btn') }}</button></div></details>
         <datalist id="recent-libraries">{% for item in recent_sources %}<option value="{{ item }}">{% endfor %}</datalist>
       </div>
-      <p class="muted" id="folder-help" style="font-size:14px;margin:0">系统窗口会从上次使用的位置打开。应用只读取目录与照片元信息，不会移动、重命名或修改原图。</p>
-      <div class="data-notice"><label class="data-choice" for="use-cloud-grouping"><input id="use-cloud-grouping" type="checkbox" {{ 'disabled' if not cloud_grouping_ready else '' }}><span><strong>可选：交给 DeepSeek 兼容服务重新理解目录</strong><small>{% if cloud_grouping_ready %}默认不勾选，应用会先用本地规则。勾选后，分析会发送目录名称、层级、照片/ZIP 数量和你的补充说明；不会发送照片内容或完整本地路径。{% else %}当前没有配置 <code>DEEPSEEK_API_KEY</code>，因此只使用本地规则，不会发送目录树。{% endif %}</small></span></label></div>
+      <p class="muted" id="folder-help" style="font-size:14px;margin:0">{{ t('journal.scan.folder_help') }}</p>
+      <div class="data-notice"><label class="data-choice" for="use-cloud-grouping"><input id="use-cloud-grouping" type="checkbox" {{ 'disabled' if not cloud_grouping_ready else '' }}><span><strong>{{ t('journal.scan.cloud_title') }}</strong><small>{% if cloud_grouping_ready %}{{ t('journal.scan.cloud_ready') }}{% else %}{{ t('journal.scan.cloud_not_ready') }}{% endif %}</small></span></label></div>
       <p class="folder-status" id="folder-status" role="status"></p>
     </div>
     <div class="progress-wrap" id="progress-wrap"><div class="progress-bar" id="progress-bar"><div class="fill" id="progress-fill"></div></div><div class="progress-copy"><span id="progress-text"></span><span id="progress-side"></span></div></div>
-    <details class="tree" id="tree-details" style="display:none"><summary>查看应用读到的目录树</summary><pre id="tree-display"></pre></details>
+    <details class="tree" id="tree-details" style="display:none"><summary>{{ t('journal.scan.tree_summary') }}</summary><pre id="tree-display"></pre></details>
 
     <section class="plan" id="plan">
-      <div class="plan-bar"><span class="plan-count"><strong id="journey-count">0</strong> 个建议旅程</span><div class="plan-actions"><button class="btn-wabi" type="button" id="btn-reanalyze">按说明重排</button><button class="btn-wabi primary" type="button" id="btn-confirm-top">确认并导入</button></div></div>
-      <div class="form-group"><label for="ai-hint">给分组规则的补充说明（可选）</label><input id="ai-hint" class="input-wabi" placeholder="例如：把同一城市的几个日期文件夹合成一组"></div>
+      <div class="plan-bar"><span class="plan-count"><strong id="journey-count">0</strong> {{ t('journal.scan.plan_count_suffix') }}</span><div class="plan-actions"><button class="btn-wabi" type="button" id="btn-reanalyze">{{ t('journal.scan.reanalyze_btn') }}</button><button class="btn-wabi primary" type="button" id="btn-confirm-top">{{ t('journal.scan.confirm_top') }}</button></div></div>
+      <div class="form-group"><label for="ai-hint">{{ t('journal.scan.hint_label') }}</label><input id="ai-hint" class="input-wabi" placeholder="{{ t('journal.scan.hint_placeholder') }}"></div>
       <div class="ai-notice" id="ai-notice"></div>
       <div class="groups" id="groups"></div>
-      <button class="btn-wabi primary" type="button" id="btn-confirm-bottom" style="width:100%;margin-top:18px">确认这些分组并导入</button>
+      <button class="btn-wabi primary" type="button" id="btn-confirm-bottom" style="width:100%;margin-top:18px">{{ t('journal.scan.confirm_bottom') }}</button>
       <p id="plan-status" role="status" style="min-height:20px;color:var(--danger);font-size:14px"></p>
     </section>
   </section>
 </div>
 
-<div class="overlay" id="working-overlay"><div class="card-wabi overlay-card"><div class="loader-orbit"></div><h2 class="overlay-title heading-serif">正在整理旅程</h2><p class="overlay-text" id="working-text">请稍候……</p></div></div>
-<div class="overlay" id="success-overlay"><div class="card-wabi overlay-card"><span class="success-seal">已录</span><h2 class="overlay-title heading-serif">旅程已经收好</h2><p class="overlay-text" id="success-text"></p><div class="success-actions"><a id="success-link" class="btn-wabi primary" href="{{ url_for('journal.journal_home') }}">翻开旅程册</a><button class="btn-wabi" id="success-close" type="button">继续调整</button></div></div></div>
+<div class="overlay" id="working-overlay"><div class="card-wabi overlay-card"><div class="loader-orbit"></div><h2 class="overlay-title heading-serif">{{ t('journal.scan.working_title') }}</h2><p class="overlay-text" id="working-text">{{ t('journal.scan.working_wait') }}</p></div></div>
+<div class="overlay" id="success-overlay"><div class="card-wabi overlay-card"><span class="success-seal">已录</span><h2 class="overlay-title heading-serif">{{ t('journal.scan.success_title') }}</h2><p class="overlay-text" id="success-text"></p><div class="success-actions"><a id="success-link" class="btn-wabi primary" href="{{ url_for('journal.journal_home') }}">{{ t('journal.scan.success_open') }}</a><button class="btn-wabi" id="success-close" type="button">{{ t('journal.scan.success_close') }}</button></div></div></div>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/folder-picker.js') }}"></script>
@@ -119,8 +119,8 @@
   const status = byId('plan-status');
   const cloudGrouping = byId('use-cloud-grouping');
   function setProgress(percent, text, side='') { progressWrap.style.display='block'; progressFill.style.width=percent+'%'; progressText.textContent=text; progressSide.textContent=side; }
-  function setBusy(button, busy, text='处理中') { if (!button) return; if (busy) { button.dataset.label=button.textContent; button.disabled=true; button.innerHTML='<span class="spinner"></span> '+text; } else { button.disabled=false; button.textContent=button.dataset.label || button.textContent; } }
-  function setConfirmBusy(busy) { ['btn-confirm-top','btn-confirm-bottom'].forEach(id => setBusy(byId(id),busy,'正在导入')); }
+  function setBusy(button, busy, text=t('common.processing')) { if (!button) return; if (busy) { button.dataset.label=button.textContent; button.disabled=true; button.innerHTML='<span class="spinner"></span> '+text; } else { button.disabled=false; button.textContent=button.dataset.label || button.textContent; } }
+  function setConfirmBusy(busy) { ['btn-confirm-top','btn-confirm-bottom'].forEach(id => setBusy(byId(id),busy,t('journal.scan.importing'))); }
   function syncSelectedPath(path) {
     const selected = (path || '').trim();
     currentSource = selected;
@@ -130,15 +130,15 @@
   }
   async function browseFolder() {
     let selected = '';
-    folderStatus.textContent = '请在系统窗口中选择照片文件夹……';
-    setBusy(browseButton,true,'等待选择');
+    folderStatus.textContent = t('journal.scan.choose_in_window');
+    setBusy(browseButton,true,t('journal.scan.waiting_pick'));
     try {
       const data = await window.LuminaireFolderPicker.choose('{{ url_for("journal.api_browse_library") }}', folderInput.value.trim());
-      if (!data) { folderStatus.textContent = '已取消选择，当前文件夹没有改变。'; return; }
+      if (!data) { folderStatus.textContent = t('journal.scan.pick_cancelled'); return; }
       selected = data.source;
       syncSelectedPath(selected);
       manualFallback.open = false;
-      folderStatus.textContent = '文件夹已选择，正在读取目录。';
+      folderStatus.textContent = t('journal.scan.picked_reading');
     } catch (error) {
       folderStatus.textContent = error.message;
       manualFallback.open = true;
@@ -149,29 +149,29 @@
   }
   async function startScan(selectedPath = null) {
     const path = (typeof selectedPath === 'string' ? selectedPath : folderInput.value).trim();
-    if (!path) { folderStatus.textContent='请先浏览选择照片文件夹。'; browseButton.focus(); return; }
-    folderStatus.textContent=''; status.textContent=''; setBusy(scanButton,true,'正在阅读'); setProgress(12,'正在读取目录结构……');
+    if (!path) { folderStatus.textContent=t('journal.scan.pick_first'); browseButton.focus(); return; }
+    folderStatus.textContent=''; status.textContent=''; setBusy(scanButton,true,t('journal.scan.reading')); setProgress(12,t('journal.scan.reading_tree'));
     try {
       const response = await fetch('{{ url_for("journal.api_scan_tree") }}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path})});
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || '目录读取失败');
+      if (!response.ok) throw new Error(data.error || t('journal.scan.tree_failed'));
       currentTree=data.tree; syncSelectedPath(data.source);
       byId('tree-display').textContent=currentTree; byId('tree-details').style.display='block';
-      setProgress(45,'目录已读取，正在拟定分组……'); await analyze('');
+      setProgress(45,t('journal.scan.tree_ready')); await analyze('');
     } catch (error) { setProgress(0,error.message); folderStatus.textContent=error.message; status.textContent=error.message; }
     finally { setBusy(scanButton,false); scanButton.disabled=!folderInput.value.trim(); }
   }
   async function analyze(hint) {
     const useCloud = Boolean(cloudGrouping && cloudGrouping.checked);
-    setBusy(byId('btn-reanalyze'),true,'正在重排'); status.textContent='';
-    setProgress(58,useCloud?'正在把目录摘要发送给配置的 DeepSeek 服务……':'正在本机按目录结构拟定分组……');
+    setBusy(byId('btn-reanalyze'),true,t('journal.scan.reanalyzing')); status.textContent='';
+    setProgress(58,useCloud?t('journal.scan.sending_cloud'):t('journal.scan.local_grouping'));
     try {
       const response = await fetch('{{ url_for("journal.api_scan_ai") }}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tree:currentTree,hint,source:currentSource,use_cloud:useCloud})});
-      const data=await response.json(); if(!response.ok) throw new Error(data.error||'分组失败');
+      const data=await response.json(); if(!response.ok) throw new Error(data.error||t('journal.scan.group_failed'));
       currentGroups=Array.isArray(data.groups)?data.groups:[]; renderGroups(); plan.style.display='block';
-      setProgress(100,'分组建议已准备好',currentGroups.length+' 组');
+      setProgress(100,t('journal.scan.plan_ready'),t('journal.scan.groups_unit',{count:currentGroups.length}));
       if(data.notice){notice.textContent=data.notice;notice.style.display='block'}else notice.style.display='none';
-      if(!currentGroups.length) status.textContent=data.error||'没有识别到可导入的照片目录。';
+      if(!currentGroups.length) status.textContent=data.error||t('journal.scan.no_groups');
     } catch(error){setProgress(0,error.message);folderStatus.textContent=error.message;status.textContent=error.message}
     finally{setBusy(byId('btn-reanalyze'),false)}
   }
@@ -182,45 +182,45 @@
       const details=document.createElement('details');details.className='group-card';
       const summary=document.createElement('summary');summary.className='group-summary';
       const chevron=document.createElement('span');chevron.className='group-chevron';chevron.textContent='▶';
-      const name=document.createElement('input');name.className='input-wabi group-name';name.value=group.name||('旅程 '+(index+1));name.maxLength=120;name.setAttribute('aria-label','旅程名称');
+      const name=document.createElement('input');name.className='input-wabi group-name';name.value=group.name||t('journal.scan.default_group',{index:index+1});name.maxLength=120;name.setAttribute('aria-label',t('journal.shelf.name_label'));
       name.addEventListener('click',event=>event.stopPropagation()); name.addEventListener('input',()=>{group.name=name.value.trim()});
-      const meta=document.createElement('span');meta.className='group-meta';meta.textContent=group.paths.length+' 条导入路径'+(group.excluded.length?' · '+group.excluded.length+' 条排除':'');
-      const remove=document.createElement('button');remove.type='button';remove.className='btn-wabi danger group-remove';remove.textContent='×';remove.setAttribute('aria-label','删除分组');
+      const meta=document.createElement('span');meta.className='group-meta';meta.textContent=group.excluded.length?t('journal.scan.paths_meta_excluded',{paths:group.paths.length,excluded:group.excluded.length}):t('journal.scan.paths_meta',{paths:group.paths.length});
+      const remove=document.createElement('button');remove.type='button';remove.className='btn-wabi danger group-remove';remove.textContent='×';remove.setAttribute('aria-label',t('journal.scan.remove_group_aria'));
       remove.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();currentGroups.splice(index,1);renderGroups()});
       summary.append(chevron,name,meta,remove); details.appendChild(summary);
       const body=document.createElement('div');body.className='group-detail';
-      if(group.reason){const reason=document.createElement('p');reason.className='group-reason';reason.textContent='分组理由：'+group.reason;body.appendChild(reason)}
-      body.appendChild(pathSection('将会导入',group.paths,false,index));
-      if(group.excluded.length) body.appendChild(pathSection('暂不导入',group.excluded,true,index));
+      if(group.reason){const reason=document.createElement('p');reason.className='group-reason';reason.textContent=t('journal.scan.reason_prefix',{reason:group.reason});body.appendChild(reason)}
+      body.appendChild(pathSection(t('journal.scan.will_import'),group.paths,false,index));
+      if(group.excluded.length) body.appendChild(pathSection(t('journal.scan.will_exclude'),group.excluded,true,index));
       details.appendChild(body);groupsEl.appendChild(details);
     });
   }
   function pathSection(title,paths,excluded,groupIndex){
     const section=document.createElement('section');section.className='path-section';const heading=document.createElement('h4');heading.textContent=title;section.appendChild(heading);
     paths.forEach(path=>{const row=document.createElement('div');row.className='path-row-item'+(excluded?' excluded':'');const label=document.createElement('span');label.textContent=(excluded?'× ':'› ')+path;row.appendChild(label);
-      if(excluded){const restore=document.createElement('button');restore.type='button';restore.className='btn-wabi restore';restore.textContent='改为导入';restore.addEventListener('click',()=>{const group=currentGroups[groupIndex];group.excluded=group.excluded.filter(item=>item!==path);if(!group.paths.includes(path))group.paths.push(path);renderGroups()});row.appendChild(restore)}
+      if(excluded){const restore=document.createElement('button');restore.type='button';restore.className='btn-wabi restore';restore.textContent=t('journal.scan.restore_btn');restore.addEventListener('click',()=>{const group=currentGroups[groupIndex];group.excluded=group.excluded.filter(item=>item!==path);if(!group.paths.includes(path))group.paths.push(path);renderGroups()});row.appendChild(restore)}
       section.appendChild(row)});return section;
   }
   async function confirmGroups(){
-    currentGroups=currentGroups.filter(group=>group.name&&group.paths.length);if(!currentGroups.length){status.textContent='至少保留一个有路径的旅程分组。';return}
-    setConfirmBusy(true);byId('working-overlay').style.display='grid';byId('working-text').textContent='正在启动本地导入……';
+    currentGroups=currentGroups.filter(group=>group.name&&group.paths.length);if(!currentGroups.length){status.textContent=t('journal.scan.need_one_group');return}
+    setConfirmBusy(true);byId('working-overlay').style.display='grid';byId('working-text').textContent=t('journal.scan.starting_import');
     try{
       const response=await fetch('{{ url_for("journal.api_scan_confirm") }}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source:currentSource,groups:currentGroups})});
-      const data=await response.json();if(!response.ok)throw new Error(data.error||'无法启动导入');await poll(data.task_id);
+      const data=await response.json();if(!response.ok)throw new Error(data.error||t('journal.scan.cannot_start'));await poll(data.task_id);
     }catch(error){byId('working-overlay').style.display='none';setConfirmBusy(false);status.textContent=error.message}
   }
   async function poll(taskId){
     for(;;){
       await new Promise(resolve=>setTimeout(resolve,900));
       try{
-        const response=await fetch('/journal/api/scan/progress/'+encodeURIComponent(taskId));const data=await response.json();if(!response.ok)throw new Error('进度记录不存在');
-        let detail=data.message||'正在整理……';
-        if(data.stage==='metadata'&&data.current_group_total)detail+=' · '+(data.current_group_photo||0)+'/'+data.current_group_total+' 张';
+        const response=await fetch('/journal/api/scan/progress/'+encodeURIComponent(taskId));const data=await response.json();if(!response.ok)throw new Error(t('journal.scan.progress_missing'));
+        let detail=data.message||t('journal.scan.organizing');
+        if(data.stage==='metadata'&&data.current_group_total)detail+=' · '+t('journal.scan.photo_progress',{done:data.current_group_photo||0,total:data.current_group_total});
         byId('working-text').textContent=detail;
         if(data.status==='done'){
-          byId('working-overlay').style.display='none';setConfirmBusy(false);byId('success-text').textContent='本次整理 '+data.journey_count+' 个旅程、'+data.photo_count+' 张照片；当前资料库共 '+data.library_journey_count+' 个旅程。';byId('success-overlay').style.display='grid';return;
+          byId('working-overlay').style.display='none';setConfirmBusy(false);byId('success-text').textContent=t('journal.scan.import_success',{journeys:data.journey_count,photos:data.photo_count,total:data.library_journey_count});byId('success-overlay').style.display='grid';return;
         }
-        if(data.status==='error')throw new Error(data.message||'导入失败');
+        if(data.status==='error')throw new Error(data.message||t('journal.scan.import_failed'));
       }catch(error){byId('working-overlay').style.display='none';setConfirmBusy(false);status.textContent=error.message;return}
     }
   }

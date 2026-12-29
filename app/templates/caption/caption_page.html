@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}从照片里拾一句话 · 杂游旅记{% endblock %}
+{% block title %}{{ t('caption.page_title') }}{% endblock %}
 {% block head %}
 <style>
   .caption-layout { display:grid; grid-template-columns:.75fr 1.25fr; gap:clamp(38px,7vw,100px); align-items:start; }
@@ -25,17 +25,17 @@
 {% endblock %}
 {% block content %}
 <div class="container-wabi caption-layout">
-  <header class="caption-intro fade-in-up"><div class="eyebrow-wabi">Words from a photograph</div><h1 class="heading-lg heading-serif">从照片里拾一句话</h1><span class="heading-hand">替记忆起个头</span><p class="lead-wabi">选几张同一时刻的照片，让图像模型给出一版初稿。它不替你回忆，只帮你跨过空白页最难写的第一句。</p><div class="ai-state">{% if ai_ready %}已配置图像模型；只有点击“发送给图像模型并生成”才会开始联网。{% else %}当前未配置 <code>LLM_API_KEY</code>，不会发送照片；配置后重启应用才可生成。{% endif %}</div></header>
+  <header class="caption-intro fade-in-up"><div class="eyebrow-wabi">Words from a photograph</div><h1 class="heading-lg heading-serif">{{ t('caption.heading') }}</h1><span class="heading-hand">{{ t('caption.hand_sub') }}</span><p class="lead-wabi">{{ t('caption.lead') }}</p><div class="ai-state">{% if ai_ready %}{{ t('caption.ai_ready') }}{% else %}{{ t('caption.ai_missing') }}{% endif %}</div></header>
   <section class="card-wabi caption-book fade-in-up stagger-2">
     <form id="caption-form" enctype="multipart/form-data">
-      <div class="form-group"><label for="prompt">给模型一点背景（可选）</label><textarea id="prompt" name="prompt" class="input-wabi" placeholder="例如：这是在镰仓下雨的下午，希望写得克制一点，不要像旅游广告。"></textarea></div>
-      <div class="form-group"><span class="field-label">文案气质</span><div class="tags" id="tags">{% for tag in ['克制','温柔','手写感','轻松','有画面','短句','散文','不煽情'] %}<button class="tag" type="button">{{ tag }}</button>{% endfor %}</div><input type="hidden" id="selected-tags" name="tags"></div>
-      <label class="photo-drop" id="photo-drop"><div><span class="seal-wabi" style="margin:0 auto 16px">选影</span><strong>选择一至八张照片</strong><span>JPG / PNG / HEIC / WEBP · 每张不超过 30MB</span></div><input class="visually-hidden" id="images" type="file" name="images" accept="image/*,.heic,.heif" multiple aria-describedby="caption-data-notice"></label>
+      <div class="form-group"><label for="prompt">{{ t('caption.prompt_label') }}</label><textarea id="prompt" name="prompt" class="input-wabi" placeholder="{{ t('caption.prompt_placeholder') }}"></textarea></div>
+      <div class="form-group"><span class="field-label">{{ t('caption.tags_label') }}</span><div class="tags" id="tags">{% for idx in range(1, 9) %}<button class="tag" type="button">{{ t('caption.tag_' ~ idx) }}</button>{% endfor %}</div><input type="hidden" id="selected-tags" name="tags"></div>
+      <label class="photo-drop" id="photo-drop"><div><span class="seal-wabi" style="margin:0 auto 16px">选影</span><strong>{{ t('caption.drop_title') }}</strong><span>{{ t('caption.drop_hint') }}</span></div><input class="visually-hidden" id="images" type="file" name="images" accept="image/*,.heic,.heif" multiple aria-describedby="caption-data-notice"></label>
       <p class="photo-count" id="photo-count"></p>
-      <div class="data-notice" id="caption-data-notice"><strong>这一步会把数据发送到你配置的云端服务。</strong>点击下方按钮后，本机会上传压缩后的照片副本、提示词、风格标签与可读取的拍摄时间到 <code>LLM_BASE_URL</code>（默认腾讯混元兼容接口）。若配置了高德或 OpenCage，第一张照片的 GPS 还会先用于地址反查。原始照片文件不会被改写。</div>
-      <button id="caption-submit" class="btn-wabi primary" type="submit" style="width:100%;margin-top:17px" aria-describedby="caption-data-notice">发送给图像模型并生成</button><p class="caption-status" id="caption-status" role="status"></p>
+      <div class="data-notice" id="caption-data-notice"><strong>{{ t('caption.data_notice_title') }}</strong>{{ t('caption.data_notice_body') }}</div>
+      <button id="caption-submit" class="btn-wabi primary" type="submit" style="width:100%;margin-top:17px" aria-describedby="caption-data-notice">{{ t('caption.submit_btn') }}</button><p class="caption-status" id="caption-status" role="status"></p>
     </form>
-    <section class="result" id="caption-result"><span class="result-label">A line for the journal</span><p class="result-text" id="summary"></p><div class="result-actions"><button class="btn-wabi" id="copy-caption" type="button">复制这段文字</button></div></section>
+    <section class="result" id="caption-result"><span class="result-label">A line for the journal</span><p class="result-text" id="summary"></p><div class="result-actions"><button class="btn-wabi" id="copy-caption" type="button">{{ t('caption.copy_btn') }}</button></div></section>
   </section>
 </div>
 {% endblock %}
@@ -43,12 +43,12 @@
 <script>
 (() => {
   const form=document.getElementById('caption-form');const input=document.getElementById('images');const drop=document.getElementById('photo-drop');const count=document.getElementById('photo-count');const status=document.getElementById('caption-status');const submit=document.getElementById('caption-submit');const result=document.getElementById('caption-result');const summary=document.getElementById('summary');const selectedTags=document.getElementById('selected-tags');
-  const updateCount=()=>{count.textContent=input.files.length?('已选择 '+input.files.length+' 张照片'):'最多选择 8 张照片'};input.addEventListener('change',updateCount);
+  const updateCount=()=>{count.textContent=input.files.length?t('caption.count_selected',{count:input.files.length}):t('caption.count_max')};input.addEventListener('change',updateCount);
   ['dragenter','dragover'].forEach(name=>drop.addEventListener(name,event=>{event.preventDefault();drop.classList.add('drag')}));['dragleave','drop'].forEach(name=>drop.addEventListener(name,event=>{event.preventDefault();drop.classList.remove('drag')}));drop.addEventListener('drop',event=>{input.files=event.dataTransfer.files;updateCount()});
   document.querySelectorAll('.tag').forEach(button=>button.addEventListener('click',()=>{button.classList.toggle('active');selectedTags.value=Array.from(document.querySelectorAll('.tag.active')).map(item=>item.textContent).join(',')}));
-  form.addEventListener('submit',async event=>{event.preventDefault();if(!input.files.length){status.textContent='请先选照片。';return}status.textContent='正在把压缩副本发送给已配置的图像模型……';submit.disabled=true;submit.innerHTML='<span class="spinner"></span> 正在发送并生成';result.style.display='none';
-    try{const response=await fetch('{{ url_for("caption.analyze_caption") }}',{method:'POST',body:new FormData(form)});const data=await response.json();if(!response.ok)throw new Error(data.error||'生成失败');summary.textContent=data.summary;result.style.display='block';status.textContent='';result.scrollIntoView({behavior:'smooth',block:'nearest'})}catch(error){status.textContent=error.message}finally{submit.disabled=false;submit.textContent='再发送并生成一版'}});
-  document.getElementById('copy-caption').addEventListener('click',async()=>{if(!summary.textContent)return;try{await navigator.clipboard.writeText(summary.textContent);document.getElementById('copy-caption').textContent='已经复制'}catch(_){status.textContent='浏览器没有允许自动复制，请手动选择文字。'}});
+  form.addEventListener('submit',async event=>{event.preventDefault();if(!input.files.length){status.textContent=t('caption.select_first');return}status.textContent=t('caption.sending');submit.disabled=true;submit.innerHTML='<span class="spinner"></span> '+t('caption.sending_btn');result.style.display='none';document.getElementById('copy-caption').textContent=t('caption.copy_btn');
+    try{const response=await fetch('{{ url_for("caption.analyze_caption") }}',{method:'POST',body:new FormData(form)});const data=await response.json();if(!response.ok)throw new Error(data.error||t('caption.failed'));summary.textContent=data.summary;result.style.display='block';status.textContent='';result.scrollIntoView({behavior:'smooth',block:'nearest'})}catch(error){status.textContent=error.message}finally{submit.disabled=false;submit.textContent=t('caption.submit_again')}});
+  document.getElementById('copy-caption').addEventListener('click',async()=>{if(!summary.textContent)return;try{await navigator.clipboard.writeText(summary.textContent);document.getElementById('copy-caption').textContent=t('caption.copied')}catch(_){status.textContent=t('caption.copy_failed')}});
   updateCount();
 })();
 </script>

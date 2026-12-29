@@ -33,6 +33,22 @@ export const RULING_STYLES = Object.freeze([
 export const PAPER_MAP = new Map(PAPER_STYLES.map(p=>[p.id,p]));
 export const RULING_MAP = new Map(RULING_STYLES.map(r=>[r.id,r]));
 
+export function paperLabel(paper){
+  const key=`scrapbook.paper.${paper.id}`;
+  const translated=globalThis.t?globalThis.t(key):key;
+  return translated===key?paper.label:translated;
+}
+export function rulingLabel(ruling){
+  const key=`scrapbook.ruling.${ruling.id}`;
+  const translated=globalThis.t?globalThis.t(key):key;
+  return translated===key?ruling.label:translated;
+}
+export function rulingShortLabel(ruling){
+  const key=`scrapbook.ruling_short.${ruling.id}`;
+  const translated=globalThis.t?globalThis.t(key):key;
+  return translated===key?ruling.short:translated;
+}
+
 let svgSequence = 0;
 function nextPrefix(prefix){return prefix || `sbp${++svgSequence}`;}
 

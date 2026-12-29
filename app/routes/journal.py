@@ -49,6 +49,7 @@ from app.services.legacy_map_migrator import (
     ensure_lightweight_legacy_map,
     extract_legacy_photo_paths,
 )
+from app.services.i18n import get_locale, t
 from app.services.map_generator import generate_map_html
 from app.services.routing_service import (
     DEFAULT_GOOGLE_ROUTES_BASE_URL,
@@ -683,9 +684,69 @@ def api_journey_routes_resolve(journey_id: str):
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
+    active_locale = get_locale()
+    if active_locale != "zh":
+        for item in results:
+            if isinstance(item, dict) and item.get("fallback_reason"):
+                item["fallback_reason"] = _localize_route_fallback(
+                    str(item["fallback_reason"]),
+                    mode=str(item.get("mode") or ""),
+                    locale=active_locale,
+                )
+
     response = jsonify({"ok": True, "results": results})
     response.headers["Cache-Control"] = "private, no-store"
     return response
+
+
+_EXACT_FALLBACK_KEYS = {
+    "两点距离不足 30 米，已直接连线": "journal.map_route.fallback_under_30m",
+    "两地相距超过 80 公里，步行路线已保持直线": "journal.map_route.fallback_walk_80km",
+    "两地相距超过 400 公里，骑行路线已保持直线": "journal.map_route.fallback_cycle_400km",
+    "两地相距过远，驾车路线已保持直线": "journal.map_route.fallback_drive_far",
+    "未配置高德地图 API Key，已保持直线连线": "journal.map_route.fallback_no_amap_key",
+    "此处景区步道在路网中未连通（规划路线绕行过远），已保持直线连线": "journal.map_route.fallback_scenic_detour",
+    "此处林间步道未收录在路网中，已直接连线（可点「调整走法」手点路径）": "journal.map_route.fallback_forest_trail",
+    "两点紧邻同一路网节点，已直接连线": "journal.map_route.fallback_same_node",
+    "已按你标记的途经点顺次连线（此林间步道暂未收录在路网中）": "journal.map_route.fallback_waypoints_forest",
+    "不足 150 米，步行直达更方便，已直接连线": "journal.map_route.fallback_transit_short",
+    "两地相距超过 3,000 公里，已保持直线": "journal.map_route.fallback_transit_far",
+    "这段路暂无可用的公交班次，已保留直线。可以改选步行、骑行或驾车，或在下方手写补充线路。": "journal.map_route.fallback_transit_none",
+    "公交服务暂时无法连接，已保留直线，稍后可重试。": "journal.map_route.fallback_transit_retry",
+}
+
+_MODE_ZH_TO_KEY = {
+    "步行": "journal.map_route.mode_walking",
+    "骑行": "journal.map_route.mode_cycling",
+    "公交": "journal.map_route.mode_transit",
+    "驾车": "journal.map_route.mode_driving",
+    "直线": "journal.map_route.mode_straight",
+}
+
+
+def _localize_route_fallback(reason: str, *, mode: str = "", locale: str = "zh") -> str:
+    if locale == "zh" or not reason:
+        return reason
+    key = _EXACT_FALLBACK_KEYS.get(reason)
+    if key:
+        return t(key, locale=locale)
+    m_key = re.fullmatch(r"未配置(.+)，已保持直线", reason)
+    if m_key:
+        provider_label = m_key.group(1)
+        if provider_label == "高德地图 API Key":
+            provider_label = f"{t('journal.map_route.provider_amap', locale=locale)} API Key"
+        return t("journal.map_route.fallback_no_key", locale=locale, provider=provider_label)
+    m_no = re.fullmatch(r"两地之间暂无可用的(.+)陆路路线，已保持直线连线", reason)
+    if m_no:
+        mode_key = _MODE_ZH_TO_KEY.get(m_no.group(1))
+        mode_label = t(mode_key, locale=locale) if mode_key else (mode or m_no.group(1))
+        return t("journal.map_route.fallback_no_land_route", locale=locale, mode=mode_label)
+    m_retry = re.fullmatch(r"(.+)路线服务暂时不可用，已先保持直线，稍后可重试", reason)
+    if m_retry:
+        mode_key = _MODE_ZH_TO_KEY.get(m_retry.group(1))
+        mode_label = t(mode_key, locale=locale) if mode_key else (mode or m_retry.group(1))
+        return t("journal.map_route.fallback_service_retry", locale=locale, mode=mode_label)
+    return reason
 
 
 @journal_bp.route("/api/journey/<journey_id>", methods=["PATCH", "DELETE"])

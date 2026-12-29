@@ -14,7 +14,8 @@
       // 后端异常页不是 JSON 时，下面仍会给出稳定的本地提示。
     }
     if (!response.ok) {
-      const error = new Error(data.error || '无法打开系统文件夹选择窗口');
+      const fallback = globalThis.t ? globalThis.t('common.picker_error') : '无法打开系统文件夹选择窗口';
+      const error = new Error(data.error || fallback);
       error.code = data.code || 'picker_error';
       throw error;
     }

@@ -97,6 +97,10 @@ def create_app(config_name: str | None = None) -> Flask:
     _register_blueprints(app)
     _guard_legacy_static_maps(app)
 
+    # 注册多语言上下文与切换接口
+    from app.services.i18n import init_i18n
+    init_i18n(app)
+
     app.logger.info("Luminaire Journeys 应用初始化完成")
     return app
 

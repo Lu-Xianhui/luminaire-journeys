@@ -85,10 +85,10 @@ export function resizeGeometry(item,dx,dy,keepAspect=true) {
   const dw=w-item.w,dh=h-item.h;
   return {w,h,x:clamp(item.x+(c-1)*dw/2-s*dh/2,-400,PAGE.width),y:clamp(item.y+s*dw/2+(c-1)*dh/2,-400,PAGE.height)};
 }
-export function chronologicalPages(entries) {
+export function chronologicalPages(entries, undatedLabel='时间未记') {
   const groups=new Map();
   for(const entry of orderedEntries(entries).filter(e=>e.has_photo)){
-    const day=entry.timestamp?.slice(0,10) || '时间未记';
+    const day=entry.timestamp?.slice(0,10) || undatedLabel;
     if(!groups.has(day))groups.set(day,[]);groups.get(day).push(entry);
   }
   const pages=[];

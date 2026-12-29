@@ -6,11 +6,13 @@ from functools import lru_cache
 
 import requests
 
+from app.services.i18n import t
+
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 
 
 @lru_cache(maxsize=32)
-def find_nearby(lat: float, lng: float, food_radius: int, attraction_radius: int) -> dict:
+def find_nearby(lat: float, lng: float, food_radius: int, attraction_radius: int, locale: str = "zh") -> dict:
     """查询餐饮与可散步地点，并按直线距离排序。"""
     query = f"""
     [out:json][timeout:24];
@@ -49,7 +51,7 @@ def find_nearby(lat: float, lng: float, food_radius: int, attraction_radius: int
             "lng": float(point_lng),
             "distance": round(distance),
             "address": _address(tags),
-            "category": _category(tags),
+            "category": _category(tags, locale),
             "osm_url": f"https://www.openstreetmap.org/?mlat={point_lat}&mlon={point_lng}#map=17/{point_lat}/{point_lng}",
         }
         if tags.get("amenity") in {"restaurant", "cafe", "fast_food"}:
@@ -78,18 +80,18 @@ def _address(tags: dict) -> str:
     return " ".join(str(part) for part in parts if part)
 
 
-def _category(tags: dict) -> str:
+def _category(tags: dict, locale: str = "zh") -> str:
     mapping = {
-        "restaurant": "餐厅",
-        "cafe": "咖啡馆",
-        "fast_food": "简餐",
-        "museum": "博物馆",
-        "viewpoint": "观景点",
-        "gallery": "画廊",
-        "attraction": "景点",
-        "park": "公园",
+        "restaurant": "recommend.cat_restaurant",
+        "cafe": "recommend.cat_cafe",
+        "fast_food": "recommend.cat_fast_food",
+        "museum": "recommend.cat_museum",
+        "viewpoint": "recommend.cat_viewpoint",
+        "gallery": "recommend.cat_gallery",
+        "attraction": "recommend.cat_attraction",
+        "park": "recommend.cat_park",
     }
     key = tags.get("amenity") or tags.get("tourism") or tags.get("leisure")
     if tags.get("historic"):
-        return "历史地点"
-    return mapping.get(key, "途中发现")
+        return t("recommend.cat_historic", locale=locale)
+    return t(mapping.get(key, "recommend.cat_default"), locale=locale)

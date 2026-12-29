@@ -7,6 +7,7 @@ import math
 import requests
 from flask import Blueprint, jsonify, render_template, request
 
+from app.services.i18n import get_locale, t
 from app.services.poi_service import find_nearby
 
 recommend_bp = Blueprint("recommend", __name__)
@@ -33,11 +34,11 @@ def nearby():
         if not (math.isfinite(lat) and math.isfinite(lng) and -90 <= lat <= 90 and -180 <= lng <= 180):
             raise ValueError
     except (TypeError, ValueError):
-        return jsonify({"error": "请输入有效的经纬度"}), 400
+        return jsonify({"error": t("error.recommend_bad_coords")}), 400
 
     try:
-        result = find_nearby(round(lat, 5), round(lng, 5), food_radius, attraction_radius)
+        result = find_nearby(round(lat, 5), round(lng, 5), food_radius, attraction_radius, get_locale())
     except (requests.RequestException, ValueError):
         logger.exception("OpenStreetMap 周边查询失败")
-        return jsonify({"error": "OpenStreetMap 暂时没有响应，请稍后再试"}), 502
+        return jsonify({"error": t("error.recommend_osm_failed")}), 502
     return jsonify({**result, "query": {"lat": lat, "lng": lng}})

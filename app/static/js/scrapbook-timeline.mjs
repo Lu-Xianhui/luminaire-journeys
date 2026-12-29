@@ -1,9 +1,10 @@
 import {clamp,photoTimeline,nearestTimelineDay,timelineWindow} from './scrapbook-core.mjs';
 
 const $=id=>document.getElementById(id);
+const tr=(key,params)=>globalThis.t?globalThis.t(key,params):key;
 function node(tag,cls,text){const el=document.createElement(tag);el.className=cls;if(text!==undefined)el.textContent=text;return el;}
-const dateLabel=key=>key==='undated'?'日期未记':key.replaceAll('-',' / ');
-const dayCount=day=>`${day.photos} 张照片${day.entries.length>day.photos?` · ${day.entries.length-day.photos} 则手记`:''}`;
+const dateLabel=key=>key==='undated'?tr('common.date_undated'):key.replaceAll('-',' / ');
+const dayCount=day=>day.entries.length>day.photos?tr('scrapbook.timeline.day_photos_notes',{photos:day.photos,notes:day.entries.length-day.photos}):tr('scrapbook.timeline.day_photos',{photos:day.photos});
 
 // Virtualize the photo string, not the calendar: every day is reachable immediately.
 export function createPhotoTimeline({entries,createPhoto,onNavigate}) {
@@ -14,15 +15,15 @@ export function createPhotoTimeline({entries,createPhoto,onNavigate}) {
     if(!day)return;
     current=day;
     $('timeline-current-date').textContent=dateLabel(day.key);
-    $('timeline-open-calendar').setAttribute('aria-label',`${dateLabel(day.key)}，${dayCount(day)}，打开日期索引`);
+    $('timeline-open-calendar').setAttribute('aria-label',tr('scrapbook.timeline.open_calendar_aria',{date:dateLabel(day.key),count:dayCount(day)}));
     const dated=day.ordinal!==null;
     $('timeline-marker').hidden=!dated;
     if(dated){
       $('timeline-marker').style.left=((day.ordinal-model.first+.5)/model.span*100)+'%';
       ruler.setAttribute('aria-valuenow',String(day.ordinal-model.first));
     }else ruler.setAttribute('aria-valuenow','0');
-    ruler.setAttribute('aria-valuetext',`${dateLabel(day.key)}，${dayCount(day)}`);
-    if(announce)$('timeline-status').textContent=`已翻到 ${dateLabel(day.key)}，${dayCount(day)}`;
+    ruler.setAttribute('aria-valuetext',`${dateLabel(day.key)} · ${dayCount(day)}`);
+    if(announce)$('timeline-status').textContent=tr('scrapbook.timeline.jumped_to',{date:dateLabel(day.key),count:dayCount(day)});
   }
   function renderWindow(){
     frame=0;
@@ -41,9 +42,9 @@ export function createPhotoTimeline({entries,createPhoto,onNavigate}) {
           else{
             cell=node('div','sb-timeline-date');
             const date=node('span','sb-date-card-number',day.key==='undated'?'—':day.key.slice(8));
-            const month=day.key==='undated'?'日期未记':`${day.key.slice(0,4)} · ${Number(day.key.slice(5,7))} 月`;
+            const month=day.key==='undated'?tr('common.date_undated'):tr('scrapbook.timeline.month_card',{year:day.key.slice(0,4),month:Number(day.key.slice(5,7))});
             cell.append(node('span','sb-date-card-month',month),date,node('span','sb-date-card-count',dayCount(day)));
-            cell.setAttribute('aria-label',dateLabel(day.key)+'，'+dayCount(day));
+            cell.setAttribute('aria-label',`${dateLabel(day.key)} · ${dayCount(day)}`);
           }
           cell.dataset.cell=i;list.insertBefore(cell,[...list.children].find(el=>Number(el.dataset.cell)>i)||null);
         }
@@ -64,7 +65,7 @@ export function createPhotoTimeline({entries,createPhoto,onNavigate}) {
     ruler.setAttribute('aria-valuemax',String(Math.max(0,model.span-1)));
     $('timeline-open-calendar').disabled=!model.days.length;
     const total=model.days.reduce((n,day)=>n+day.photos,0);
-    $('timeline-span').textContent=model.span?`${filtering?'匹配时段 ':''}${model.span} 天${filtering?'':'旅程'} · ${total} 张照片`:(model.days.length?`日期未记 · ${total} 张照片`:'没有匹配的记录');
+    $('timeline-span').textContent=model.span?tr(filtering?'scrapbook.timeline.span_filtered':'scrapbook.timeline.span_journey',{span:model.span,total}):(model.days.length?tr('scrapbook.timeline.span_undated',{total}):tr('scrapbook.timeline.span_empty'));
     // Join consecutive recorded days into ink strokes. Width expresses time, not photo count.
     const runs=[];
     for(const day of model.dated){const run=runs.at(-1);if(run&&day.ordinal===run.end+1)run.end=day.ordinal;else runs.push({start:day.ordinal,end:day.ordinal});}
@@ -81,7 +82,7 @@ export function createPhotoTimeline({entries,createPhoto,onNavigate}) {
       }
       ruler.style.setProperty('--tick-step',(100/Math.min(model.span,100))+'%');
     }
-    if(current)setCurrent(current);else{$('timeline-marker').hidden=true;$('timeline-current-date').textContent='—';$('timeline-open-calendar').setAttribute('aria-label','没有匹配的日期');ruler.setAttribute('aria-valuenow','0');ruler.setAttribute('aria-valuetext','没有带日期的记录');}
+    if(current)setCurrent(current);else{$('timeline-marker').hidden=true;$('timeline-current-date').textContent='—';$('timeline-open-calendar').setAttribute('aria-label',tr('scrapbook.timeline.no_matching_date'));ruler.setAttribute('aria-valuenow','0');ruler.setAttribute('aria-valuetext',tr('scrapbook.timeline.no_dated_records'));}
   }
   function jump(day,announce=true){
     if(!day)return;
@@ -93,7 +94,7 @@ export function createPhotoTimeline({entries,createPhoto,onNavigate}) {
     onNavigate();model=photoTimeline(entries,query);filtering=Boolean(query.trim());current=null;windowKey='';list.replaceChildren();$('timeline-status').textContent='';
     stride=readStride();
     list.style.width=Math.max(ribbon.clientWidth,model.cells.length*stride+Math.max(24,ribbon.clientWidth-stride*2))+'px';
-    if(!model.cells.length)list.append(node('p','sb-panel-hint','没有找到匹配的照片或手记。'));
+    if(!model.cells.length)list.append(node('p','sb-panel-hint',tr('scrapbook.timeline.no_matching_items')));
     ribbon.scrollLeft=0;setCurrent(model.days[0]);renderWindow();renderRuler();
   }
   function scrub(event){
@@ -123,15 +124,15 @@ export function createPhotoTimeline({entries,createPhoto,onNavigate}) {
     const monthIndex=months.indexOf(calendarMonth);
     $('calendar-previous').disabled=monthIndex<=0;$('calendar-next').disabled=monthIndex>=months.length-1;
     const monthDays=model.dated.filter(day=>day.key.startsWith(calendarMonth));
-    $('calendar-summary').textContent=calendarMonth?`${monthDays.length} 天有记录 · ${monthDays.reduce((n,d)=>n+d.photos,0)} 张照片`:'这段旅程还没有拍摄日期';
+    $('calendar-summary').textContent=calendarMonth?tr('scrapbook.timeline.calendar_summary',{days:monthDays.length,photos:monthDays.reduce((n,d)=>n+d.photos,0)}):tr('scrapbook.timeline.calendar_no_dates');
     if(!calendarMonth)return;
     const first=new Date(calendarMonth+'-01T00:00:00Z'),count=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
     for(let i=0;i<(first.getUTCDay()+6)%7;i++){const blank=node('span','sb-calendar-blank');blank.setAttribute('aria-hidden','true');grid.append(blank);}
     const byDay=new Map(monthDays.map(day=>[day.key,day]));
     for(let i=1;i<=count;i++){
       const key=`${calendarMonth}-${String(i).padStart(2,'0')}`,day=byDay.get(key),cell=node('button','sb-calendar-day');cell.type='button';cell.disabled=!day;
-      cell.append(node('span','',String(i)),node('small','',day?(day.photos?String(day.photos):'手记'):''));
-      cell.setAttribute('aria-label',dateLabel(key)+'，'+(day?dayCount(day):'没有记录'));
+      cell.append(node('span','',String(i)),node('small','',day?(day.photos?String(day.photos):tr('scrapbook.timeline.calendar_note_badge')):''));
+      cell.setAttribute('aria-label',`${dateLabel(key)} · ${day?dayCount(day):tr('scrapbook.timeline.calendar_no_record')}`);
       if(current?.key===key)cell.setAttribute('aria-current','date');
       if(day){cell.dataset.day=key;cell.addEventListener('click',()=>{jump(day);dialog.close();});}
       grid.append(cell);
@@ -139,10 +140,10 @@ export function createPhotoTimeline({entries,createPhoto,onNavigate}) {
   }
   $('timeline-open-calendar').addEventListener('click',()=>{
     onNavigate();months=[...new Set(model.dated.map(day=>day.key.slice(0,7)))];
-    $('calendar-month').replaceChildren(...months.map(month=>{const option=node('option','',`${month.slice(0,4)} 年 ${Number(month.slice(5))} 月`);option.value=month;return option;}));
+    $('calendar-month').replaceChildren(...months.map(month=>{const option=node('option','',tr('scrapbook.timeline.calendar_month_option',{year:month.slice(0,4),month:Number(month.slice(5))}));option.value=month;return option;}));
     calendarMonth=current?.ordinal!==null&&current?current.key.slice(0,7):(months[0]||'');
     $('calendar-month').disabled=!months.length;
-    const undated=model.days.find(day=>day.key==='undated');$('calendar-undated').hidden=!undated;if(undated)$('calendar-undated').textContent=`日期未记 · ${dayCount(undated)} →`;
+    const undated=model.days.find(day=>day.key==='undated');$('calendar-undated').hidden=!undated;if(undated)$('calendar-undated').textContent=tr('scrapbook.timeline.calendar_undated_btn',{count:dayCount(undated)});
     renderCalendar();dialog.showModal();
   });
   $('calendar-month').addEventListener('change',event=>{calendarMonth=event.target.value;renderCalendar();});
