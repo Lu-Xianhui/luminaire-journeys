@@ -8,6 +8,8 @@ import math
 from pathlib import Path
 from typing import Optional
 
+from app.services.i18n import get_locale, html_lang_for, t
+
 logger = logging.getLogger(__name__)
 
 ROUTE_COLORS = ["#9c443b", "#31594f", "#5c6074", "#9a7044", "#426477"]
@@ -31,6 +33,7 @@ def generate_map_html(
     source: str = "",
     entry_api: str = "",
     font_stylesheet: str = "",
+    locale: Optional[str] = None,
 ) -> str:
     """生成地图文档。
 
@@ -65,6 +68,8 @@ def generate_map_html(
         )
     clean_points.sort(key=lambda point: (point["time"] is None, point["time"] or "", point["id"]))
 
+    active_locale = locale or get_locale()
+    tr = lambda key: t(key, locale=active_locale)
     config = {
         "journeyId": journey_id,
         "source": source,
@@ -72,12 +77,35 @@ def generate_map_html(
         "editable": bool(journey_id and source and entry_api),
         "title": title,
         "routeColors": ROUTE_COLORS,
+        "locale": active_locale,
     }
     points_json = _script_json(clean_points)
     config_json = _script_json(config)
     safe_title = html.escape(title)
 
-    document = _MAP_TEMPLATE.replace("__TITLE__", safe_title)
+    document = _MAP_TEMPLATE.replace("__HTML_LANG__", html.escape(html_lang_for(active_locale), quote=True))
+    document = document.replace("__TITLE__", safe_title)
+    for token, key in (
+        ("__PAGE_SUFFIX__", "journal.map_view.fallback_title"),
+        ("__MAP_ARIA__", "journal.map_doc.map_aria"),
+        ("__MAP_HINT__", "journal.map_doc.hint"),
+        ("__MAP_LOADING__", "journal.map_doc.loading_tiles"),
+        ("__SIDEBAR_ARIA__", "journal.map_doc.sidebar_aria"),
+        ("__EDITOR_TITLE__", "journal.map_doc.editor_default_title"),
+        ("__EDITOR_CLOSE__", "journal.map_doc.editor_close_aria"),
+        ("__PHOTO_ALT__", "journal.map_doc.photo_alt"),
+        ("__PHOTO_OPEN_ARIA__", "journal.map_doc.photo_open_aria"),
+        ("__CAPTION_LABEL__", "journal.map_doc.caption_label"),
+        ("__CAPTION_PLACEHOLDER__", "journal.map_doc.caption_placeholder"),
+        ("__TIME_LABEL__", "journal.map_doc.time_label"),
+        ("__DATA_NOTE__", "journal.map_doc.data_note"),
+        ("__DELETE_BTN__", "journal.map_doc.delete_btn"),
+        ("__CANCEL_BTN__", "journal.map_doc.cancel_btn"),
+        ("__SAVE_BTN__", "journal.map_doc.save_btn"),
+        ("__LIGHTBOX_CLOSE__", "journal.map_doc.lightbox_close_aria"),
+        ("__LIGHTBOX_ALT__", "journal.map_doc.lightbox_alt"),
+    ):
+        document = document.replace(token, html.escape(tr(key), quote=True))
     document = document.replace(
         "__FONT_STYLESHEET__",
         '<link rel="stylesheet" href="' + html.escape(font_stylesheet, quote=True) + '">'
@@ -98,11 +126,11 @@ def _script_json(value) -> str:
 
 
 _MAP_TEMPLATE = r'''<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="__HTML_LANG__">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>__TITLE__ · 旅行地图</title>
+  <title>__TITLE__ · __PAGE_SUFFIX__</title>
   <link rel="preconnect" href="https://unpkg.com">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
@@ -544,11 +572,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
 </head>
 <body>
   <div class="shell">
-    <div id="map" aria-label="旅程地图">
-      <div class="map-hint" id="map-hint">蒂芙尼蓝笔尖是旅记序号 · 浅色圆章是照片数量 · 点击空白处写手记</div>
-      <div class="map-network-state" id="map-network-state" role="status">正在从 unpkg 加载地图组件，并从 OpenStreetMap 请求当前视野的在线瓦片……</div>
+    <div id="map" aria-label="__MAP_ARIA__">
+      <div class="map-hint" id="map-hint">__MAP_HINT__</div>
+      <div class="map-network-state" id="map-network-state" role="status">__MAP_LOADING__</div>
     </div>
-    <aside class="sidebar" aria-label="旅程日志">
+    <aside class="sidebar" aria-label="__SIDEBAR_ARIA__">
       <header class="sidebar-head">
         <div class="eyebrow">Travel journal</div>
         <h1>__TITLE__</h1>
@@ -560,27 +588,27 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         <span class="editor-stack-sheet back-right" aria-hidden="true"></span>
         <div class="editor-paper">
           <div class="editor-head">
-            <div><h2 class="editor-title" id="editor-title">在这里写一笔</h2><div class="coordinates" id="coordinates"></div></div>
+            <div><h2 class="editor-title" id="editor-title">__EDITOR_TITLE__</h2><div class="coordinates" id="coordinates"></div></div>
             <span class="editor-mark" aria-hidden="true"><span class="editor-calligraphy">旅笺</span><span class="editor-wax"><i>旅</i></span></span>
-            <button class="close" id="editor-close" type="button" aria-label="关闭编辑器">×</button>
+            <button class="close" id="editor-close" type="button" aria-label="__EDITOR_CLOSE__">×</button>
           </div>
-          <img class="editor-photo" id="editor-photo" alt="照片预览" role="button" tabindex="0" aria-label="打开照片大图">
-          <label for="caption">这一刻，想记下什么</label>
-          <textarea id="caption" maxlength="10000" placeholder="天气、心情、偶遇的人，或只是一句当时的话……"></textarea>
-          <label for="entry-time">时间</label>
+          <img class="editor-photo" id="editor-photo" alt="__PHOTO_ALT__" role="button" tabindex="0" aria-label="__PHOTO_OPEN_ARIA__">
+          <label for="caption">__CAPTION_LABEL__</label>
+          <textarea id="caption" maxlength="10000" placeholder="__CAPTION_PLACEHOLDER__"></textarea>
+          <label for="entry-time">__TIME_LABEL__</label>
           <input id="entry-time" type="datetime-local">
-          <p class="editor-data-note">旅程足迹与日志从本机索引读取，编辑也只写回本机；地图组件来自 unpkg，浏览当前视野会向 OpenStreetMap 请求相应在线瓦片。</p>
+          <p class="editor-data-note">__DATA_NOTE__</p>
           <div class="editor-actions">
-            <button class="action danger" id="delete-entry" type="button">移除注记</button>
-            <button class="action" id="cancel-entry" type="button">稍后再写</button>
-            <button class="action primary" id="save-entry" type="submit">收进旅记</button>
+            <button class="action danger" id="delete-entry" type="button">__DELETE_BTN__</button>
+            <button class="action" id="cancel-entry" type="button">__CANCEL_BTN__</button>
+            <button class="action primary" id="save-entry" type="submit">__SAVE_BTN__</button>
           </div>
           <p class="status" id="status" role="status"></p>
         </div>
       </form>
     </aside>
   </div>
-  <dialog id="lightbox"><button class="close lightbox-close" type="button" aria-label="关闭大图">×</button><img alt="照片大图"></dialog>
+  <dialog id="lightbox"><button class="close lightbox-close" type="button" aria-label="__LIGHTBOX_CLOSE__">×</button><img alt="__LIGHTBOX_ALT__"></dialog>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>

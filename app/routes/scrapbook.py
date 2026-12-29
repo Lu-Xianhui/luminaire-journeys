@@ -5,6 +5,7 @@ from ipaddress import ip_address
 from pathlib import Path
 from urllib.parse import urlsplit
 from flask import Blueprint, abort, current_app, jsonify, render_template, request, send_file, url_for
+from app.services.i18n import t
 from app.services.index_manager import get_entry, get_journey, list_journeys
 from app.services.library_state import choose_source, remember_source, valid_recent_sources
 from app.services.scrapbook_materials import MATERIALS
@@ -22,31 +23,31 @@ def _loopback(host):
 @scrapbook_bp.before_request
 def local_mutations_only():
     if not _loopback(request.remote_addr) or not _loopback(urlsplit(request.host_url).hostname):
-        return jsonify(error='请在这台电脑上编辑手账。'), 403
+        return jsonify(error=t('error.scrapbook_local_only')), 403
     if request.method in ('GET','HEAD','OPTIONS'): return None
     origin = request.headers.get('Origin')
     if (origin and origin.rstrip('/') != request.host_url.rstrip('/')) or request.headers.get('Sec-Fetch-Site') == 'cross-site':
-        return jsonify(error='手账编辑请求来源不正确。'), 403
+        return jsonify(error=t('error.scrapbook_origin')), 403
     if request.content_length and request.content_length > MAX_DOCUMENT_BYTES:
-        return jsonify(error='手账内容过大。'), 413
+        return jsonify(error=t('error.scrapbook_too_large')), 413
 
 def _source(required=True):
     source = choose_source(Path(current_app.config['LIBRARY_STATE_FILE']), request.args.get('source'))
-    if source is None and (required or 'source' in request.args): abort(400, description='照片资料库不存在或尚未选择。')
+    if source is None and (required or 'source' in request.args): abort(400, description=t('error.scrapbook_no_source'))
     return source
 
 def _context(journey_id):
     source = _source()
     journey = get_journey(source, journey_id)
-    if journey is None: abort(404, description='这段旅程不存在，请回旅程册重新选择。')
+    if journey is None: abort(404, description=t('error.scrapbook_no_journey'))
     return source, journey, document_path(Path(current_app.config['DATA_DIR']), source, journey_id)
 
 def _materials():
-    return [{**item, 'url':url_for('static',filename=item['atlas'])} for item in MATERIALS]
+    return [{**item, 'label': t(f"scrapbook.material.{item['id']}"), 'url':url_for('static',filename=item['atlas'])} for item in MATERIALS]
 
 def _body():
     raw = request.get_json(silent=True)
-    if not isinstance(raw, dict): raise ScrapbookValidationError('请求内容应是手账对象。')
+    if not isinstance(raw, dict): raise ScrapbookValidationError(t('error.scrapbook_bad_body'))
     return raw
 
 @scrapbook_bp.route('/')
@@ -97,7 +98,7 @@ def document(journey_id):
         return jsonify(error=str(error),revision=error.revision,conflict=True),409
     except OSError:
         logger.exception('手账文件读写失败')
-        return jsonify(error='本地保存暂时失败，请检查磁盘或文件夹权限后重试。'),503
+        return jsonify(error=t('error.scrapbook_io')),503
 
 @scrapbook_bp.route('/api/journey/<journey_id>/entry/<entry_id>')
 def entry_detail(journey_id, entry_id):
@@ -111,7 +112,7 @@ def map_stamp(journey_id):
     source, journey, path = _context(journey_id)
     data = _body()
     entry = next((e for e in journey.get('photos',[]) if e['id']==data.get('entry_id')),None)
-    if not entry: return jsonify(error='原旅程中找不到这个地点。'),404
+    if not entry: return jsonify(error=t('error.scrapbook_no_place')),404
     try:
         snapshot = create_snapshot(Path(current_app.config['DATA_DIR']),entry.get('lat'),entry.get('lng'),data.get('zoom',12),referer=request.host_url)
     except MapSnapshotError as error:

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}杂游旅记 · Luminaire Journeys{% endblock %}
+{% block title %}{{ t('meta.default_title') }}{% endblock %}
 {% block body_class %}cover-page{% endblock %}
 {% block navigation %}{% endblock %}
 {% block head %}
@@ -103,8 +103,8 @@
     <h1 class="cover-title"><span class="visually-hidden">Luminaire</span><img class="wordmark-art" src="{{ url_for('static', filename='img/luminaire-wordmark-v1.png') }}" width="2172" height="724" alt="" aria-hidden="true" fetchpriority="high"></h1>
     <span class="cover-cn">杂游旅记</span>
     <div class="cover-rule"></div>
-    <p class="cover-copy">让照片有来路，让远方有回声</p>
-    <a href="{{ url_for('main.index') }}" class="cover-enter">翻开旅记</a>
+    <p class="cover-copy">{{ t('cover.copy') }}</p>
+    <a href="{{ url_for('main.index') }}" class="cover-enter">{{ t('cover.enter') }}</a>
   </div>
   <span class="cover-folio">LOCAL EDITION · 01</span>
 </section>

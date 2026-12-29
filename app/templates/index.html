@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}杂游旅记 · 把路上的光收进来{% endblock %}
+{% block title %}{{ t('home.title') }}{% endblock %}
 {% block head %}
 <style>
   .home { overflow: hidden; }
@@ -105,12 +105,12 @@
     <div class="hero-copy fade-in-up">
       <div class="eyebrow-wabi">A private atlas of moments</div>
       <h1 class="hero-title heading-display"><span class="visually-hidden">Luminaire</span><img class="wordmark-art" src="{{ url_for('static', filename='img/luminaire-wordmark-v1.png') }}" width="2172" height="724" alt="" aria-hidden="true" fetchpriority="high"><em>杂游旅记</em></h1>
-      <p class="hero-intro">照片记住光，地图记住路，而你写下的那一句，才让一段旅程重新有了温度。</p>
+      <p class="hero-intro">{{ t('home.hero_intro') }}</p>
       <div class="hero-actions">
-        <a href="{{ url_for('journal.journal_home') }}" class="btn-wabi primary">翻开我的旅程册</a>
-        <a href="{{ url_for('journal.upload_page') }}" class="btn-wabi subtle">收进一段新旅程</a>
+        <a href="{{ url_for('journal.journal_home') }}" class="btn-wabi primary">{{ t('home.open_journeys') }}</a>
+        <a href="{{ url_for('journal.upload_page') }}" class="btn-wabi subtle">{{ t('home.add_journey') }}</a>
       </div>
-      <p class="hero-storage-note">旅程索引、日志文字与本地资料库保存在这台电脑；在线底图和可选云端功能会在操作处说明需要发送的数据。</p>
+      <p class="hero-storage-note">{{ t('home.storage_note') }}</p>
     </div>
     <div class="hero-visual fade-in-up stagger-2" aria-hidden="true" data-atmosphere>
       <div class="postcard-plane">
@@ -130,16 +130,16 @@
     <div class="chapter-line"><span class="chapter-label">Three ways to begin · 起笔</span></div>
     <div class="journal-grid">
       <a class="card-wabi journal-card" href="{{ url_for('journal.journal_home') }}" data-tilt>
-        <div><span class="card-number">I</span><p class="card-kicker">The atlas</p><h2 class="card-title heading-serif">沿着地图，重走一次</h2><p class="card-copy">照片会按时间连成足迹；缩小时轻轻合拢，放大后再逐张展开。点地图任何位置，也能补上一页没有照片的手记。</p></div>
-        <span class="card-link">进入旅程册</span>
+        <div><span class="card-number">I</span><p class="card-kicker">The atlas</p><h2 class="card-title heading-serif">{{ t('home.card_atlas_title') }}</h2><p class="card-copy">{{ t('home.card_atlas_copy') }}</p></div>
+        <span class="card-link">{{ t('home.card_atlas_link') }}</span>
       </a>
       <a class="card-wabi journal-card" href="{{ url_for('journal.upload_page') }}" data-tilt>
-        <div><span class="card-number">II</span><p class="card-kicker">New pages</p><h2 class="card-title heading-serif">照片与压缩包</h2><p class="card-copy">把零散照片或 ZIP 收进持久的本地资料库，HEIC 也能直接预览。</p></div>
-        <span class="card-link">开始收录</span>
+        <div><span class="card-number">II</span><p class="card-kicker">New pages</p><h2 class="card-title heading-serif">{{ t('home.card_upload_title') }}</h2><p class="card-copy">{{ t('home.card_upload_copy') }}</p></div>
+        <span class="card-link">{{ t('home.card_upload_link') }}</span>
       </a>
       <a class="card-wabi journal-card" href="{{ url_for('journal.scan_page') }}" data-tilt>
-        <div><span class="card-number">III</span><p class="card-kicker">Old albums</p><h2 class="card-title heading-serif">翻阅旧文件夹</h2><p class="card-copy">保留原图不动，按你的目录习惯整理旅程；下一次打开仍会回到这里。</p></div>
-        <span class="card-link">智能导入</span>
+        <div><span class="card-number">III</span><p class="card-kicker">Old albums</p><h2 class="card-title heading-serif">{{ t('home.card_scan_title') }}</h2><p class="card-copy">{{ t('home.card_scan_copy') }}</p></div>
+        <span class="card-link">{{ t('home.card_scan_link') }}</span>
       </a>
     </div>
   </section>
@@ -151,15 +151,15 @@
       </blockquote>
       <figcaption class="classic-quote-meta">
         <a class="classic-quote-source" id="classic-quote-source" href="https://zh.wikisource.org/wiki/%E7%B5%82%E5%8D%97%E5%88%A5%E6%A5%AD" target="_blank" rel="noopener noreferrer" lang="zh-Hans">— 王维《终南别业》</a>
-        <button class="classic-quote-next" id="classic-quote-next" type="button" aria-label="换一页古典原文"><span aria-hidden="true">↻</span> 换一页</button>
+        <button class="classic-quote-next" id="classic-quote-next" type="button" aria-label="{{ t('home.quote_next_aria') }}"><span aria-hidden="true">↻</span> {{ t('home.quote_next') }}</button>
       </figcaption>
       <span class="visually-hidden" id="classic-quote-announcer" aria-live="polite" aria-atomic="true"></span>
     </figure>
     <div class="principles">
-      <div class="principle"><strong>01</strong><div><h3>原图只读</h3><p>扫描、预览与写日志都不会改写你的原始照片。</p></div></div>
-      <div class="principle"><strong>02</strong><div><h3>离开网页也还在</h3><p>旅程索引与最近资料库由本地文件保存，不依赖一次性的网页状态。</p></div></div>
-      <div class="principle"><strong>03</strong><div><h3>地图就是纸页</h3><p>照片点、手写注记和整段旅程的摘要都可以随时补写。</p></div></div>
-      <div class="principle"><strong>04</strong><div><h3>联网之前说清楚</h3><p>地图会请求在线组件与瓦片；照片文案、云端分组和附近查询只在你主动使用时发送相应的照片副本、目录树或坐标。</p></div></div>
+      <div class="principle"><strong>01</strong><div><h3>{{ t('home.p1_title') }}</h3><p>{{ t('home.p1_copy') }}</p></div></div>
+      <div class="principle"><strong>02</strong><div><h3>{{ t('home.p2_title') }}</h3><p>{{ t('home.p2_copy') }}</p></div></div>
+      <div class="principle"><strong>03</strong><div><h3>{{ t('home.p3_title') }}</h3><p>{{ t('home.p3_copy') }}</p></div></div>
+      <div class="principle"><strong>04</strong><div><h3>{{ t('home.p4_title') }}</h3><p>{{ t('home.p4_copy') }}</p></div></div>
     </div>
   </section>
 </div>

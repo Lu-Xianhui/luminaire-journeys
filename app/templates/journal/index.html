@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}我的旅程册 · 杂游旅记{% endblock %}
+{% block title %}{{ t('journal.shelf.page_title') }}{% endblock %}
 {% block head %}
 <style>
   .library-head { position:relative; isolation:isolate; display:grid; grid-template-columns:1fr auto; gap:28px; align-items:end; min-height:190px; margin-bottom:38px; padding:24px clamp(18px,3vw,34px) 26px; border-top:1px solid rgba(91,76,58,.12); border-bottom:1px solid rgba(91,76,58,.16); background:linear-gradient(105deg,rgba(255,255,255,.38),transparent 56%); overflow:hidden; }
@@ -76,26 +76,26 @@
   <header class="library-head fade-in-up">
     <div>
       <div class="eyebrow-wabi">My private atlas</div>
-      <h1 class="heading-lg heading-serif">我的旅程册</h1>
-      <p class="lead-wabi">每一段路都可以继续补写。应用会记住这本资料库，下次打开不用再选择文件夹。</p>
+      <h1 class="heading-lg heading-serif">{{ t('journal.shelf.heading') }}</h1>
+      <p class="lead-wabi">{{ t('journal.shelf.lead') }}</p>
     </div>
-    <div class="library-stats" aria-label="旅程统计">
+    <div class="library-stats" aria-label="{{ t('journal.shelf.stats_aria') }}">
       <div class="stat"><strong>{{ journey_count }}</strong><span>JOURNEYS</span></div>
       <div class="stat"><strong>{{ photo_count }}</strong><span>PHOTOS</span></div>
     </div>
   </header>
 
-  <section class="shelf fade-in-up stagger-2" aria-label="当前照片资料库">
-    <div class="shelf-current"><span class="shelf-label">Current local library</span><span class="shelf-path">{{ source_root or '尚未选择照片资料库' }}</span></div>
+  <section class="shelf fade-in-up stagger-2" aria-label="{{ t('journal.shelf.library_aria') }}">
+    <div class="shelf-current"><span class="shelf-label">Current local library</span><span class="shelf-path">{{ source_root or t('journal.shelf.no_library') }}</span></div>
     <div class="shelf-switch">
       {% if recent_sources %}
-      <label class="visually-hidden" for="source-select">切换最近资料库</label>
+      <label class="visually-hidden" for="source-select">{{ t('journal.shelf.switch_label') }}</label>
       <select id="source-select" class="input-wabi">
         {% for item in recent_sources %}<option value="{{ item }}" {{ 'selected' if item == source_root else '' }}>{{ item }}</option>{% endfor %}
       </select>
-      <button type="button" class="btn-wabi" id="switch-source">切换</button>
+      <button type="button" class="btn-wabi" id="switch-source">{{ t('common.switch') }}</button>
       {% endif %}
-      <a href="{{ url_for('journal.scan_page') }}" class="btn-wabi" data-browse-folder>浏览新文件夹</a>
+      <a href="{{ url_for('journal.scan_page') }}" class="btn-wabi" data-browse-folder>{{ t('journal.shelf.browse_new') }}</a>
     </div>
   </section>
 
@@ -106,31 +106,31 @@
       <span class="journey-folio">{{ '%02d'|format(loop.index) }}</span>
       <div class="journey-body">
         <h2 class="journey-title heading-serif">{{ j.name }}</h2>
-        <p class="journey-description">{{ j.description or '这段旅程还没有摘要，打开地图写下第一句吧。' }}</p>
-        <span class="journey-meta">{{ j.photos|length }} 张照片与注记{% if j.date_range %} · {{ j.date_range.start[:10] }}{% if j.date_range.end[:10] != j.date_range.start[:10] %} — {{ j.date_range.end[:10] }}{% endif %}{% endif %}</span>
+        <p class="journey-description">{{ j.description or t('journal.shelf.no_desc') }}</p>
+        <span class="journey-meta">{{ t('journal.shelf.photo_count', count=j.photos|length) }}{% if j.date_range %} · {{ j.date_range.start[:10] }}{% if j.date_range.end[:10] != j.date_range.start[:10] %} — {{ j.date_range.end[:10] }}{% endif %}{% endif %}</span>
       </div>
       <div class="journey-actions">
-        <a href="{{ url_for('scrapbook.editor', journey_id=j.id, source=source_root) }}" class="btn-wabi">写手账</a>
-        <button type="button" class="btn-wabi journey-menu" data-edit="{{ j.id }}" data-name="{{ j.name|e }}" data-description="{{ j.description|e }}" aria-label="编辑 {{ j.name }}">✎</button>
-        <a href="{{ url_for('journal.journey_map_view', journey_id=j.id, source=source_root) }}" class="btn-wabi primary">打开地图</a>
+        <a href="{{ url_for('scrapbook.editor', journey_id=j.id, source=source_root) }}" class="btn-wabi">{{ t('journal.shelf.write_scrapbook') }}</a>
+        <button type="button" class="btn-wabi journey-menu" data-edit="{{ j.id }}" data-name="{{ j.name|e }}" data-description="{{ j.description|e }}" aria-label="{{ t('journal.shelf.edit_aria', name=j.name) }}">✎</button>
+        <a href="{{ url_for('journal.journey_map_view', journey_id=j.id, source=source_root) }}" class="btn-wabi primary">{{ t('journal.shelf.open_map') }}</a>
       </div>
     </article>
     {% endfor %}
   </div>
   {% else %}
   <section class="empty-state fade-in-up stagger-3">
-    <div class="empty-copy"><span class="seal-wabi">初页</span><h2 class="heading-serif">这本旅记还没有落笔</h2><p>{% if source_root %}当前资料库里还没有旅程。可以直接收进照片，也可以扫描整个旧相册。{% else %}先选择一个照片文件夹，或上传几张带位置的旅行照片。{% endif %}</p><a href="{{ url_for('journal.upload_page') }}" class="btn-wabi primary">收进照片</a> <a href="{{ url_for('journal.scan_page') }}" class="btn-wabi" data-browse-folder>浏览文件夹</a></div>
+    <div class="empty-copy"><span class="seal-wabi">初页</span><h2 class="heading-serif">{{ t('journal.shelf.empty_title') }}</h2><p>{% if source_root %}{{ t('journal.shelf.empty_with_source') }}{% else %}{{ t('journal.shelf.empty_no_source') }}{% endif %}</p><a href="{{ url_for('journal.upload_page') }}" class="btn-wabi primary">{{ t('nav.upload') }}</a> <a href="{{ url_for('journal.scan_page') }}" class="btn-wabi" data-browse-folder>{{ t('journal.shelf.browse_folder') }}</a></div>
   </section>
   {% endif %}
 </div>
 
 <dialog id="journey-dialog">
   <form class="dialog-body" id="journey-form">
-    <div class="dialog-head"><div><div class="eyebrow-wabi">Edit this chapter</div><h2 class="heading-serif">补写旅程扉页</h2></div><button type="button" class="btn-wabi dialog-close" aria-label="关闭">×</button></div>
-    <div class="form-group"><label for="journey-name">旅程名称</label><input id="journey-name" class="input-wabi" maxlength="120" required></div>
-    <div class="form-group"><label for="journey-description">整段旅程的摘要</label><textarea id="journey-description" class="input-wabi" maxlength="10000" placeholder="例如：海风很大，但那天没有人想早一点回去。"></textarea></div>
+    <div class="dialog-head"><div><div class="eyebrow-wabi">Edit this chapter</div><h2 class="heading-serif">{{ t('journal.shelf.dialog_title') }}</h2></div><button type="button" class="btn-wabi dialog-close" aria-label="{{ t('common.close') }}">×</button></div>
+    <div class="form-group"><label for="journey-name">{{ t('journal.shelf.name_label') }}</label><input id="journey-name" class="input-wabi" maxlength="120" required></div>
+    <div class="form-group"><label for="journey-description">{{ t('journal.shelf.desc_label') }}</label><textarea id="journey-description" class="input-wabi" maxlength="10000" placeholder="{{ t('journal.shelf.desc_placeholder') }}"></textarea></div>
     <p class="dialog-status" id="dialog-status" role="status"></p>
-    <div class="dialog-actions"><button type="button" class="btn-wabi danger" id="delete-journey">移出旅程册</button><button type="button" class="btn-wabi dialog-close">取消</button><button type="submit" class="btn-wabi primary">保存扉页</button></div>
+    <div class="dialog-actions"><button type="button" class="btn-wabi danger" id="delete-journey">{{ t('journal.shelf.delete_btn') }}</button><button type="button" class="btn-wabi dialog-close">{{ t('common.cancel') }}</button><button type="submit" class="btn-wabi primary">{{ t('journal.shelf.save_btn') }}</button></div>
   </form>
 </dialog>
 {% endblock %}
@@ -144,7 +144,7 @@
     const selected = document.getElementById('source-select').value;
     const response = await fetch('{{ url_for("journal.api_select_library") }}', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({source:selected})});
     const data = await response.json();
-    if (response.ok) window.location.href = data.redirect; else window.alert(data.error || '无法切换资料库');
+    if (response.ok) window.location.href = data.redirect; else window.alert(data.error || t('journal.shelf.switch_failed'));
   });
 
   document.querySelectorAll('[data-browse-folder]').forEach(link => link.addEventListener('click', async event => {
@@ -152,7 +152,7 @@
     event.preventDefault();
     const fallbackUrl = link.href;
     const originalLabel = link.textContent;
-    link.textContent = '等待系统窗口…';
+    link.textContent = t('common.waiting_system_window');
     link.setAttribute('aria-busy', 'true');
     try {
       const data = await window.LuminaireFolderPicker.choose('{{ url_for("journal.api_browse_library") }}', source);
@@ -178,18 +178,18 @@
   document.querySelectorAll('.dialog-close').forEach(button => button.addEventListener('click', () => dialog.close()));
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   form?.addEventListener('submit', async event => {
-    event.preventDefault(); status.textContent = '正在保存……';
+    event.preventDefault(); status.textContent = t('common.saving');
     const response = await fetch('/journal/api/journey/' + encodeURIComponent(journeyId), {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({source, name:nameInput.value, description:descriptionInput.value})});
     const data = await response.json();
-    if (!response.ok) { status.textContent = data.error || '保存失败'; return; }
+    if (!response.ok) { status.textContent = data.error || t('common.save_failed'); return; }
     window.location.reload();
   });
   document.getElementById('delete-journey')?.addEventListener('click', async () => {
-    if (!window.confirm('只从旅程册移除这条记录；原始照片不会删除。继续吗？')) return;
-    status.textContent = '正在移出旅程册……';
+    if (!window.confirm(t('journal.shelf.confirm_delete'))) return;
+    status.textContent = t('journal.shelf.deleting');
     const response = await fetch('/journal/api/journey/' + encodeURIComponent(journeyId), {method:'DELETE', headers:{'Content-Type':'application/json'}, body:JSON.stringify({source})});
     const data = await response.json();
-    if (!response.ok) { status.textContent = data.error || '操作失败'; return; }
+    if (!response.ok) { status.textContent = data.error || t('common.op_failed'); return; }
     window.location.reload();
   });
 })();
