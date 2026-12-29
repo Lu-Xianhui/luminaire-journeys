@@ -85,3 +85,57 @@ def test_language_switch_endpoint_and_page_rendering(client, app, tmp_path):
     assert 'lang="ja"' in html_sb_ja and "すべての飾り · 60 種" in html_sb_ja
     # Decorative English script subtitles stay untranslated
     assert "Moments on a string" in html_sb_ja and "Little treasures" in html_sb_ja
+
+
+def test_map_view_and_map_document_i18n_and_single_typography_link(client, app, tmp_path):
+    source = tmp_path / "kansai"
+    source.mkdir()
+    Image.new("RGB", (60, 40), "#8eaa99").save(source / "kyoto.jpg")
+    Image.new("RGB", (60, 40), "#a88f70").save(source / "osaka.jpg")
+    jid = add_journey(
+        source,
+        "Kansai Walk",
+        [
+            dict(path="kyoto.jpg", lat=35.0116, lng=135.7681, timestamp="2026-10-20T09:00:00"),
+            dict(path="osaka.jpg", lat=34.6937, lng=135.5023, timestamp="2026-10-20T14:00:00"),
+        ],
+    )
+    remember_source(Path(app.config["LIBRARY_STATE_FILE"]), source)
+    query = urlencode({"source": str(source)})
+
+    # English map shell + iframe document
+    assert client.post("/api/language", json={"lang": "en"}).status_code == 200
+    map_page_en = client.get(f"/journal/journey/{jid}/map?{query}").get_data(as_text=True)
+    assert "Back to Journeys" in map_page_en
+    assert "Edit Chapter" in map_page_en
+    assert "2 regions visited" in map_page_en
+    assert 'aria-label="Previous region"' in map_page_en
+    assert 'aria-label="Next region"' in map_page_en
+
+    map_doc_en = client.get(f"/journal/api/journey/{jid}/map-document?{query}").get_data(as_text=True)
+    assert 'lang="en"' in map_doc_en
+    assert map_doc_en.count("typography.css") == 1
+    assert "Photo route planner" in map_doc_en
+    assert "Snap to road (Bus)" in map_doc_en
+    assert "Shape route" in map_doc_en
+
+    # Japanese map shell + iframe document
+    assert client.post("/api/language", json={"lang": "ja"}).status_code == 200
+    map_page_ja = client.get(f"/journal/journey/{jid}/map?{query}").get_data(as_text=True)
+    assert "扉頁を編集" in map_page_ja
+    assert "2 つの地域を巡る" in map_page_ja
+    assert 'aria-label="次の地域"' in map_page_ja
+
+    map_doc_ja = client.get(f"/journal/api/journey/{jid}/map-document?{query}").get_data(as_text=True)
+    assert 'lang="ja"' in map_doc_ja
+    assert map_doc_ja.count("typography.css") == 1
+    assert "写真ルート案内" in map_doc_ja
+    assert "道路に沿わせる（バス）" in map_doc_ja
+    assert "経路を調整" in map_doc_ja
+
+    # Route fallback reason localization keeps zh intact and translates en/ja
+    from app.routes.journal import _localize_route_fallback
+    assert "Over 80 km" in _localize_route_fallback("两地相距超过 80 公里，步行路线已保持直线", locale="en")
+    assert "80 km" in _localize_route_fallback("两地相距超过 80 公里，步行路线已保持直线", locale="ja")
+    assert "retry" in _localize_route_fallback("步行路线服务暂时不可用，已先保持直线，稍后可重试", locale="en").lower()
+    assert "再試行" in _localize_route_fallback("公交服务暂时无法连接，已保留直线，稍后可重试。", locale="ja")

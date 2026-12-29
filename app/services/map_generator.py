@@ -8,7 +8,7 @@ import math
 from pathlib import Path
 from typing import Optional
 
-from app.services.i18n import get_locale, html_lang_for, t
+from app.services.i18n import get_locale, html_lang_for, load_catalog, t
 
 from app.services.index_manager import _normalise_route_preferences as _clean_route_preferences
 
@@ -38,7 +38,7 @@ def generate_map_html(
     route_preferences_api: str = "",
     route_preferences: Optional[dict] = None,
     routing_providers: Optional[dict] = None,
-    font_stylesheet: str = "",
+    font_stylesheet: str = "/static/css/typography.css",
     locale: Optional[str] = None,
 ) -> str:
     """生成地图文档。
@@ -78,6 +78,13 @@ def generate_map_html(
 
     active_locale = locale or get_locale()
     tr = lambda key: t(key, locale=active_locale)
+    active_html_lang = html_lang_for(active_locale)
+    catalog = load_catalog(active_locale)
+    map_i18n = {
+        key.removeprefix("journal."): val
+        for key, val in catalog.items()
+        if key.startswith(("journal.map_doc.", "journal.map_route."))
+    }
     clean_route_prefs = _clean_route_preferences(route_preferences)
     clean_providers = routing_providers if isinstance(routing_providers, dict) else {}
 
@@ -105,7 +112,7 @@ def generate_map_html(
     config_json = _script_json(config)
     safe_title = html.escape(title)
 
-    document = _MAP_TEMPLATE.replace("__HTML_LANG__", html.escape(html_lang_for(active_locale), quote=True))
+    document = _MAP_TEMPLATE.replace("__HTML_LANG__", html.escape(active_html_lang, quote=True))
     document = document.replace("__TITLE__", safe_title)
     for token, key in (
         ("__PAGE_SUFFIX__", "journal.map_view.fallback_title"),
@@ -126,6 +133,45 @@ def generate_map_html(
         ("__SAVE_BTN__", "journal.map_doc.save_btn"),
         ("__LIGHTBOX_CLOSE__", "journal.map_doc.lightbox_close_aria"),
         ("__LIGHTBOX_ALT__", "journal.map_doc.lightbox_alt"),
+        ("__CLUSTER_UNIT_HTML__", "journal.map_doc.cluster_unit"),
+        ("__SEG_POPOVER_ARIA__", "journal.map_route.popover_aria"),
+        ("__SEG_PREV_ARIA__", "journal.map_route.prev_aria"),
+        ("__SEG_TITLE_DEFAULT__", "journal.map_route.popover_title_default"),
+        ("__SEG_NEXT_ARIA__", "journal.map_route.next_aria"),
+        ("__SEG_CLOSE_ARIA__", "journal.map_route.close_aria"),
+        ("__SEG_MODES_ARIA__", "journal.map_route.segment_modes_aria"),
+        ("__MODE_STRAIGHT__", "journal.map_route.mode_straight"),
+        ("__MODE_WALKING__", "journal.map_route.mode_walking"),
+        ("__MODE_CYCLING__", "journal.map_route.mode_cycling"),
+        ("__MODE_TRANSIT__", "journal.map_route.mode_transit"),
+        ("__MODE_TRANSIT_TITLE__", "journal.map_route.mode_transit_title"),
+        ("__MODE_DRIVING__", "journal.map_route.mode_driving"),
+        ("__SEG_RETRY_BTN__", "journal.map_route.retry_btn"),
+        ("__SEG_PLANS_ARIA__", "journal.map_route.plans_aria"),
+        ("__SEG_STYLE_LABEL__", "journal.map_route.straight_style_label"),
+        ("__SEG_STYLE_ARIA__", "journal.map_route.straight_style_aria"),
+        ("__STYLE_DIRECT__", "journal.map_route.style_direct"),
+        ("__STYLE_FLIGHT__", "journal.map_route.style_flight"),
+        ("__STYLE_FERRY__", "journal.map_route.style_ferry"),
+        ("__TRANSIT_ROAD_LABEL__", "journal.map_route.transit_road_label_default"),
+        ("__TRANSIT_ROAD_BTN__", "journal.map_route.transit_road_btn_enable"),
+        ("__WP_ADJUST__", "journal.map_route.waypoint_adjust"),
+        ("__WP_DEFAULT_COUNT__", "journal.map_route.waypoint_default_count"),
+        ("__WP_UNDO__", "journal.map_route.waypoint_undo"),
+        ("__WP_CLEAR__", "journal.map_route.waypoint_clear"),
+        ("__WP_HELP__", "journal.map_route.waypoint_help_edit"),
+        ("__NOTE_LABEL__", "journal.map_route.note_label"),
+        ("__NOTE_PLACEHOLDER__", "journal.map_route.note_placeholder_default"),
+        ("__NOTE_CLEAR_ARIA__", "journal.map_route.note_clear_aria"),
+        ("__NOTE_CLEAR_BTN__", "journal.map_route.note_clear_btn"),
+        ("__SAVE_HINT__", "journal.map_route.save_hint_default"),
+        ("__CONFIRM_BTN__", "journal.map_route.confirm_btn"),
+        ("__ROUTE_TOOLBAR_ARIA__", "journal.map_route.toolbar_aria"),
+        ("__ROUTE_TOOLBAR_LABEL__", "journal.map_route.toolbar_label"),
+        ("__ROUTE_GLOBAL_MODES_ARIA__", "journal.map_route.global_modes_aria"),
+        ("__ROUTE_CANCEL_BTN__", "journal.map_route.cancel_btn"),
+        ("__ROUTE_INFO_BTN__", "journal.map_route.info_btn"),
+        ("__ROUTE_PRIVACY_NOTE__", "journal.map_route.privacy_note"),
     ):
         document = document.replace(token, html.escape(tr(key), quote=True))
     document = document.replace(
@@ -135,6 +181,11 @@ def generate_map_html(
     )
     document = document.replace("__POINTS_JSON__", points_json)
     document = document.replace("__CONFIG_JSON__", config_json)
+    document = document.replace("__MAP_I18N_JSON__", _script_json(map_i18n))
+    document = document.replace("__HTML_LANG_JSON__", _script_json(active_html_lang))
+    document = document.replace("__OFFLINE_CLICK_ERR_JSON__", _script_json(tr("journal.map_doc.status_offline_click_error")))
+    document = document.replace("__OFFLINE_UNLOCATED_STATUS_JSON__", _script_json(tr("journal.map_doc.status_offline_unlocated")))
+    document = document.replace("__MAP_HINT_JSON__", _script_json(tr("journal.map_doc.hint")))
     if output_path:
         output_path = Path(output_path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -158,7 +209,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="/static/css/typography.css">
+  __FONT_STYLESHEET__
   <style>
     :root {
       --paper: #f2ecdf;
@@ -1645,7 +1696,6 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       .route-btn[aria-pressed="true"] { color: HighlightText; background: Highlight; }
     }
   </style>
-  __FONT_STYLESHEET__
 </head>
 <body>
   <div class="shell">
@@ -1654,75 +1704,75 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       <div class="map-folio-frame" aria-hidden="true"></div>
       <div class="map-hint" id="map-hint">__MAP_HINT__</div>
       <div class="route-dock" id="route-dock">
-        <div class="segment-popover" id="segment-popover" role="dialog" aria-label="单段路线设置" hidden>
+        <div class="segment-popover" id="segment-popover" role="dialog" aria-label="__SEG_POPOVER_ARIA__" hidden>
           <div class="segment-popover-head">
             <div class="segment-nav-group">
-              <button class="segment-nav-btn" id="segment-prev" type="button" aria-label="上一段路线" title="上一段路线">‹</button>
-              <h2 class="segment-popover-title" id="segment-title">路段连线</h2>
-              <button class="segment-nav-btn" id="segment-next" type="button" aria-label="下一段路线" title="下一段路线">›</button>
+              <button class="segment-nav-btn" id="segment-prev" type="button" aria-label="__SEG_PREV_ARIA__" title="__SEG_PREV_ARIA__">‹</button>
+              <h2 class="segment-popover-title" id="segment-title">__SEG_TITLE_DEFAULT__</h2>
+              <button class="segment-nav-btn" id="segment-next" type="button" aria-label="__SEG_NEXT_ARIA__" title="__SEG_NEXT_ARIA__">›</button>
             </div>
-            <button class="close" id="segment-close" type="button" aria-label="关闭路段面板">×</button>
+            <button class="close" id="segment-close" type="button" aria-label="__SEG_CLOSE_ARIA__">×</button>
           </div>
           <div class="segment-overlap-bar" id="segment-overlap-bar" hidden></div>
           <p class="segment-popover-endpoints" id="segment-endpoints"></p>
           <div class="segment-popover-controls">
-            <div class="route-mode-group" role="group" aria-label="切换此段路线方式">
-              <button class="route-btn" type="button" data-segment-mode="straight" aria-pressed="true"><span class="route-swatch" aria-hidden="true"></span>直线</button>
-              <button class="route-btn" type="button" data-segment-mode="walking" aria-pressed="false"><span class="route-swatch is-walk" aria-hidden="true"></span>步行</button>
-              <button class="route-btn" type="button" data-segment-mode="cycling" aria-pressed="false"><span class="route-swatch is-cycle" aria-hidden="true"></span>骑行</button>
-              <button class="route-btn" type="button" data-segment-mode="transit" aria-pressed="false" title="公交、地铁与轮渡"><span class="route-swatch is-transit" aria-hidden="true"></span>公交</button>
-              <button class="route-btn" type="button" data-segment-mode="driving" aria-pressed="false"><span class="route-swatch is-drive" aria-hidden="true"></span>驾车</button>
+            <div class="route-mode-group" role="group" aria-label="__SEG_MODES_ARIA__">
+              <button class="route-btn" type="button" data-segment-mode="straight" aria-pressed="true"><span class="route-swatch" aria-hidden="true"></span>__MODE_STRAIGHT__</button>
+              <button class="route-btn" type="button" data-segment-mode="walking" aria-pressed="false"><span class="route-swatch is-walk" aria-hidden="true"></span>__MODE_WALKING__</button>
+              <button class="route-btn" type="button" data-segment-mode="cycling" aria-pressed="false"><span class="route-swatch is-cycle" aria-hidden="true"></span>__MODE_CYCLING__</button>
+              <button class="route-btn" type="button" data-segment-mode="transit" aria-pressed="false" title="__MODE_TRANSIT_TITLE__"><span class="route-swatch is-transit" aria-hidden="true"></span>__MODE_TRANSIT__</button>
+              <button class="route-btn" type="button" data-segment-mode="driving" aria-pressed="false"><span class="route-swatch is-drive" aria-hidden="true"></span>__MODE_DRIVING__</button>
             </div>
-            <button class="route-mini-btn" id="segment-retry" type="button" hidden>重试</button>
+            <button class="route-mini-btn" id="segment-retry" type="button" hidden>__SEG_RETRY_BTN__</button>
           </div>
           <p class="segment-popover-detail" id="segment-detail" role="status"></p>
-          <div class="transit-plans" id="segment-plans" role="group" aria-label="公交与地铁候选方案" hidden></div>
+          <div class="transit-plans" id="segment-plans" role="group" aria-label="__SEG_PLANS_ARIA__" hidden></div>
           <div class="segment-style-bar" id="segment-style-bar" hidden>
-            <span class="segment-style-label">直线样式</span>
-            <div class="segment-style-group" role="group" aria-label="选择直线呈现样式">
-              <button class="segment-style-btn" type="button" data-straight-style="direct" aria-pressed="true">普通直连</button>
-              <button class="segment-style-btn" type="button" data-straight-style="flight" aria-pressed="false">航班航线</button>
-              <button class="segment-style-btn" type="button" data-straight-style="ferry" aria-pressed="false">水路轮渡</button>
+            <span class="segment-style-label">__SEG_STYLE_LABEL__</span>
+            <div class="segment-style-group" role="group" aria-label="__SEG_STYLE_ARIA__">
+              <button class="segment-style-btn" type="button" data-straight-style="direct" aria-pressed="true">__STYLE_DIRECT__</button>
+              <button class="segment-style-btn" type="button" data-straight-style="flight" aria-pressed="false">__STYLE_FLIGHT__</button>
+              <button class="segment-style-btn" type="button" data-straight-style="ferry" aria-pressed="false">__STYLE_FERRY__</button>
             </div>
           </div>
           <div class="segment-style-bar" id="segment-transit-road-bar" hidden>
-            <span class="segment-style-label" id="segment-transit-road-label">缺班次时可按公路画公交线</span>
-            <button class="segment-style-btn" id="segment-transit-road-btn" type="button" aria-pressed="false">按公路贴合（公交车）</button>
+            <span class="segment-style-label" id="segment-transit-road-label">__TRANSIT_ROAD_LABEL__</span>
+            <button class="segment-style-btn" id="segment-transit-road-btn" type="button" aria-pressed="false">__TRANSIT_ROAD_BTN__</button>
           </div>
           <div class="segment-waypoint-bar" id="segment-waypoint-bar" hidden>
-            <button class="route-mini-btn" id="segment-waypoint-toggle" type="button" aria-pressed="false">调整走法</button>
-            <span class="segment-waypoint-count" id="segment-waypoint-count">按推荐路网规划</span>
-            <button class="route-mini-btn" id="segment-waypoint-undo" type="button" hidden>撤销</button>
-            <button class="route-mini-btn danger" id="segment-waypoint-clear" type="button" hidden>恢复推荐</button>
-            <p class="segment-waypoint-help" id="segment-waypoint-help" hidden>点击地图任意处添加隐藏途经点 · 拖动圆环改道 · 右键圆环删除；点「确认」后圆环自动隐藏。</p>
+            <button class="route-mini-btn" id="segment-waypoint-toggle" type="button" aria-pressed="false">__WP_ADJUST__</button>
+            <span class="segment-waypoint-count" id="segment-waypoint-count">__WP_DEFAULT_COUNT__</span>
+            <button class="route-mini-btn" id="segment-waypoint-undo" type="button" hidden>__WP_UNDO__</button>
+            <button class="route-mini-btn danger" id="segment-waypoint-clear" type="button" hidden>__WP_CLEAR__</button>
+            <p class="segment-waypoint-help" id="segment-waypoint-help" hidden>__WP_HELP__</p>
           </div>
           <div class="segment-note-bar" id="segment-note-bar" hidden>
-            <label class="segment-note-label" for="segment-note-input">手写补充（线路 / 交通备注）</label>
+            <label class="segment-note-label" for="segment-note-input">__NOTE_LABEL__</label>
             <div class="segment-note-field">
-              <input class="segment-note-input" id="segment-note-input" type="text" maxlength="120" placeholder="可补记线路、班次、轮渡、缆车或交通备注…">
-              <button class="route-mini-btn segment-note-clear" id="segment-note-clear" type="button" aria-label="清空手写补充" hidden>清空</button>
+              <input class="segment-note-input" id="segment-note-input" type="text" maxlength="120" placeholder="__NOTE_PLACEHOLDER__">
+              <button class="route-mini-btn segment-note-clear" id="segment-note-clear" type="button" aria-label="__NOTE_CLEAR_ARIA__" hidden>__NOTE_CLEAR_BTN__</button>
             </div>
           </div>
           <div class="segment-popover-actions">
-            <p class="segment-popover-foot" id="segment-save-hint">可单独调整此段，更改自动保存在本机</p>
-            <button class="segment-confirm-btn" id="segment-confirm" type="button">确认</button>
+            <p class="segment-popover-foot" id="segment-save-hint">__SAVE_HINT__</p>
+            <button class="segment-confirm-btn" id="segment-confirm" type="button">__CONFIRM_BTN__</button>
           </div>
         </div>
-        <div class="route-toolbar" id="route-toolbar" role="region" aria-label="照片路线规划" hidden>
+        <div class="route-toolbar" id="route-toolbar" role="region" aria-label="__ROUTE_TOOLBAR_ARIA__" hidden>
           <div class="route-toolbar-row">
-            <span class="route-toolbar-label">连线</span>
-            <div class="route-mode-group" role="group" aria-label="整段旅程连线方式">
-              <button class="route-btn" type="button" data-route-mode="straight" aria-pressed="true"><span class="route-swatch" aria-hidden="true"></span>直线</button>
-              <button class="route-btn" type="button" data-route-mode="walking" aria-pressed="false"><span class="route-swatch is-walk" aria-hidden="true"></span>步行</button>
-              <button class="route-btn" type="button" data-route-mode="cycling" aria-pressed="false"><span class="route-swatch is-cycle" aria-hidden="true"></span>骑行</button>
-              <button class="route-btn" type="button" data-route-mode="transit" aria-pressed="false" title="公交、地铁与轮渡"><span class="route-swatch is-transit" aria-hidden="true"></span>公交</button>
-              <button class="route-btn" type="button" data-route-mode="driving" aria-pressed="false"><span class="route-swatch is-drive" aria-hidden="true"></span>驾车</button>
+            <span class="route-toolbar-label">__ROUTE_TOOLBAR_LABEL__</span>
+            <div class="route-mode-group" role="group" aria-label="__ROUTE_GLOBAL_MODES_ARIA__">
+              <button class="route-btn" type="button" data-route-mode="straight" aria-pressed="true"><span class="route-swatch" aria-hidden="true"></span>__MODE_STRAIGHT__</button>
+              <button class="route-btn" type="button" data-route-mode="walking" aria-pressed="false"><span class="route-swatch is-walk" aria-hidden="true"></span>__MODE_WALKING__</button>
+              <button class="route-btn" type="button" data-route-mode="cycling" aria-pressed="false"><span class="route-swatch is-cycle" aria-hidden="true"></span>__MODE_CYCLING__</button>
+              <button class="route-btn" type="button" data-route-mode="transit" aria-pressed="false" title="__MODE_TRANSIT_TITLE__"><span class="route-swatch is-transit" aria-hidden="true"></span>__MODE_TRANSIT__</button>
+              <button class="route-btn" type="button" data-route-mode="driving" aria-pressed="false"><span class="route-swatch is-drive" aria-hidden="true"></span>__MODE_DRIVING__</button>
             </div>
-            <button class="route-mini-btn danger" id="route-cancel" type="button" hidden>停止</button>
-            <button class="route-mini-btn" id="route-info-toggle" type="button" aria-expanded="false" aria-controls="route-privacy-note">说明</button>
+            <button class="route-mini-btn danger" id="route-cancel" type="button" hidden>__ROUTE_CANCEL_BTN__</button>
+            <button class="route-mini-btn" id="route-info-toggle" type="button" aria-expanded="false" aria-controls="route-privacy-note">__ROUTE_INFO_BTN__</button>
           </div>
           <p class="route-summary" id="route-summary" role="status"></p>
-          <p class="route-privacy-note" id="route-privacy-note" hidden>路线服务会收到路段起终点坐标，步行、骑行和驾车还会发送自设途经点。大陆优先高德，其他地区的道路使用 OSRM，公交优先 Transitous（配置 Google 密钥时在缺班次路段自动补位，港澳亦可回退高德）。Transitous 与 Google 以当地次日上午 10 点的班次作参考。路线缓存在本机 30 天，手写补充与候选切换仅保存在本机。</p>
+          <p class="route-privacy-note" id="route-privacy-note" hidden>__ROUTE_PRIVACY_NOTE__</p>
         </div>
       </div>
       <div class="map-network-state" id="map-network-state" role="status">__MAP_LOADING__</div>
@@ -1770,9 +1820,37 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     let points = __POINTS_JSON__;
     const config = __CONFIG_JSON__;
     /* ROUTE_HELPERS_START */
-    const ROUTE_MODE_LABELS = { straight: "直线", walking: "步行", cycling: "骑行", transit: "公交", driving: "驾车" };
-    const STRAIGHT_STYLE_LABELS = { direct: "直线", flight: "航班航线", ferry: "水路轮渡" };
-    const TRANSIT_KINDS = { bus: "公交", subway: "地铁", rail: "铁路", tram: "电车", ferry: "轮渡", walk: "步行" };
+    const MAP_I18N = __MAP_I18N_JSON__;
+    const MAP_HTML_LANG = __HTML_LANG_JSON__;
+    function mt(key, params) {
+      let text = Object.prototype.hasOwnProperty.call(MAP_I18N, key) ? MAP_I18N[key] : key;
+      if (params) {
+        Object.keys(params).forEach(function(name) {
+          text = text.split("{" + name + "}").join(String(params[name]));
+        });
+      }
+      return text;
+    }
+    const ROUTE_MODE_LABELS = {
+      straight: mt("map_route.mode_straight"),
+      walking: mt("map_route.mode_walking"),
+      cycling: mt("map_route.mode_cycling"),
+      transit: mt("map_route.mode_transit"),
+      driving: mt("map_route.mode_driving")
+    };
+    const STRAIGHT_STYLE_LABELS = {
+      direct: mt("map_route.style_direct_short"),
+      flight: mt("map_route.style_flight"),
+      ferry: mt("map_route.style_ferry")
+    };
+    const TRANSIT_KINDS = {
+      bus: mt("map_route.transit_bus"),
+      subway: mt("map_route.transit_subway"),
+      rail: mt("map_route.transit_rail"),
+      tram: mt("map_route.transit_tram"),
+      ferry: mt("map_route.transit_ferry"),
+      walk: mt("map_route.transit_walk")
+    };
     // 色卡 3：暖麦赭金 → 焦糖金棕 → 秋柿赤陶 → 沉朱砂红 → 古漆枣红（1 张至 60+ 张统一连续渐变）
     const PHOTO_SCALE_STOPS = [
       { t: 0.00, bg: [200, 146, 78], border: [124, 83, 33] },
@@ -2036,7 +2114,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     function describeTransitPlan(plan) {
       const rides = plan.sub_legs.filter(leg => leg.kind !== "walk");
-      const kinds = Array.from(new Set(rides.map(leg => TRANSIT_KINDS[leg.kind] || "公交")));
+      const kinds = Array.from(new Set(rides.map(leg => TRANSIT_KINDS[leg.kind] || mt("map_route.transit_bus"))));
       const stops = [];
       rides.forEach(function(leg) {
         for (const stop of [leg.from_stop, leg.to_stop]) {
@@ -2048,9 +2126,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         lines: plan.lines.join(" → "),
         stops: stops.join(" → "),
         duration: formatDuration(plan.duration_s),
-        transfer: plan.transfers ? "换乘 " + plan.transfers + " 次" : "直达",
+        transfer: plan.transfers ? mt("map_route.transfer_count", { count: plan.transfers }) : mt("map_route.transfer_direct"),
         distance: formatDistance(plan.distance_m),
-        walking: plan.walking_distance_m > 0 ? "步行 " + formatDistance(plan.walking_distance_m) : ""
+        walking: plan.walking_distance_m > 0 ? mt("map_route.walking_dist", { dist: formatDistance(plan.walking_distance_m) }) : ""
       };
     }
     // The combined route keeps each leg boundary once. Use the same offsets for
@@ -2176,26 +2254,28 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     function formatDistance(meters) {
       if (!Number.isFinite(meters) || meters < 0) return "";
-      if (meters < 1000) return Math.round(meters) + " 米";
-      if (meters < 10000) return (meters / 1000).toFixed(2) + " 公里";
-      return (meters / 1000).toFixed(1) + " 公里";
+      if (meters < 1000) return mt("map_route.dist_m", { value: Math.round(meters) });
+      if (meters < 10000) return mt("map_route.dist_km", { value: (meters / 1000).toFixed(2) });
+      return mt("map_route.dist_km", { value: (meters / 1000).toFixed(1) });
     }
     function formatDuration(seconds) {
       if (!Number.isFinite(seconds) || seconds <= 0) return "";
-      if (seconds < 60) return "不足 1 分钟";
+      if (seconds < 60) return mt("map_route.dur_under_min");
       const totalMinutes = Math.round(seconds / 60);
-      if (totalMinutes < 60) return "约 " + totalMinutes + " 分钟";
+      if (totalMinutes < 60) return mt("map_route.dur_mins", { mins: totalMinutes });
       const hours = Math.floor(totalMinutes / 60);
       const mins = totalMinutes % 60;
-      return "约 " + hours + " 小时" + (mins ? " " + mins + " 分" : "");
+      return mins
+        ? mt("map_route.dur_hours_mins", { hours: hours, mins: mins })
+        : mt("map_route.dur_hours", { hours: hours });
     }
     function providerDisplayName(provider) {
-      if (provider === "amap") return "高德地图";
-      if (provider === "osrm") return "OpenStreetMap 路线";
-      if (provider === "transitous") return "Transitous";
-      if (provider === "google") return "Google 地图公交";
-      if (provider === "bus_road") return "公路贴合（公交车）";
-      return "直线连线";
+      if (provider === "amap") return mt("map_route.provider_amap");
+      if (provider === "osrm") return mt("map_route.provider_osrm");
+      if (provider === "transitous") return mt("map_route.provider_transitous");
+      if (provider === "google") return mt("map_route.provider_google");
+      if (provider === "bus_road") return mt("map_route.provider_bus_road");
+      return mt("map_route.provider_direct");
     }
     function chunkArray(items, size) {
       const out = [];
@@ -2807,8 +2887,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       mapNetworkState.textContent = message;
     }
     if (!window.L || typeof window.L.markerClusterGroup !== "function") {
-      setMapNetworkState("error", "在线地图组件暂时没有加载。旅程索引与原始照片没有受到影响；联网后刷新本页，即可重新加载 unpkg 地图组件和 OpenStreetMap 底图。");
-      document.getElementById("map-hint").textContent = "地图暂不可用 · 右侧仍可补写照片说明并预览大图";
+      setMapNetworkState("error", mt("map_doc.offline_error"));
+      document.getElementById("map-hint").textContent = mt("map_doc.hint_offline");
       initializeOfflineJournal();
     } else {
       initializeJourneyMap();
@@ -2838,14 +2918,14 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         captionInput.readOnly = true;
         timeInput.disabled = true;
         saveButton.hidden = true;
-        document.getElementById("cancel-entry").textContent = "关闭";
+        document.getElementById("cancel-entry").textContent = mt("map_doc.close_btn");
       }
 
       function formatTime(value) {
-        if (!value) return "时间未记";
+        if (!value) return mt("map_doc.time_unknown");
         const date = new Date(value);
         if (Number.isNaN(date.getTime())) return String(value).replace("T", " ").slice(0, 16);
-        return new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
+        return new Intl.DateTimeFormat(MAP_HTML_LANG, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
       }
       function toLocalInput(value) {
         if (!value) return "";
@@ -2869,15 +2949,15 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         entriesEl.replaceChildren();
         const unlocatedCount = points.filter(function(point) { return !isLocated(point); }).length;
         summaryEl.textContent = points.length
-          ? points.length + (config.editable ? " 页旅记 · 地图暂不可用，仍可补写文字" : " 个历史足迹 · 轻量只读")
-            + (unlocatedCount ? " · " + unlocatedCount + " 张待定位" : "")
-          : "这本旅记还是一张白纸";
+          ? mt(config.editable ? "map_doc.summary_offline_editable" : "map_doc.summary_readonly", { count: points.length })
+            + (unlocatedCount ? mt("map_doc.summary_unlocated_suffix", { count: unlocatedCount }) : "")
+          : mt("map_doc.summary_empty");
         if (!points.length) {
           const empty = document.createElement("div");
           empty.className = "empty";
           empty.textContent = config.editable
-            ? "地图组件暂时没有加载，现阶段不能新增地点。\n联网后刷新即可继续；已有旅记仍可在右侧翻阅。"
-            : "这段旅程尚无可显示的足迹。";
+            ? mt("map_doc.empty_offline")
+            : mt("map_doc.empty_readonly");
           entriesEl.appendChild(empty);
           return;
         }
@@ -2899,10 +2979,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           copy.className = "entry-copy";
           const time = document.createElement("span");
           time.className = "entry-time";
-          time.textContent = (isLocated(point) ? "" : "待定位 · ") + formatTime(point.time);
+          time.textContent = (isLocated(point) ? "" : mt("map_doc.unlocated_prefix")) + formatTime(point.time);
           const caption = document.createElement("span");
           caption.className = "entry-caption";
-          caption.textContent = point.caption || (point.kind === "manual" ? "一页未写完的手记" : "为这张照片写一句话");
+          caption.textContent = point.caption || (point.kind === "manual" ? mt("map_doc.caption_manual_empty") : mt("map_doc.caption_photo_empty"));
           copy.append(time, caption);
           button.append(number, copy);
           if (point.imgUrl) {
@@ -2924,7 +3004,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           more.type = "button";
           more.className = "action";
           more.style.cssText = "width:100%;margin:10px 0 20px";
-          more.textContent = "再翻 " + Math.min(160, points.length - entryLimit) + " 个足迹";
+          more.textContent = mt("map_doc.load_more", { count: Math.min(160, points.length - entryLimit) });
           more.addEventListener("click", function() { entryLimit += 160; renderEntries(); });
           entriesEl.appendChild(more);
         }
@@ -2949,10 +3029,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         editor.classList.remove("closing");
         if (!editor.classList.contains("open")) editorTrigger = document.activeElement;
         activePoint = point;
-        editorTitle.textContent = point.kind === "manual" ? "重读这一页" : (config.editable ? "为照片补一行字" : "历史足迹");
+        editorTitle.textContent = point.kind === "manual" ? mt("map_doc.editor_title_manual") : (config.editable ? mt("map_doc.editor_title_photo") : mt("map_doc.editor_title_legacy"));
         coordinates.textContent = located
-          ? point.lat.toFixed(5) + ", " + point.lng.toFixed(5) + " · 地图暂不可用"
-          : "尚未定位 · 联网后可在地图补点";
+          ? mt("map_doc.coords_offline", { lat: point.lat.toFixed(5), lng: point.lng.toFixed(5) })
+          : mt("map_doc.coords_unlocated_offline");
         captionInput.value = point.caption || "";
         timeInput.value = toLocalInput(point.time);
         deleteButton.style.display = config.editable && point.kind === "manual" ? "inline-flex" : "none";
@@ -2965,8 +3045,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           photoEl.style.display = "none";
         }
         statusEl.textContent = config.editable
-          ? (located ? "地图暂不可用；文字和时间仍可保存" : "地图暂不可用；可先补写文字，联网后再定位")
-          : "轻量只读旅记 · 地图组件暂不可用";
+          ? (located ? mt("map_doc.status_offline_located") : __OFFLINE_UNLOCATED_STATUS_JSON__)
+          : mt("map_doc.status_offline_readonly");
         editor.removeAttribute("inert");
         editor.setAttribute("aria-hidden", "false");
         editor.classList.add("open");
@@ -2995,11 +3075,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         event.preventDefault();
         if (!config.editable) return;
         if (!activePoint) {
-          statusEl.textContent = "地图组件暂不可用，不能新增地点；请联网后刷新再试";
+          statusEl.textContent = mt("map_doc.status_offline_cannot_add");
           return;
         }
         saveButton.disabled = true;
-        statusEl.textContent = "正在把文字收好……";
+        statusEl.textContent = mt("map_doc.status_saving_text");
         const payload = { source: config.source, caption: captionInput.value.trim(), timestamp: timeInput.value || null };
         try {
           const response = await fetch(config.entryApi + "/" + encodeURIComponent(activePoint.id), {
@@ -3008,11 +3088,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             body: JSON.stringify(payload)
           });
           const data = await response.json();
-          if (!response.ok) throw new Error(data.error || "保存失败");
+          if (!response.ok) throw new Error(data.error || mt("map_doc.status_save_failed"));
           Object.assign(activePoint, { caption: data.entry.caption, time: data.entry.timestamp });
           points.sort(function(a, b) { return (a.time || "9999").localeCompare(b.time || "9999"); });
           renderEntries();
-          statusEl.textContent = "文字已收进旅记";
+          statusEl.textContent = mt("map_doc.status_saved_text");
           window.parent.postMessage({ type: "luminaire:journey-changed" }, window.location.origin);
           window.setTimeout(closeEditor, 650);
         } catch (error) {
@@ -3024,7 +3104,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       async function removeEntry() {
         if (!activePoint || activePoint.kind !== "manual" || !config.editable) return;
         deleteButton.disabled = true;
-        statusEl.textContent = "正在移除这条注记……";
+        statusEl.textContent = mt("map_doc.status_deleting");
         try {
           const response = await fetch(config.entryApi + "/" + encodeURIComponent(activePoint.id), {
             method: "DELETE",
@@ -3032,7 +3112,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             body: JSON.stringify({ source: config.source })
           });
           const data = await response.json();
-          if (!response.ok) throw new Error(data.error || "移除失败");
+          if (!response.ok) throw new Error(data.error || mt("map_doc.status_delete_failed"));
           points = points.filter(function(point) { return point.id !== activePoint.id; });
           closeEditor();
           window.parent.postMessage({ type: "luminaire:journey-changed" }, window.location.origin);
@@ -3045,7 +3125,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
 
       mapElement.addEventListener("click", function(event) {
         if (event.target.closest(".map-network-state, .map-hint, .route-toolbar, .segment-popover")) return;
-        setMapNetworkState("error", "地图组件暂时没有加载，不能新增地点或补坐标；右侧已有照片和手记仍可编辑。联网后刷新本页再试。");
+        setMapNetworkState("error", __OFFLINE_CLICK_ERR_JSON__);
       });
       document.getElementById("editor-close").addEventListener("click", closeEditor);
       document.getElementById("cancel-entry").addEventListener("click", closeEditor);
@@ -3133,7 +3213,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       baseTiles = L.tileLayer(spec.url, spec.options);
       baseTiles.on("load", function() {
         baseTilesReady = true;
-        setMapNetworkState("ready", "在线底图已连接 · OpenStreetMap");
+        setMapNetworkState("ready", mt("map_doc.tiles_connected"));
       });
       baseTiles.on("tileerror", function() {
         baseTileErrors += 1;
@@ -3141,10 +3221,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           if (baseTileProviderIndex + 1 < baseTileSources.length) {
             baseTileProviderIndex += 1;
             baseTileErrors = 0;
-            setMapNetworkState("", "正在切换备用 OpenStreetMap 底图源……");
+            setMapNetworkState("", mt("map_doc.tiles_switching_backup"));
             mountBaseTiles(baseTileProviderIndex);
           } else {
-            setMapNetworkState("error", "在线底图暂时没有加载；足迹、路线和本地日志仍可使用。联网后刷新本页，可恢复 OpenStreetMap 底图。");
+            setMapNetworkState("error", mt("map_doc.tiles_unavailable"));
           }
         }
       });
@@ -3222,7 +3302,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       function fallbackToRaster() {
         if (fellBack || baseTilesReady) return;
         fellBack = true;
-        setMapNetworkState("", "正在切换备用 OpenStreetMap 栅格底图……");
+        setMapNetworkState("", mt("map_doc.tiles_switching_raster"));
         mountBaseTiles(0);
       }
       try {
@@ -3546,7 +3626,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             window.clearTimeout(vectorFallbackTimer);
             vectorFallbackTimer = null;
           }
-          setMapNetworkState("ready", "在线底图已连接 · OpenStreetMap");
+          setMapNetworkState("ready", mt("map_doc.tiles_connected"));
         });
         glMap.on("error", function() {
           if (!baseTilesReady) fallbackToRaster();
@@ -3560,7 +3640,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     window.setTimeout(function() {
       if (!baseTilesReady) {
-        setMapNetworkState("error", "在线底图响应较慢；足迹、路线和本地日志仍保存在本机。请检查网络，稍后刷新以重试 OpenStreetMap 底图。");
+        setMapNetworkState("error", mt("map_doc.tiles_slow"));
       }
     }, 8000);
 
@@ -3593,17 +3673,18 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           .filter(function(num) { return Number.isFinite(num); })
           .sort(function(a, b) { return a - b; });
         const spanText = indices.length >= 2
-          ? "第 " + String(indices[0]).padStart(2, "0") + "–" + String(indices[indices.length - 1]).padStart(2, "0") + " 站"
+          ? mt("map_doc.cluster_span", { start: String(indices[0]).padStart(2, "0"), end: String(indices[indices.length - 1]).padStart(2, "0") })
           : "";
         let spreadText = "";
         if (cluster.getBounds) {
           const bounds = cluster.getBounds();
           const sw = bounds.getSouthWest(), ne = bounds.getNorthEast();
           const diag = haversineMeters({ lat: sw.lat, lng: sw.lng }, { lat: ne.lat, lng: ne.lng });
-          spreadText = diag < 20 ? "同地连拍" : ("范围约 " + formatDistance(diag));
+          spreadText = diag < 20 ? mt("map_doc.cluster_same_spot") : mt("map_doc.cluster_spread", { dist: formatDistance(diag) });
         }
         const metaParts = [spanText, spreadText].filter(Boolean);
-        const label = count + " 张照片" + (metaParts.length ? "（" + metaParts.join(" · ") + "）" : "") + "，点击展开";
+        const metaWrap = metaParts.length ? mt("map_doc.cluster_meta_wrap", { meta: metaParts.join(" · ") }) : "";
+        const label = mt("map_doc.cluster_label", { count: count, meta: metaWrap });
         const cssVars = [
           "width:" + px + "px",
           "height:" + px + "px",
@@ -3615,7 +3696,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           "--cluster-unit-size:" + style.unitFontSize + "px"
         ].join(";");
         return L.divIcon({
-          html: '<div class="cluster-mark" style="' + cssVars + '" title="' + label + '" aria-label="' + label + '"><span class="cluster-count">' + count + '</span><span class="cluster-unit">张照片</span></div>',
+          html: '<div class="cluster-mark" style="' + cssVars + '" title="' + label + '" aria-label="' + label + '"><span class="cluster-count">' + count + '</span><span class="cluster-unit">__CLUSTER_UNIT_HTML__</span></div>',
           className: "cluster-shell",
           iconSize: [px, px]
         });
@@ -3651,6 +3732,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     let routeProgressState = null;
     let routeNotice = "";
     let routeNoticeWarn = false;
+    let routeNoticeKind = "";
     const pendingPreferenceWrites = [];
     let savingPreferences = null;
 
@@ -3685,11 +3767,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     const segmentNoteInput = document.getElementById("segment-note-input");
     const segmentNoteClearBtn = document.getElementById("segment-note-clear");
     const SEGMENT_NOTE_PLACEHOLDERS = {
-      straight: "补记航班、轮渡、海盗船或缆车名称…",
-      walking: "补记步道名称、景点小路或散步备注…",
-      cycling: "补记骑行路线、绿道或租车备注…",
-      transit: "补记实际乘坐的线路、车次或换乘站…",
-      driving: "补记高速、自驾路线或景区巴士线路…"
+      straight: mt("map_route.note_placeholder_straight"),
+      walking: mt("map_route.note_placeholder_walking"),
+      cycling: mt("map_route.note_placeholder_cycling"),
+      transit: mt("map_route.note_placeholder_transit"),
+      driving: mt("map_route.note_placeholder_driving")
     };
     let segmentConfirmTimer = null;
     let segmentConfirmVersion = 0;
@@ -3720,14 +3802,14 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       captionInput.readOnly = true;
       timeInput.disabled = true;
       saveButton.hidden = true;
-      document.getElementById("cancel-entry").textContent = "关闭";
+      document.getElementById("cancel-entry").textContent = mt("map_doc.close_btn");
     }
 
     function formatTime(value) {
-      if (!value) return "时间未记";
+      if (!value) return mt("map_doc.time_unknown");
       const date = new Date(value);
       if (Number.isNaN(date.getTime())) return String(value).replace("T", " ").slice(0, 16);
-      return new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
+      return new Intl.DateTimeFormat(MAP_HTML_LANG, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
     }
     function toLocalInput(value) {
       if (!value) return "";
@@ -3761,15 +3843,15 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     function markerLabel(point) {
       const description = point.caption || formatTime(point.time);
       return point.kind === "photo" && (point.previewUrl || point.imgUrl)
-        ? description + " · 单击打开日志，再次点击或双击查看大图"
-        : description + " · 单击打开手记";
+        ? mt("map_doc.marker_photo_hint", { desc: description })
+        : mt("map_doc.marker_note_hint", { desc: description });
     }
     function openLightbox(point) {
       const previewUrl = point && point.kind === "photo" && (point.previewUrl || point.imgUrl);
       if (!previewUrl) return false;
       const previewImage = lightbox.querySelector("img");
       previewImage.src = previewUrl;
-      previewImage.alt = point.caption ? "照片大图：" + point.caption : "照片大图";
+      previewImage.alt = point.caption ? mt("map_doc.lightbox_alt_caption", { caption: point.caption }) : mt("map_doc.lightbox_alt");
       if (!lightbox.open) lightbox.showModal();
       return true;
     }
@@ -4023,10 +4105,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const text = (point.caption || "").trim();
       if (text) return text.length > 14 ? text.slice(0, 14) + "…" : text;
       if (point.time) return formatTime(point.time);
-      return "第 " + String(fallbackIndex).padStart(2, "0") + " 站";
+      return mt("map_route.stop_single", { index: String(fallbackIndex).padStart(2, "0") });
     }
     function buildSegmentTooltip(seg) {
-      const header = "第 " + String(seg.index + 1).padStart(2, "0") + " → " + String(seg.index + 2).padStart(2, "0") + " 站";
+      const header = mt("map_route.stop_range", { start: String(seg.index + 1).padStart(2, "0"), end: String(seg.index + 2).padStart(2, "0") });
       const res = seg.result;
       const noteText = (seg.note || "").trim();
       if (res && res.status === "ok") {
@@ -4037,12 +4119,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         return parts.join(" · ");
       }
       if (seg.requestedMode !== "straight" && (!res || res.status === "uncached")) {
-        return header + " · 正在规划" + ROUTE_MODE_LABELS[seg.requestedMode] + "路线…" + (noteText ? " · " + noteText : "");
+        return header + " · " + mt("map_route.tooltip_planning", { mode: ROUTE_MODE_LABELS[seg.requestedMode] }) + (noteText ? " · " + noteText : "");
       }
-      const fallbackLabel = STRAIGHT_STYLE_LABELS[seg.straightStyle] || "直线";
+      const fallbackLabel = STRAIGHT_STYLE_LABELS[seg.straightStyle] || mt("map_route.style_direct_short");
       const fallbackParts = [header, fallbackLabel + " " + formatDistance(seg.straightDistanceM)];
       if (noteText) fallbackParts.push(noteText);
-      else fallbackParts.push("点击切换");
+      else fallbackParts.push(mt("map_route.tooltip_click_switch"));
       return fallbackParts.join(" · ");
     }
     const FLIGHT_PLANE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="#fffdf7" stroke-width="1.35" stroke-linejoin="round" d="M12 1.8c.92 0 1.58.78 1.58 1.85v5.05l7.52 4.4v2.15l-7.52-2.2v4.65l2.55 1.85v1.7L12 20.05l-4.13 1.2v-1.7l2.55-1.85v-4.65l-7.52 2.2V13.1l7.52-4.4V3.65c0-1.07.66-1.85 1.58-1.85z"/></svg>';
@@ -4134,11 +4216,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const isRail = ["subway", "rail", "tram"].includes(leg.kind);
         const legTone = isRail ? railTone : (leg.kind === "ferry" ? "#2b7a8c" : seg.routeColor);
         const endpoints = [
-          [coords[0], leg.from_stop, "上车"],
-          [coords[coords.length - 1], leg.to_stop, "下车"]
+          [coords[0], leg.from_stop, mt("map_route.stop_board")],
+          [coords[coords.length - 1], leg.to_stop, mt("map_route.stop_alight")]
         ];
         for (const [coord, name, action] of endpoints) {
-          const label = action + " · " + (name || "站名未提供") + "（" + leg.line + "）";
+          const label = mt("map_route.stop_label", { action: action, name: name || mt("map_route.stop_unnamed"), line: leg.line });
           const previous = stops[stops.length - 1];
           const pixel = map.latLngToLayerPoint(coord);
           if (previous && previous.name === name && pixel.distanceTo(previous.pixel) < 10) {
@@ -4307,7 +4389,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           interactive: false,
           keyboard: false,
           icon: L.divIcon({
-            html: '<span class="seg-endpoint-tag is-start">起 ' + startNo + '</span>',
+            html: '<span class="seg-endpoint-tag is-start">' + mt("map_route.endpoint_start", { num: startNo }) + '</span>',
             className: "seg-endpoint-marker",
             iconSize: [44, 20],
             iconAnchor: [22, 66]
@@ -4318,7 +4400,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           interactive: false,
           keyboard: false,
           icon: L.divIcon({
-            html: '<span class="seg-endpoint-tag is-end">终 ' + endNo + '</span>',
+            html: '<span class="seg-endpoint-tag is-end">' + mt("map_route.endpoint_end", { num: endNo }) + '</span>',
             className: "seg-endpoint-marker",
             iconSize: [44, 20],
             iconAnchor: [22, 66]
@@ -4386,8 +4468,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       routeSummaryEl.className = "route-summary";
       if (routeProgressState) {
         routeSummaryEl.classList.add("is-busy");
-        routeSummaryEl.textContent = "正在规划" + (ROUTE_MODE_LABELS[routeProgressState.mode] || "")
-          + "路线 " + routeProgressState.done + "/" + routeProgressState.total + "…";
+        routeSummaryEl.textContent = mt("map_route.progress_planning", {
+          mode: ROUTE_MODE_LABELS[routeProgressState.mode] || "",
+          done: routeProgressState.done,
+          total: routeProgressState.total
+        });
         return;
       }
       if (routeNotice) {
@@ -4396,25 +4481,25 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         return;
       }
       if (summary.walkingCount === 0 && summary.cyclingCount === 0 && summary.transitCount === 0 && summary.drivingCount === 0 && summary.fallbackCount === 0) {
-        routeSummaryEl.textContent = "共 " + summary.totalSegments + " 段连线 · 点击任意路段可单独切换";
+        routeSummaryEl.textContent = mt("map_route.summary_all_straight", { total: summary.totalSegments });
         return;
       }
       const parts = [];
       if (summary.mixed) {
         const modeCounts = [];
-        if (summary.walkingCount) modeCounts.push(summary.walkingCount + " 段步行");
-        if (summary.cyclingCount) modeCounts.push(summary.cyclingCount + " 段骑行");
-        if (summary.transitCount) modeCounts.push(summary.transitCount + " 段公交");
-        if (summary.drivingCount) modeCounts.push(summary.drivingCount + " 段驾车");
-        if (summary.straightCount) modeCounts.push(summary.straightCount + " 段直线");
-        parts.push("混合路线：" + modeCounts.join(" / "));
+        if (summary.walkingCount) modeCounts.push(mt("map_route.summary_seg_walking", { count: summary.walkingCount }));
+        if (summary.cyclingCount) modeCounts.push(mt("map_route.summary_seg_cycling", { count: summary.cyclingCount }));
+        if (summary.transitCount) modeCounts.push(mt("map_route.summary_seg_transit", { count: summary.transitCount }));
+        if (summary.drivingCount) modeCounts.push(mt("map_route.summary_seg_driving", { count: summary.drivingCount }));
+        if (summary.straightCount) modeCounts.push(mt("map_route.summary_seg_straight", { count: summary.straightCount }));
+        parts.push(mt("map_route.summary_mixed", { details: modeCounts.join(" / ") }));
       } else {
-        parts.push(ROUTE_MODE_LABELS[uniformMode] + "路线");
+        parts.push(mt("map_route.summary_uniform", { mode: ROUTE_MODE_LABELS[uniformMode] }));
       }
       if (summary.totalDistanceM > 0) parts.push(formatDistance(summary.totalDistanceM));
       const totalDur = formatDuration(summary.totalDurationS);
       if (totalDur) parts.push(totalDur);
-      if (summary.fallbackCount > 0) parts.push(summary.fallbackCount + " 段保持直线");
+      if (summary.fallbackCount > 0) parts.push(mt("map_route.summary_fallback", { count: summary.fallbackCount }));
       routeSummaryEl.textContent = parts.join(" · ");
     }
     function chooseTransitPlan(key, index) {
@@ -4463,7 +4548,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           const view = describeTransitPlan(plan);
           const stub = transitCardSpan("transit-stub", "");
           const number = document.createElement("strong");
-          number.textContent = "方案 " + (index + 1);
+          number.textContent = mt("map_route.plan_number", { index: index + 1 });
           stub.append(number, transitCardSpan("transit-kind", view.type));
           const itinerary = transitCardSpan("transit-itinerary", "");
           itinerary.append(
@@ -4516,7 +4601,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       }
       segmentPopoverEl.classList.remove("closing");
       segmentPopoverEl.removeAttribute("aria-hidden");
-      segmentTitleEl.textContent = "第 " + String(seg.index + 1).padStart(2, "0") + " → " + String(seg.index + 2).padStart(2, "0") + " 站";
+      segmentTitleEl.textContent = mt("map_route.stop_range", { start: String(seg.index + 1).padStart(2, "0"), end: String(seg.index + 2).padStart(2, "0") });
       segmentPopoverEl.classList.toggle("is-transit", seg.requestedMode === "transit");
       segmentPrevBtn.disabled = seg.index <= 0;
       segmentNextBtn.disabled = seg.index >= segments.length - 1;
@@ -4527,7 +4612,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         segmentOverlapBarEl.replaceChildren();
         const label = document.createElement("span");
         label.className = "segment-overlap-label";
-        label.textContent = "此处重合 " + validOverlaps.length + " 段：";
+        label.textContent = mt("map_route.overlap_label", { count: validOverlaps.length });
         segmentOverlapBarEl.appendChild(label);
         validOverlaps.forEach(function(item) {
           const pill = document.createElement("button");
@@ -4589,47 +4674,47 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       );
       segmentTransitRoadBarEl.hidden = !showTransitRoadBar;
       if (showTransitRoadBar) {
-        segmentTransitRoadLabelEl.textContent = isBusRoad ? "当前按公路绘制绿色公交线" : "无在线班次，可按公路画公交";
+        segmentTransitRoadLabelEl.textContent = isBusRoad ? mt("map_route.transit_road_label_active") : mt("map_route.transit_road_label_fallback");
         segmentTransitRoadBtn.setAttribute("aria-pressed", isBusRoad ? "true" : "false");
-        segmentTransitRoadBtn.textContent = isBusRoad ? "切回在线班次" : "按公路贴合（公交车）";
+        segmentTransitRoadBtn.textContent = isBusRoad ? mt("map_route.transit_road_btn_disable") : mt("map_route.transit_road_btn_enable");
       }
       if (seg.requestedMode === "straight") {
         if (seg.straightStyle === "flight") {
-          segmentDetailEl.textContent = "航班航线 · 大圆弧航距 " + formatDistance(seg.straightDistanceM);
+          segmentDetailEl.textContent = mt("map_route.detail_flight", { dist: formatDistance(seg.straightDistanceM) });
         } else if (seg.straightStyle === "ferry") {
-          segmentDetailEl.textContent = "水路轮渡 · 航距 " + formatDistance(seg.straightDistanceM);
+          segmentDetailEl.textContent = mt("map_route.detail_ferry", { dist: formatDistance(seg.straightDistanceM) });
         } else {
-          segmentDetailEl.textContent = "直线连线 · 直线距离 " + formatDistance(seg.straightDistanceM);
+          segmentDetailEl.textContent = mt("map_route.detail_straight", { dist: formatDistance(seg.straightDistanceM) });
         }
       } else if (!res || res.status === "uncached") {
-        segmentDetailEl.textContent = "正在请求" + ROUTE_MODE_LABELS[seg.requestedMode] + "路线……";
+        segmentDetailEl.textContent = mt("map_route.detail_requesting", { mode: ROUTE_MODE_LABELS[seg.requestedMode] });
       } else if (res.status === "ok" && res.effective_mode === "transit" && isBusRoad) {
-        const meta = ["公交车公路线", formatDistance(res.distance_m)];
+        const meta = [mt("map_route.detail_bus_road"), formatDistance(res.distance_m)];
         const dur = formatDuration(res.duration_s);
         if (dur) meta.push(dur);
-        if (seg.waypoints && seg.waypoints.length) meta.push("含 " + seg.waypoints.length + " 个途经点");
-        meta.push(providerDisplayName(res.provider) + (res.cached ? " · 已缓存" : ""));
+        if (seg.waypoints && seg.waypoints.length) meta.push(mt("map_route.detail_waypoints", { count: seg.waypoints.length }));
+        meta.push(providerDisplayName(res.provider) + (res.cached ? mt("map_route.detail_cached") : ""));
         segmentDetailEl.textContent = meta.join(" · ");
       } else if (res.status === "ok" && res.effective_mode === "transit") {
         const source = providerDisplayName(res.provider);
-        const overview = res.plans.length > 1 ? "选择乘坐过的线路" : "找到 1 条可用线路";
-        segmentDetailEl.textContent = overview + " · " + source + (res.cached ? " · 已缓存" : "");
+        const overview = res.plans.length > 1 ? mt("map_route.detail_transit_multi") : mt("map_route.detail_transit_single");
+        segmentDetailEl.textContent = overview + " · " + source + (res.cached ? mt("map_route.detail_cached") : "");
       } else if (res.status === "ok") {
         const meta = [
-          ROUTE_MODE_LABELS[res.effective_mode] + "路线",
+          mt("map_route.detail_mode_route", { mode: ROUTE_MODE_LABELS[res.effective_mode] }),
           formatDistance(res.distance_m)
         ];
         const dur = formatDuration(res.duration_s);
         if (dur) meta.push(dur);
-        if (seg.waypoints && seg.waypoints.length) meta.push("含 " + seg.waypoints.length + " 个途经点");
-        meta.push(providerDisplayName(res.provider) + (res.cached ? " · 已缓存" : ""));
+        if (seg.waypoints && seg.waypoints.length) meta.push(mt("map_route.detail_waypoints", { count: seg.waypoints.length }));
+        meta.push(providerDisplayName(res.provider) + (res.cached ? mt("map_route.detail_cached") : ""));
         segmentDetailEl.textContent = meta.join(" · ");
       } else if (res.status === "short_distance") {
-        segmentDetailEl.textContent = res.fallback_reason || ("两点距离 " + formatDistance(res.distance_m) + "，已直接连线");
+        segmentDetailEl.textContent = res.fallback_reason || mt("map_route.detail_short_fallback", { dist: formatDistance(res.distance_m) });
       } else {
         segmentDetailEl.classList.add("is-warn");
-        segmentDetailEl.textContent = res.fallback_reason || "路线暂不可用，已保持直线连线";
-        if (res.fallback_reason && res.fallback_reason.indexOf("重试") !== -1) {
+        segmentDetailEl.textContent = res.fallback_reason || mt("map_route.detail_unavailable");
+        if (res.fallback_reason && /重试|retry|再試行/i.test(res.fallback_reason)) {
           segmentRetryBtn.hidden = false;
         }
       }
@@ -4641,21 +4726,21 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         segmentWaypointBarEl.classList.toggle("is-editing", waypointEditMode);
         segmentWaypointToggleBtn.setAttribute("aria-pressed", waypointEditMode ? "true" : "false");
         segmentWaypointToggleBtn.setAttribute("aria-expanded", waypointEditMode ? "true" : "false");
-        segmentWaypointToggleBtn.textContent = waypointEditMode ? "完成加点" : "调整走法";
-        segmentWaypointCountEl.textContent = wpCount ? ("已设 " + wpCount + " 个隐藏途经点") : "按推荐路网规划";
+        segmentWaypointToggleBtn.textContent = waypointEditMode ? mt("map_route.waypoint_done") : mt("map_route.waypoint_adjust");
+        segmentWaypointCountEl.textContent = wpCount ? mt("map_route.waypoint_set_count", { count: wpCount }) : mt("map_route.waypoint_default_count");
         segmentWaypointUndoBtn.hidden = wpCount === 0;
         segmentWaypointClearBtn.hidden = wpCount === 0;
         segmentWaypointHelpEl.hidden = !waypointEditMode && wpCount === 0;
         segmentWaypointHelpEl.textContent = waypointEditMode
-          ? "点击地图任意处插入途经点 · 拖动圆环改道 · 右键圆环删除；点「确认」后圆环自动隐藏。"
-          : "拖动地图上的圆环可改道，右键圆环删除；关闭或点「确认」后圆环自动隐藏。";
+          ? mt("map_route.waypoint_help_insert")
+          : mt("map_route.waypoint_help_drag");
       }
       const savedNote = seg.note || "";
       const showNoteBar = Boolean(config.editable || savedNote);
       segmentNoteBarEl.hidden = !showNoteBar;
       if (showNoteBar) {
         segmentNoteInput.readOnly = !config.editable;
-        segmentNoteInput.placeholder = SEGMENT_NOTE_PLACEHOLDERS[seg.requestedMode] || "可补记线路、班次或交通备注…";
+        segmentNoteInput.placeholder = SEGMENT_NOTE_PLACEHOLDERS[seg.requestedMode] || mt("map_route.note_placeholder_short");
         const sameSegFocused = document.activeElement === segmentNoteInput && segmentNoteInput.dataset.segmentKey === seg.key;
         if (!sameSegFocused) {
           segmentNoteInput.dataset.segmentKey = seg.key;
@@ -4702,11 +4787,12 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       if (!seg || !supportsWaypoints(seg.requestedMode, seg.transitStyle) || !seg.waypoints.length) return;
       const accent = waypointAccentForMode(seg.requestedMode);
       seg.waypoints.forEach(function(pair, wpIdx) {
+        const wpTip = mt("map_route.waypoint_marker_tooltip", { index: wpIdx + 1 });
         const marker = L.marker([pair[0], pair[1]], {
           pane: "routeWaypointPane",
           draggable: Boolean(config.editable),
           keyboard: true,
-          title: "途经点 " + (wpIdx + 1) + " · 拖动改道 · 右键删除",
+          title: wpTip,
           icon: L.divIcon({
             html: '<span class="waypoint-pin" style="--wp-color:' + accent + '">' + (wpIdx + 1) + '</span>',
             className: "waypoint-marker",
@@ -4714,7 +4800,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             iconAnchor: [11, 11]
           })
         }).addTo(waypointLayer);
-        marker.bindTooltip("途经点 " + (wpIdx + 1) + " · 拖动改道 · 右键删除", {
+        marker.bindTooltip(wpTip, {
           direction: "top",
           offset: [0, -12],
           className: "route-tooltip"
@@ -4768,8 +4854,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const seg = buildSegments().find(function(item) { return item.key === selectedSegmentKey; });
       if (!seg || !supportsWaypoints(seg.requestedMode, seg.transitStyle)) return;
       if (seg.waypoints.length >= 50) {
-        routeNotice = "单段最多支持 50 个隐藏途经点";
+        routeNotice = mt("map_route.waypoint_max_notice");
         routeNoticeWarn = true;
+        routeNoticeKind = "";
         updateRouteToolbar(buildSegments());
         return;
       }
@@ -4784,10 +4871,10 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       }
       if (segmentConfirmBtn) {
         segmentConfirmBtn.classList.remove("is-confirmed");
-        segmentConfirmBtn.textContent = "确认";
+        segmentConfirmBtn.textContent = mt("map_route.confirm_btn");
       }
       if (segmentSaveHintEl) {
-        segmentSaveHintEl.textContent = "可单独调整此段，更改自动保存在本机";
+        segmentSaveHintEl.textContent = mt("map_route.save_hint_default");
       }
     }
     function openSegmentPopover(segKey, options) {
@@ -4871,15 +4958,15 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       const saved = await saveRoutePreferences();
       if (version !== segmentConfirmVersion) return;
       if (!saved) {
-        segmentSaveHintEl.textContent = "保存失败，请再次确认以重试";
+        segmentSaveHintEl.textContent = mt("map_route.save_hint_failed");
         return;
       }
       if (segmentConfirmBtn) {
         segmentConfirmBtn.classList.add("is-confirmed");
-        segmentConfirmBtn.textContent = "已保存";
+        segmentConfirmBtn.textContent = mt("map_route.confirmed_btn");
       }
       if (segmentSaveHintEl) {
-        segmentSaveHintEl.textContent = "已确认保存至本机";
+        segmentSaveHintEl.textContent = mt("map_route.save_hint_saved");
       }
       if (segmentConfirmTimer !== null) window.clearTimeout(segmentConfirmTimer);
       const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320;
@@ -5043,19 +5130,21 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             body: JSON.stringify(Object.assign({ source: config.source }, pendingPreferenceWrites[0]))
           });
           const data = await response.json();
-          if (!response.ok) throw new Error(data.error || "保存路线偏好失败");
+          if (!response.ok) throw new Error(data.error || mt("map_route.pref_save_failed"));
           pendingPreferenceWrites.shift();
         }
-        if (routeNotice.startsWith("路线偏好保存失败")) {
+        if (routeNoticeKind === "pref_save_error") {
           routeNotice = "";
           routeNoticeWarn = false;
+          routeNoticeKind = "";
           updateRouteToolbar(buildSegments());
         }
         window.parent.postMessage({ type: "luminaire:journey-changed" }, window.location.origin);
         return true;
       } catch (error) {
-        routeNotice = "路线偏好保存失败：" + error.message;
+        routeNotice = mt("map_route.pref_save_notice", { msg: error.message });
         routeNoticeWarn = true;
+        routeNoticeKind = "pref_save_error";
         updateRouteToolbar(buildSegments());
         return false;
       }
@@ -5103,7 +5192,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           });
           const data = await response.json();
           if (jobId !== routeJobId) return;
-          if (!response.ok) throw new Error(data.error || "路线规划请求失败");
+          if (!response.ok) throw new Error(data.error || mt("map_route.resolve_failed"));
           const results = Array.isArray(data.results) ? data.results : [];
           let resolvedSelected = false;
           for (let i = 0; i < chunk.length; i += 1) {
@@ -5136,8 +5225,9 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         if (jobId !== routeJobId) return;
         routeProgressState = null;
         if (activeRouteAbort === controller) activeRouteAbort = null;
-        routeNotice = "路线规划请求中断：" + (error && error.message ? error.message : "请检查网络后重试");
+        routeNotice = mt("map_route.resolve_interrupted", { msg: (error && error.message) ? error.message : mt("map_route.check_network_retry") });
         routeNoticeWarn = true;
+        routeNoticeKind = "";
         renderRoute();
       }
     }
@@ -5244,18 +5334,18 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       entriesEl.replaceChildren();
       const unlocatedCount = points.filter(function(point) { return !isLocated(point); }).length;
       summaryEl.textContent = points.length
-        ? points.length + (config.editable ? " 页旅记 · 点击照片或标记可以补写" : " 个历史足迹 · 轻量只读")
-          + (unlocatedCount ? " · " + unlocatedCount + " 张待定位" : "")
-        : "这本旅记还是一张白纸";
+        ? mt(config.editable ? "map_doc.summary_editable" : "map_doc.summary_readonly", { count: points.length })
+          + (unlocatedCount ? mt("map_doc.summary_unlocated_suffix", { count: unlocatedCount }) : "")
+        : mt("map_doc.summary_empty");
       if (config.editable) {
         document.getElementById("map-hint").textContent = unlocatedCount
-          ? "先点右侧待定位照片，再点地图定位 · 拍立得为单张，圆章深浅表数量"
-          : "拍立得相签为单张照片 · 邮戳圆章由浅至深代表照片数量 · 点击空白处写手记";
+          ? mt("map_doc.hint_unlocated")
+          : __MAP_HINT_JSON__;
       }
       if (!points.length) {
         const empty = document.createElement("div");
         empty.className = "empty";
-        empty.textContent = config.editable ? "这段旅程还没有照片或手记。\n先在地图上点一下，写下第一笔吧。" : "这段旅程尚无可显示的足迹。";
+        empty.textContent = config.editable ? mt("map_doc.empty_editable") : mt("map_doc.empty_readonly");
         entriesEl.appendChild(empty);
         return;
       }
@@ -5271,8 +5361,8 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         button.setAttribute("aria-current", activePoint && activePoint.id === point.id ? "true" : "false");
         const number = document.createElement("span"); number.className = "entry-index"; number.textContent = String(index + 1).padStart(2, "0");
         const copy = document.createElement("span"); copy.className = "entry-copy";
-        const time = document.createElement("span"); time.className = "entry-time"; time.textContent = (isLocated(point) ? "" : "待定位 · ") + formatTime(point.time);
-        const caption = document.createElement("span"); caption.className = "entry-caption"; caption.textContent = point.caption || (point.kind === "manual" ? "一页未写完的手记" : (config.editable ? (isLocated(point) ? "为这张照片写一句话" : "点开照片，再点地图补上位置") : "历史地图中的照片位置"));
+        const time = document.createElement("span"); time.className = "entry-time"; time.textContent = (isLocated(point) ? "" : mt("map_doc.unlocated_prefix")) + formatTime(point.time);
+        const caption = document.createElement("span"); caption.className = "entry-caption"; caption.textContent = point.caption || (point.kind === "manual" ? mt("map_doc.caption_manual_empty") : (config.editable ? (isLocated(point) ? mt("map_doc.caption_photo_empty") : mt("map_doc.caption_photo_unlocated")) : mt("map_doc.caption_legacy_photo")));
         copy.append(time, caption);
         button.append(number, copy);
         if (point.imgUrl) {
@@ -5291,7 +5381,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         const more = document.createElement("button");
         more.type = "button"; more.className = "action";
         more.style.cssText = "width:100%;margin:10px 0 20px";
-        more.textContent = "再翻 " + Math.min(160, points.length - entryLimit) + " 个足迹";
+        more.textContent = mt("map_doc.load_more", { count: Math.min(160, points.length - entryLimit) });
         more.addEventListener("click", function() { entryLimit += 160; renderEntries(); });
         entriesEl.appendChild(more);
       }
@@ -5335,7 +5425,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         draftMarker = L.marker(pos, {
           draggable: true,
           zIndexOffset: 990,
-          title: "新写手记的位置 · 可拖动微调",
+          title: mt("map_doc.draft_marker_title"),
           icon: L.divIcon({
             html: '<div class="marker-pin draft"><span class="draft-stamp">新</span><span class="draft-tip" aria-hidden="true"></span><span class="draft-anchor-dot" aria-hidden="true"></span></div>',
             className: "draft-marker",
@@ -5343,7 +5433,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
             iconAnchor: [18, 39]
           })
         }).addTo(map);
-        draftMarker.bindTooltip("新注记位置 · 可拖动微调", { direction: "top", offset: [0, -38], className: "route-tooltip" });
+        draftMarker.bindTooltip(mt("map_doc.draft_marker_tooltip"), { direction: "top", offset: [0, -38], className: "route-tooltip" });
         draftMarker.on("drag", function(evt) {
           const ll = evt.target.getLatLng();
           pendingLocation = { lat: ll.lat, lng: ll.lng };
@@ -5368,13 +5458,13 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       editor.classList.remove("closing");
       if (!editor.classList.contains("open")) editorTrigger = document.activeElement;
       activePoint = point; pendingLocation = located ? { lat: point.lat, lng: point.lng } : null;
-      editorTitle.textContent = point.kind === "manual" ? "重读这一页" : (config.editable ? (located ? "为照片补一行字" : "为照片补上地点") : "历史足迹");
-      coordinates.textContent = located ? point.lat.toFixed(5) + ", " + point.lng.toFixed(5) : "尚未定位 · 下一次点击地图会保存位置";
+      editorTitle.textContent = point.kind === "manual" ? mt("map_doc.editor_title_manual") : (config.editable ? (located ? mt("map_doc.editor_title_photo") : mt("map_doc.editor_title_photo_unlocated")) : mt("map_doc.editor_title_legacy"));
+      coordinates.textContent = located ? point.lat.toFixed(5) + ", " + point.lng.toFixed(5) : mt("map_doc.coords_unlocated");
       captionInput.value = point.caption || ""; timeInput.value = toLocalInput(point.time);
       deleteButton.style.display = point.kind === "manual" ? "inline-flex" : "none";
       if (point.imgUrl) { photoEl.src = point.imgUrl; photoEl.dataset.preview = point.previewUrl || point.imgUrl; photoEl.style.display = "block"; }
       else { photoEl.removeAttribute("src"); photoEl.style.display = "none"; }
-      statusEl.textContent = config.editable ? (located ? "" : "看过照片后，在地图上点选拍摄地点") : "轻量只读地图 · 原始照片仍在历史备份中";
+      statusEl.textContent = config.editable ? (located ? "" : mt("map_doc.status_unlocated_prompt")) : mt("map_doc.status_readonly");
       editor.removeAttribute("inert"); editor.setAttribute("aria-hidden", "false"); editor.classList.add("open"); document.body.classList.add("editor-active"); syncEntrySelection(point);
       if (focusEditor !== false) scheduleEditorFocus();
     }
@@ -5387,7 +5477,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       lastMarkerPointId = null;
       activePoint = null; pendingLocation = { lat: latlng.lat, lng: latlng.lng };
       showDraftMarker(latlng);
-      editorTitle.textContent = "在这里写一笔";
+      editorTitle.textContent = mt("map_doc.editor_default_title");
       coordinates.textContent = latlng.lat.toFixed(5) + ", " + latlng.lng.toFixed(5);
       captionInput.value = ""; timeInput.value = toLocalInput(new Date().toISOString());
       deleteButton.style.display = "none"; photoEl.style.display = "none"; statusEl.textContent = "";
@@ -5411,7 +5501,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       if (!config.editable || placementPending || !point || isLocated(point)) return;
       placementPending = true;
       saveButton.disabled = true;
-      statusEl.textContent = "正在把照片放到地图上……";
+      statusEl.textContent = mt("map_doc.status_placing");
       try {
         const response = await fetch(config.entryApi + "/" + encodeURIComponent(point.id), {
           method: "PATCH",
@@ -5419,13 +5509,13 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
           body: JSON.stringify({ source: config.source, lat: latlng.lat, lng: latlng.lng })
         });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "位置保存失败");
+        if (!response.ok) throw new Error(data.error || mt("map_doc.status_place_failed"));
         Object.assign(point, { lat: data.entry.lat, lng: data.entry.lng });
         if (activePoint === point) {
           pendingLocation = { lat: point.lat, lng: point.lng };
           coordinates.textContent = point.lat.toFixed(5) + ", " + point.lng.toFixed(5);
-          editorTitle.textContent = "为照片补一行字";
-          statusEl.textContent = "位置已保存；还可以继续写下当时的话";
+          editorTitle.textContent = mt("map_doc.editor_title_photo");
+          statusEl.textContent = mt("map_doc.status_placed");
         }
         renderMarkers(); renderRoute(); renderEntries(); hydrateActiveRoutes(true);
         window.parent.postMessage({ type: "luminaire:journey-changed" }, window.location.origin);
@@ -5439,16 +5529,16 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     async function saveEntry(event) {
       event.preventDefault();
       if (!config.editable) return;
-      if (placementPending) { statusEl.textContent = "正在保存照片位置，请稍候……"; return; }
-      if (!pendingLocation) { statusEl.textContent = "请先在地图上点选这张照片的拍摄地点"; return; }
-      saveButton.disabled = true; statusEl.textContent = "正在把这一页收好……";
+      if (placementPending) { statusEl.textContent = mt("map_doc.status_place_wait"); return; }
+      if (!pendingLocation) { statusEl.textContent = mt("map_doc.status_pick_location_first"); return; }
+      saveButton.disabled = true; statusEl.textContent = mt("map_doc.status_saving_entry");
       const payload = { source: config.source, lat: pendingLocation.lat, lng: pendingLocation.lng, caption: captionInput.value.trim(), timestamp: timeInput.value || null };
       const editing = activePoint;
       const endpoint = editing ? config.entryApi + "/" + encodeURIComponent(editing.id) : config.entryApi;
       try {
         const response = await fetch(endpoint, { method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "保存失败");
+        if (!response.ok) throw new Error(data.error || mt("map_doc.status_save_failed"));
         if (editing) {
           Object.assign(editing, { caption: data.entry.caption, time: data.entry.timestamp, lat: data.entry.lat, lng: data.entry.lng });
         } else {
@@ -5458,7 +5548,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
         points.sort(function(a, b) { return (a.time || "9999").localeCompare(b.time || "9999"); });
         clearDraftMarker();
         renderMarkers(); renderRoute(); renderEntries(); hydrateActiveRoutes(true);
-        statusEl.textContent = "已收进旅记";
+        statusEl.textContent = mt("map_doc.status_saved_entry");
         window.parent.postMessage({ type: "luminaire:journey-changed" }, window.location.origin);
         window.setTimeout(closeEditor, 650);
       } catch (error) { statusEl.textContent = error.message; }
@@ -5466,11 +5556,11 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     }
     async function removeEntry() {
       if (!activePoint || activePoint.kind !== "manual") return;
-      deleteButton.disabled = true; statusEl.textContent = "正在移除这条注记……";
+      deleteButton.disabled = true; statusEl.textContent = mt("map_doc.status_deleting");
       try {
         const response = await fetch(config.entryApi + "/" + encodeURIComponent(activePoint.id), { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source: config.source }) });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "移除失败");
+        if (!response.ok) throw new Error(data.error || mt("map_doc.status_delete_failed"));
         points = points.filter(function(point) { return point.id !== activePoint.id; });
         renderMarkers(); renderRoute(); closeEditor(); hydrateActiveRoutes(true);
         window.parent.postMessage({ type: "luminaire:journey-changed" }, window.location.origin);
@@ -5527,7 +5617,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
       });
     });
     routeCancelBtn.addEventListener("click", function() {
-      cancelActiveRouteFetch("已停止路线规划，其余路段暂保持直线");
+      cancelActiveRouteFetch(mt("map_route.cancelled_notice"));
     });
     routeInfoToggle.addEventListener("click", function() {
       const nextHidden = !routePrivacyNote.hidden;
@@ -5626,7 +5716,7 @@ _MAP_TEMPLATE = r'''<!DOCTYPE html>
     });
     lightbox.querySelector("button").addEventListener("click", function() { lightbox.close(); });
     lightbox.addEventListener("click", function(event) { if (event.target === lightbox) lightbox.close(); });
-    if (!config.editable) document.getElementById("map-hint").textContent = "点击标记，在右侧翻阅这段旅程";
+    if (!config.editable) document.getElementById("map-hint").textContent = mt("map_doc.hint_readonly");
     }
   </script>
 </body>

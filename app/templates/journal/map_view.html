@@ -270,8 +270,8 @@
 {% block content %}
 <div class="map-shell{% if region_illustration %} has-region-art{% endif %}">
   <header class="map-header{% if region_illustration %} has-region-art{% endif %}"{% if region_illustration %} data-region-theme="{{ region_illustration.key }}"{% endif %}>
+    {% set plates = region_illustration.plates if region_illustration else [] %}
     {% if region_illustration %}
-    {% set plates = region_illustration.plates %}
     <figure class="map-region-art" data-region-theme="{{ region_illustration.key }}" data-region-asset="{{ region_illustration.asset_filename }}" style="--region-art-image:url('{{ url_for('static', filename=region_illustration.asset_filename) }}')"
             {% if plates %}data-area="{{ plates[0].code }}" data-static="{{ url_for('static', filename='') }}"{% else %}aria-hidden="true"{% endif %}>
       <img class="engraved-art" {% if plates %}hidden{% endif %} src="{{ url_for('static', filename=region_illustration.asset_filename) }}" alt="" aria-hidden="true" decoding="async" loading="lazy" onerror="this.onerror=null;this.closest('.map-region-art').classList.add('uses-fallback');this.src='{{ url_for('static', filename='img/journal-botanical-vignette.png') }}';">
@@ -292,22 +292,22 @@
         </div>
       </div>
       <figcaption class="plate-caption">
-        {% if plates|length > 1 %}<button type="button" data-turn="-1" aria-label="上一个地区">‹</button>{% endif %}
+        {% if plates|length > 1 %}<button type="button" data-turn="-1" aria-label="{{ t('journal.map_view.prev_region_aria') }}">‹</button>{% endif %}
         <span class="plate-name" aria-live="polite">{{ plates[0].label }}</span>
-        {% if plates|length > 1 %}<button type="button" data-turn="1" aria-label="下一个地区">›</button>{% endif %}
+        {% if plates|length > 1 %}<button type="button" data-turn="1" aria-label="{{ t('journal.map_view.next_region_aria') }}">›</button>{% endif %}
       </figcaption>
       <script id="journey-plates" type="application/json">{{ plates|tojson }}</script>
       {% endif %}
     </figure>
     {% endif %}
-    <a class="btn-wabi map-back" aria-label="返回旅程册" title="返回旅程册" href="{{ url_for('journal.journal_home', source=source_root) if source_root else url_for('journal.journal_home') }}">返回旅程册</a>
-    <div class="map-title-wrap"><h1 class="map-title heading-serif">{{ journey.name if journey else (legacy_title or '旅程地图') }}</h1>{% if journey %}<p class="map-description">{% if region_illustration %}<span class="map-region-label">{% if plates|length > 1 %}途经 {{ plates|length }} 个地区{% else %}{{ region_illustration.label }}{% endif %}</span>{% endif %}<span id="map-description">{{ journey.description or '点击地图写下新的地点，点击照片补上当时的话。' }}</span><span class="map-online-label">在线底图 · OpenStreetMap</span></p>{% elif legacy_point_count %}<p class="map-description">已恢复 {{ legacy_point_count }} 个足迹 · 轻量只读地图<span class="map-online-label">在线底图 · OpenStreetMap</span></p>{% endif %}</div>
-    {% if journey %}<button class="btn-wabi map-edit" id="edit-journey" type="button" aria-label="编辑扉页" title="编辑扉页">编辑扉页</button>{% else %}<span class="map-edit-slot" aria-hidden="true"></span>{% endif %}
+    <a class="btn-wabi map-back" aria-label="{{ t('common.back_to_journeys') }}" title="{{ t('common.back_to_journeys') }}" href="{{ url_for('journal.journal_home', source=source_root) if source_root else url_for('journal.journal_home') }}">{{ t('common.back_to_journeys') }}</a>
+    <div class="map-title-wrap"><h1 class="map-title heading-serif">{{ journey.name if journey else (legacy_title or t('journal.map_view.fallback_title')) }}</h1>{% if journey %}<p class="map-description">{% if region_illustration %}<span class="map-region-label">{% if plates|length > 1 %}{{ t('journal.map_view.visited_regions', count=plates|length) }}{% else %}{{ region_illustration.label }}{% endif %}</span>{% endif %}<span id="map-description">{{ journey.description or t('journal.map_view.default_desc') }}</span><span class="map-online-label">{{ t('journal.map_view.online_label') }}</span></p>{% elif legacy_point_count %}<p class="map-description">{{ t('journal.map_view.legacy_summary', count=legacy_point_count) }}<span class="map-online-label">{{ t('journal.map_view.online_label') }}</span></p>{% endif %}</div>
+    {% if journey %}<button class="btn-wabi map-edit" id="edit-journey" type="button" aria-label="{{ t('journal.map_view.edit_btn') }}" title="{{ t('journal.map_view.edit_btn') }}">{{ t('journal.map_view.edit_btn') }}</button>{% else %}<span class="map-edit-slot" aria-hidden="true"></span>{% endif %}
   </header>
-  {% if legacy_map %}<iframe class="map-frame" title="历史旅程地图" src="{{ legacy_map_url if legacy_map_url else url_for('static', filename='map_output/' + map_file) }}" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>{% else %}<iframe class="map-frame" title="{{ journey.name }}的可编辑旅程地图" src="{{ map_document_url }}"></iframe>{% endif %}
+  {% if legacy_map %}<iframe class="map-frame" title="{{ t('journal.map_view.legacy_iframe_title') }}" src="{{ legacy_map_url if legacy_map_url else url_for('static', filename='map_output/' + map_file) }}" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>{% else %}<iframe class="map-frame" title="{{ t('journal.map_view.editable_iframe_title', name=journey.name) }}" src="{{ map_document_url }}"></iframe>{% endif %}
 </div>
 {% if journey %}
-<dialog id="journey-dialog"><form class="dialog-body" id="journey-form"><div class="dialog-head"><div><div class="eyebrow-wabi">Chapter title page</div><h2 class="heading-serif">补写旅程扉页</h2></div><button class="btn-wabi dialog-close" type="button" aria-label="关闭">×</button></div><div class="form-group"><label for="journey-name">旅程名称</label><input id="journey-name" class="input-wabi" maxlength="120" value="{{ journey.name }}" required></div><div class="form-group"><label for="journey-description-input">整段旅程的摘要</label><textarea id="journey-description-input" class="input-wabi" maxlength="10000">{{ journey.description }}</textarea></div><p class="dialog-status" id="dialog-status"></p><div class="dialog-actions"><button type="button" class="btn-wabi dialog-close">取消</button><button type="submit" class="btn-wabi primary">保存扉页</button></div></form></dialog>
+<dialog id="journey-dialog"><form class="dialog-body" id="journey-form"><div class="dialog-head"><div><div class="eyebrow-wabi">Chapter title page</div><h2 class="heading-serif">{{ t('journal.shelf.dialog_title') }}</h2></div><button class="btn-wabi dialog-close" type="button" aria-label="{{ t('common.close') }}">×</button></div><div class="form-group"><label for="journey-name">{{ t('journal.shelf.name_label') }}</label><input id="journey-name" class="input-wabi" maxlength="120" value="{{ journey.name }}" required></div><div class="form-group"><label for="journey-description-input">{{ t('journal.shelf.desc_label') }}</label><textarea id="journey-description-input" class="input-wabi" maxlength="10000">{{ journey.description }}</textarea></div><p class="dialog-status" id="dialog-status"></p><div class="dialog-actions"><button type="button" class="btn-wabi dialog-close">{{ t('common.cancel') }}</button><button type="submit" class="btn-wabi primary">{{ t('journal.shelf.save_btn') }}</button></div></form></dialog>
 {% endif %}
 {% endblock %}
 {% block scripts %}
