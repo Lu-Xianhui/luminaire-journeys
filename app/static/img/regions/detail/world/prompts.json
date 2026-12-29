@@ -1,0 +1,254 @@
+{
+  "europe.png": {
+    "prompt": "Use case: stylized-concept. Create a production sprite atlas for the illustrated header of an antique travel journal. ONE wide landscape 3:2 image divided into EXACTLY 3 columns by 3 rows, NINE equally sized invisible horizontal rectangles. Each cell contains exactly one self-contained landscape vignette, long and low, 1.9:1, a feathered oval silhouette with broken organic edges. Make every vignette a miniature finely engraved copperplate and muted watercolor illustration for a 1900s naturalist's field notebook, elegant meticulous sepia pen crosshatching beneath sage green, dark indigo, earthy ochre and vermilion watercolour. Landmarks large and legible at a glance, foreground foliage large, slender skyline. Bright white light, tranquil, pronounced warm ink contours. All paper outside each shape MUST be uniform pure WHITE #ffffff without shadows, grid, frames, letters, words, labels, signatures, circles or numbers. Each row has THICK WHITE GUTTERS, each column has a wide empty white gutter. Keep each subject INSIDE its cell, with generous white borders all around. DO NOT connect landscapes. Exactly 9, no more or fewer, carefully follow each row in order:\nTOP ROW left to right: 1. a Dutch post windmill with a canal, distant poplars and tulips; 2. red brick Baltic gables and a Hanseatic watch tower, amber pine sprig; 3. central European stone arch bridge crossing a river, red-tiled houses and lindens.\nMIDDLE ROW left to right: 1. Swedish red fishing cabins among dark Nordic skerries, birch and calm lake; 2. French mansard rooftops and stone quay, ornate wrought iron bridge and irises; 3. Iberian earth-tone courtyard with tiled arcades, stone belfry, orange blossom.\nBOTTOM ROW left to right: 1. Alpine chalets under limestone snow peaks, pasture, edelweiss; 2. Mediterranean hillside town of plaster houses with terracotta roof tiles, minuscule sail and olive branches; 3. eastern European countryside, whitewashed cottage under a pitched timber roof, wheat field and birch copse.",
+    "subjects": [
+      [
+        "lowlands",
+        "低地风车和水渠"
+      ],
+      [
+        "baltic",
+        "波罗的海砖塔和寒林"
+      ],
+      [
+        "central",
+        "中欧河谷与红瓦旧城"
+      ],
+      [
+        "nordic",
+        "北欧群岛与木屋"
+      ],
+      [
+        "french",
+        "法国河畔的石桥与屋顶"
+      ],
+      [
+        "iberia",
+        "伊比利亚拱廊与橙树"
+      ],
+      [
+        "alps",
+        "阿尔卑斯山的木屋与雪峰"
+      ],
+      [
+        "med",
+        "南欧白墙小镇与橄榄树"
+      ],
+      [
+        "east",
+        "东欧白桦林与村舍"
+      ]
+    ],
+    "sha256": "ffc9abea15699d7529fc2a9ca6ba5fb2aa104e7e623de7c0e29276fe874831e1"
+  },
+  "asia.png": {
+    "prompt": "Use case: stylized-concept. Create a production sprite atlas for the illustrated header of an antique travel journal. ONE wide landscape 3:2 image divided into EXACTLY 3 columns by 3 rows, NINE equally sized invisible horizontal rectangles. Each cell contains exactly one self-contained landscape vignette, long and low, 1.9:1, a feathered oval silhouette with broken organic edges. Make every vignette a miniature finely engraved copperplate and muted watercolor illustration for a 1900s naturalist's field notebook, elegant meticulous sepia pen crosshatching beneath sage green, dark indigo, earthy ochre and vermilion watercolour. Landmarks large and legible at a glance, foreground foliage large, slender skyline. Bright white light, tranquil, pronounced warm ink contours. All paper outside each shape MUST be uniform pure WHITE #ffffff without shadows, grid, frames, letters, words, labels, signatures, circles or numbers. Each row has THICK WHITE GUTTERS, each column has a wide empty white gutter. Keep each subject INSIDE its cell, with generous white borders all around. DO NOT connect landscapes. Exactly 9, no more or fewer, carefully follow each row in order:\nTOP ROW left to right: 1. traditional Korean hanok with a sweeping tiled roof, layered mountains, Korean red pine and rose of Sharon; 2. Southeast Asian Mekong stilt houses, narrow sampan under coconut palms with lotus blossoms; 3. Mainland Southeast Asia layered temple roof behind emerald rice terraces and pink frangipani.\nMIDDLE ROW left to right: 1. Straits Southeast Asian shophouses with shaded verandas and red clay roofs, a palm and crimson hibiscus; 2. East Asian granite breakwater with little wooden fishing boats, hills and coastal pines; 3. South Asian carved sandstone arcade and domed pavilion, marigold and peacock feather.\nBOTTOM ROW left to right: 1. Himalayan snow range with terraced stone houses, cedar and red rhododendron; 2. Central Asian Silk Road turquoise tiled cupola and courtyard with a pomegranate branch; 3. West Asian sandstone bazaar, shaded archways, wind towers and date palms.",
+    "subjects": [
+      [
+        "korea",
+        "朝鲜半岛的韩屋与松枝"
+      ],
+      [
+        "delta",
+        "东南亚河埠与木舟"
+      ],
+      [
+        "seasia",
+        "东南亚稻田与屋脊"
+      ],
+      [
+        "malay",
+        "南洋骑楼与榕荫"
+      ],
+      [
+        "china-sea",
+        "东亚海湾与渔港"
+      ],
+      [
+        "india",
+        "南亚砂岩建筑与万寿菊"
+      ],
+      [
+        "himalaya",
+        "喜马拉雅雪岭与山村"
+      ],
+      [
+        "silk",
+        "中亚绿洲与蓝瓷穹顶"
+      ],
+      [
+        "desert-city",
+        "西亚拱市与枣椰"
+      ]
+    ],
+    "sha256": "24129f1b2e7b9167931feac2a43bc6c69846ad51df63c49cd6bd9749910777e9"
+  },
+  "africa.png": {
+    "prompt": "Use case: stylized-concept. Create a production sprite atlas for the illustrated header of an antique travel journal. ONE wide landscape 3:2 image divided into EXACTLY 3 columns by 3 rows, NINE equally sized invisible horizontal rectangles. Each cell contains exactly one self-contained landscape vignette, long and low, 1.9:1, a feathered oval silhouette with broken organic edges. Make every vignette a miniature finely engraved copperplate and muted watercolor illustration for a 1900s naturalist's field notebook, elegant meticulous sepia pen crosshatching beneath sage green, dark indigo, earthy ochre and vermilion watercolour. Landmarks large and legible at a glance, foreground foliage large, slender skyline. Bright white light, tranquil, pronounced warm ink contours. All paper outside each shape MUST be uniform pure WHITE #ffffff without shadows, grid, frames, letters, words, labels, signatures, circles or numbers. Each row has THICK WHITE GUTTERS, each column has a wide empty white gutter. Keep each subject INSIDE its cell, with generous white borders all around. DO NOT connect landscapes. Exactly 9, no more or fewer, carefully follow each row in order:\nTOP ROW left to right: 1. North African Maghreb old town in earth red and blue, horseshoe arch and saffron palm; 2. lateen felucca on a long North African river, warm sandstone stonework and papyrus; 3. Sahel earthen settlement of tall pointed mudbrick forms, baobab and millet.\nMIDDLE ROW left to right: 1. West African coastal verandas among oil palms and scarlet flowers under deep shade; 2. wide East African savanna with flat-topped acacias and two tiny elephants for scale, golden grass; 3. African highland terraced fields above a deep escarpment, red hot poker flower.\nBOTTOM ROW left to right: 1. southern African rocky mountain behind low winelands, a prominent king protea and warm sandstone; 2. equatorial African broad river bend with canoe, layers of dense tropical forest and bird-of-paradise flower; 3. Indian Ocean coral coast, little dhow with ochre triangular sail, basalt headland, palms and frangipani.",
+    "subjects": [
+      [
+        "maghreb",
+        "北非拱院与绿洲"
+      ],
+      [
+        "nile",
+        "尼罗河畔的帆影与纸莎草"
+      ],
+      [
+        "sahel",
+        "萨赫勒泥墙与猴面包树"
+      ],
+      [
+        "west-africa",
+        "西非红土村落与油棕"
+      ],
+      [
+        "savanna",
+        "东非稀树草原与金合欢"
+      ],
+      [
+        "east-highland",
+        "非洲高原台地与高山花"
+      ],
+      [
+        "southern",
+        "南部非洲岩山与帝王花"
+      ],
+      [
+        "rainforest",
+        "赤道雨林与河湾"
+      ],
+      [
+        "indian-ocean",
+        "印度洋礁岸与帆船"
+      ]
+    ],
+    "sha256": "3be86d44a55b2fced83dbded359d55466913aaa27b960d1a633bc39deeb1ad74"
+  },
+  "americas.png": {
+    "prompt": "Use case: stylized-concept. Create a production sprite atlas for the illustrated header of an antique travel journal. ONE wide landscape 3:2 image divided into EXACTLY 3 columns by 3 rows, NINE equally sized invisible horizontal rectangles. Each cell contains exactly one self-contained landscape vignette, long and low, 1.9:1, a feathered oval silhouette with broken organic edges. Make every vignette a miniature finely engraved copperplate and muted watercolor illustration for a 1900s naturalist's field notebook, elegant meticulous sepia pen crosshatching beneath sage green, dark indigo, earthy ochre and vermilion watercolour. Landmarks large and legible at a glance, foreground foliage large, slender skyline. Bright white light, tranquil, pronounced warm ink contours. All paper outside each shape MUST be uniform pure WHITE #ffffff without shadows, grid, frames, letters, words, labels, signatures, circles or numbers. Each row has THICK WHITE GUTTERS, each column has a wide empty white gutter. Keep each subject INSIDE its cell, with generous white borders all around. DO NOT connect landscapes. Exactly 9, no more or fewer, carefully follow each row in order:\nTOP ROW left to right: 1. Canadian maple forest reflected in a lake, canoe, blue hills, broad red maple spray; 2. Caribbean painted clapboard town and small sailing sloop, palms, coral ginger flowers; 3. ancient Mesoamerican stepped stone pyramid rising through tropical vegetation and agave.\nMIDDLE ROW left to right: 1. Mexican highland hill town with ochre and blue stucco, pink church tower, prickly pear and marigolds; 2. Amazon river with immense water-lily pads, narrow canoe and overhanging rainforest boughs; 3. Andean stone terraces and high craggy mountains, bright red cantua flowers in foreground.\nBOTTOM ROW left to right: 1. low estancia under a broad sky with windmill and Pampas grass on the southern grasslands; 2. Brazilian Atlantic coastal colonial town, cobblestones, tropical forested hills and purple ipê flower; 3. glacial Patagonian towers and turquoise mountain lake with wind-swept lenga tree, calafate branches.",
+    "subjects": [
+      [
+        "canada",
+        "加拿大湖区与枫林"
+      ],
+      [
+        "caribbean",
+        "加勒比海港与彩色木屋"
+      ],
+      [
+        "mesoamerica",
+        "中美洲古石阶与龙舌兰"
+      ],
+      [
+        "mexico",
+        "墨西哥山城与仙人掌"
+      ],
+      [
+        "amazon",
+        "亚马孙水道与王莲"
+      ],
+      [
+        "andes",
+        "安第斯高地与层层梯田"
+      ],
+      [
+        "pampas",
+        "南美草原与牧场"
+      ],
+      [
+        "brazil",
+        "巴西山海与石板巷"
+      ],
+      [
+        "patagonia",
+        "南境冰川、山湖与火树花"
+      ]
+    ],
+    "sha256": "24e6a8e2e55f1d2ca222b629e95346b5aa3e3a3d69ff95e762e0055f8f3f53fb"
+  },
+  "terrain.png": {
+    "prompt": "Use case: stylized-concept. Create a production sprite atlas for the illustrated header of an antique travel journal. ONE wide landscape 3:2 image divided into EXACTLY 3 columns by 3 rows, NINE equally sized invisible horizontal rectangles. Each cell contains exactly one self-contained landscape vignette, long and low, 1.9:1, a feathered oval silhouette with broken organic edges. Make every vignette a miniature finely engraved copperplate and muted watercolor illustration for a 1900s naturalist's field notebook, elegant meticulous sepia pen crosshatching beneath sage green, dark indigo, earthy ochre and vermilion watercolour. Landmarks large and legible at a glance, foreground foliage large, slender skyline. Bright white light, tranquil, pronounced warm ink contours. All paper outside each shape MUST be uniform pure WHITE #ffffff without shadows, grid, frames, letters, words, labels, signatures, circles or numbers. Each row has THICK WHITE GUTTERS, each column has a wide empty white gutter. Keep each subject INSIDE its cell, with generous white borders all around. DO NOT connect landscapes. Exactly 9, no more or fewer, carefully follow each row in order:\nTOP ROW left to right: 1. subpolar coast with floating icebergs, weathered boulders, polar seabirds, no trees or people; 2. boreal spruce and a small isolated log cabin by a dark mirrored lake, tuft of lingonberry; 3. rolling Eurasian open grasslands, a pair of tiny horses, distant blue mountains, golden feather grass.\nMIDDLE ROW left to right: 1. crescent sand dunes fading into layered mountains, dark rock outcrop, sparse desert scrub; 2. temperate ocean coast with tall white lighthouse on headland, wild sea grasses, gulls and white foam; 3. tropical volcanic island set in a reef lagoon, distant sail, coconut leaves and scarlet hibiscus.\nBOTTOM ROW left to right: 1. sunlit plateau with a deeply incised canyon and hanging cliffs, tiny shrubs and low wildflowers; 2. layered temperate mountain landscape, dark wooded ridge with mossy stream, fern foliage on one side; 3. patchwork temperate farmland bisected by a river, old stone arch bridge, willows, wheat and yarrow.",
+    "subjects": [
+      [
+        "arctic",
+        "极地冰湾与海鸟"
+      ],
+      [
+        "taiga",
+        "北方针叶林与湖畔木舍"
+      ],
+      [
+        "steppe",
+        "草原远丘与牧道"
+      ],
+      [
+        "desert",
+        "沙丘与荒漠灌丛"
+      ],
+      [
+        "oceanic",
+        "温带海岸和白色灯塔"
+      ],
+      [
+        "islands",
+        "热带海岛与木帆船"
+      ],
+      [
+        "plateau",
+        "高原峡谷与灌木"
+      ],
+      [
+        "mountains",
+        "云雾山脊与林间溪谷"
+      ],
+      [
+        "valley",
+        "田野与石砌小桥"
+      ]
+    ],
+    "sha256": "c842f9c5682cb498f635ea1df9af83793be05fabe6e79bbdb7ae11ba27588f74"
+  },
+  "pacific.png": {
+    "prompt": "Use case: stylized-concept. Create a production sprite atlas for the illustrated header of an antique travel journal. ONE wide landscape 3:2 image divided into EXACTLY 3 columns by 3 rows, NINE equally sized invisible horizontal rectangles. Each cell contains exactly one self-contained landscape vignette, long and low, 1.9:1, a feathered oval silhouette with broken organic edges. Make every vignette a miniature finely engraved copperplate and muted watercolor illustration for a 1900s naturalist's field notebook, elegant meticulous sepia pen crosshatching beneath sage green, dark indigo, earthy ochre and vermilion watercolour. Landmarks large and legible at a glance, foreground foliage large, slender skyline. Bright white light, tranquil, pronounced warm ink contours. All paper outside each shape MUST be uniform pure WHITE #ffffff without shadows, grid, frames, letters, words, labels, signatures, circles or numbers. Each row has THICK WHITE GUTTERS, each column has a wide empty white gutter. Keep each subject INSIDE its cell, with generous white borders all around. DO NOT connect landscapes. Exactly 9, no more or fewer, carefully follow each row in order:\nTOP ROW left to right: 1. Australian arid ochre outback, eroded sandstone outcrop, ghost gums and delicate wattle blooms; 2. Australian sandstone sea cliffs, coves and eucalyptus branches framing a red banksia; 3. New Zealand fiord, blue mountains and cascading waterfall, silver tree fern in foreground.\nMIDDLE ROW left to right: 1. low tropical coral atoll with pandanus tree, lagoon and proa outrigger canoe; 2. Indonesian volcanic ridge, terraced rice paddies and red-roofed hillside hamlet, banana leaves; 3. tropical Asian highlands with contour-planted tea fields, tea leaves and soft cloud.\nBOTTOM ROW left to right: 1. Mediterranean island harbor, village with stone houses and small fishing boat, overhanging pink bougainvillea; 2. coastal Norwegian fjord, red wooden boathouses, dark fir trees and a small boat on cold blue water; 3. broad green southern rice valley in Asia with a tiled farmhouse, white egret and wild iris.",
+    "subjects": [
+      [
+        "outback",
+        "澳洲红土旷野与桉树"
+      ],
+      [
+        "australian",
+        "澳洲海岸与桉叶"
+      ],
+      [
+        "zealand",
+        "新西兰山湖与银蕨"
+      ],
+      [
+        "coral",
+        "珊瑚礁与独木舟"
+      ],
+      [
+        "volcano",
+        "火山稻田与棕榈村舍"
+      ],
+      [
+        "monsoon",
+        "季风丘陵与层层茶园"
+      ],
+      [
+        "med-island",
+        "港湾山城与三角梅"
+      ],
+      [
+        "fjord",
+        "峡湾渔村与松林"
+      ],
+      [
+        "paddy",
+        "河谷水田与白鹭"
+      ]
+    ],
+    "sha256": "a6d1836d8b4e684f7f08193f0e6a3d028506594008641e30016dd24b9e08d576"
+  }
+}

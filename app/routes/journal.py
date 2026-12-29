@@ -40,6 +40,7 @@ from app.services.index_manager import (
     resolve_photo_path,
     update_entry,
     update_journey,
+    update_journey_route_preferences,
     upsert_journeys,
 )
 from app.services.library_state import choose_source, remember_source, valid_recent_sources
@@ -49,6 +50,16 @@ from app.services.legacy_map_migrator import (
     extract_legacy_photo_paths,
 )
 from app.services.map_generator import generate_map_html
+from app.services.routing_service import (
+    DEFAULT_GOOGLE_ROUTES_BASE_URL,
+    DEFAULT_OSRM_CYCLING_BASE_URL,
+    DEFAULT_OSRM_DRIVING_BASE_URL,
+    DEFAULT_OSRM_WALKING_BASE_URL,
+    DEFAULT_TRANSITOUS_BASE_URL,
+    MAX_BATCH_SEGMENTS,
+    is_valid_mode,
+    resolve_route_segments,
+)
 from app.services.scanner import SUPPORTED_EXTENSIONS, collect_photos, generate_tree, suggest_groups
 from app.services.thumbnail_service import PreviewTooLargeError, cached_preview
 from app.services.region_illustration import select_journey_illustration
@@ -528,9 +539,153 @@ def journey_map_document(journey_id: str):
         journey_id=journey_id,
         source=str(source),
         entry_api=url_for("journal.api_journey_entries", journey_id=journey_id),
+        route_api=url_for("journal.api_journey_routes_resolve", journey_id=journey_id),
+        route_preferences_api=url_for("journal.api_journey_route_preferences", journey_id=journey_id),
+        route_preferences=journey.get("route_preferences"),
+        routing_providers={
+            "provider": str(current_app.config.get("ROUTING_PROVIDER", "auto")),
+            "amap": bool(current_app.config.get("AMAP_API_KEY")),
+            "google": bool(current_app.config.get("GOOGLE_MAPS_API_KEY")),
+            "osrm": True,
+            "transitous": True,
+        },
         font_stylesheet=url_for("static", filename="css/typography.css"),
     )
     return Response(html, mimetype="text/html")
+
+
+@journal_bp.route("/api/journey/<journey_id>/route-preferences", methods=["PATCH"])
+def api_journey_route_preferences(journey_id: str):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "请求格式不正确"}), 400
+    source = _source_from_payload(data)
+    if isinstance(source, Response):
+        return source
+    default_mode = data.get("default_mode") if "default_mode" in data else None
+    segment_updates = data.get("segments") if "segments" in data else None
+    waypoint_updates = data.get("segment_waypoints") if "segment_waypoints" in data else None
+    plan_updates = data.get("segment_plans")
+    note_updates = data.get("segment_notes") if "segment_notes" in data else None
+    style_updates = data.get("segment_styles") if "segment_styles" in data else None
+    reset_segments = bool(data.get("reset_segments", False))
+    if all(v is None for v in (default_mode, segment_updates, waypoint_updates, plan_updates, note_updates, style_updates)) and not reset_segments:
+        return jsonify({"error": "没有可保存的路线偏好"}), 400
+    try:
+        preferences = update_journey_route_preferences(
+            source,
+            journey_id,
+            default_mode=default_mode,
+            segment_updates=segment_updates,
+            waypoint_updates=waypoint_updates,
+            plan_updates=plan_updates,
+            note_updates=note_updates,
+            style_updates=style_updates,
+            reset_segments=reset_segments,
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    if preferences is None:
+        return jsonify({"error": "旅程不存在"}), 404
+    return jsonify({"ok": True, "route_preferences": preferences})
+
+
+@journal_bp.route("/api/journey/<journey_id>/routes/resolve", methods=["POST"])
+def api_journey_routes_resolve(journey_id: str):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "请求格式不正确"}), 400
+    source = _source_from_payload(data)
+    if isinstance(source, Response):
+        return source
+    journey = get_journey(source, journey_id)
+    if not journey:
+        return jsonify({"error": "旅程不存在"}), 404
+
+    raw_segments = data.get("segments")
+    if not isinstance(raw_segments, list) or not raw_segments:
+        return jsonify({"error": "请提供需要规划的路段列表"}), 400
+    if len(raw_segments) > MAX_BATCH_SEGMENTS:
+        return jsonify({"error": f"单次最多规划 {MAX_BATCH_SEGMENTS} 段路线"}), 400
+
+    entry_by_id = {entry["id"]: entry for entry in journey.get("photos", [])}
+    saved_prefs = journey.get("route_preferences") or {}
+    saved_plans = saved_prefs.get("segment_plans", {})
+    saved_styles = saved_prefs.get("segment_styles", {})
+    specs: list[dict] = []
+    for item in raw_segments:
+        if not isinstance(item, dict):
+            return jsonify({"error": "路段数据格式不正确"}), 400
+        from_id = str(item.get("from_id") or "").strip()
+        to_id = str(item.get("to_id") or "").strip()
+        mode = item.get("mode")
+        if not from_id or not to_id or from_id == to_id:
+            return jsonify({"error": "路段起终点无效"}), 400
+        if not is_valid_mode(mode):
+            return jsonify({"error": "不支持的路线模式"}), 400
+        start_entry = entry_by_id.get(from_id)
+        end_entry = entry_by_id.get(to_id)
+        if not start_entry or not end_entry:
+            return jsonify({"error": "路段起终点不在当前旅程中"}), 400
+        if (
+            start_entry.get("lat") is None
+            or start_entry.get("lng") is None
+            or end_entry.get("lat") is None
+            or end_entry.get("lng") is None
+        ):
+            return jsonify({"error": "路段起终点缺少有效坐标"}), 400
+        segment_key = f"{from_id}-->{to_id}"
+        transit_style = (
+            str(item.get("transit_style", saved_styles.get(segment_key, "")) or "").strip().lower()
+            if mode == "transit"
+            else ""
+        )
+        raw_waypoints = None if (mode == "transit" and transit_style != "bus_road") else item.get("waypoints")
+        if raw_waypoints is not None and not isinstance(raw_waypoints, list):
+            return jsonify({"error": "途经点格式不正确"}), 400
+        specs.append(
+            {
+                "segment_key": segment_key,
+                "plan_index": item.get("plan_index", saved_plans.get(segment_key, 0)),
+                "transit_style": transit_style,
+                "start_lat": start_entry["lat"],
+                "start_lng": start_entry["lng"],
+                "end_lat": end_entry["lat"],
+                "end_lng": end_entry["lng"],
+                "mode": mode,
+                "waypoints": raw_waypoints,
+            }
+        )
+
+    cache_only = bool(data.get("cache_only", False))
+    try:
+        results = resolve_route_segments(
+            specs,
+            cache_dir=Path(current_app.config["ROUTE_CACHE_DIR"]),
+            amap_api_key=str(current_app.config.get("AMAP_API_KEY", "")),
+            provider=str(current_app.config.get("ROUTING_PROVIDER", "auto")),
+            osrm_walking_base_url=str(
+                current_app.config.get("OSRM_WALKING_BASE_URL", DEFAULT_OSRM_WALKING_BASE_URL)
+            ),
+            osrm_cycling_base_url=str(
+                current_app.config.get("OSRM_CYCLING_BASE_URL", DEFAULT_OSRM_CYCLING_BASE_URL)
+            ),
+            osrm_driving_base_url=str(
+                current_app.config.get("OSRM_DRIVING_BASE_URL", DEFAULT_OSRM_DRIVING_BASE_URL)
+            ),
+            transitous_base_url=str(current_app.config.get("TRANSITOUS_BASE_URL") or DEFAULT_TRANSITOUS_BASE_URL),
+            google_maps_api_key=str(current_app.config.get("GOOGLE_MAPS_API_KEY", "")),
+            google_routes_base_url=str(
+                current_app.config.get("GOOGLE_ROUTES_BASE_URL") or DEFAULT_GOOGLE_ROUTES_BASE_URL
+            ),
+            cache_only=cache_only,
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    response = jsonify({"ok": True, "results": results})
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @journal_bp.route("/api/journey/<journey_id>", methods=["PATCH", "DELETE"])

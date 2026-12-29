@@ -62,6 +62,7 @@ nginx/
 
 # 压缩包
 *.zip
+!app/data/region-atlas.zip
 *.rar
 *.7z
 

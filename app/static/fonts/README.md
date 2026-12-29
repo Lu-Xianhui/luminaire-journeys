@@ -5,12 +5,13 @@
 | 字体 | 作者 / 来源 | 用途 | 授权 |
 | --- | --- | --- | --- |
 | Pinyon Script | The Pinyon Project Authors / Google Fonts | 导航字标及英文书写体后备 | `pinyonscript-OFL.txt`，SIL OFL 1.1 |
-| IM Fell English | Igino Marini / Google Fonts | 英文标题、引文、数字和标注 | `imfellenglish-OFL.txt`，SIL OFL 1.1 |
-| Ma Shan Zheng | Google Fonts / MaShanZheng 项目 | 中文书法标题、题签与中文引文 | `ma-shan-zheng-OFL.txt`，SIL OFL 1.1 |
-| 霞鹜文楷 GB 1.522 | LXGW，基于 FONTWORKS Klee One，采用 G 源字形 | 中文正文、表单和界面文字 | `wenkai-gb-OFL.txt`，SIL OFL 1.1 |
+| IM Fell English | Igino Marini / Google Fonts | 英文印刷书眉、标题与标注（排除阿拉伯数字避免 17 世纪不等高数字） | `imfellenglish-OFL.txt`，SIL OFL 1.1 |
+| 汇文明朝体 GBK | Terry Wang / `@fontpkg/huiwen-mincho-gbk` | 复古活字印刷标题、按钮、界面导览、邮戳编号与等高日期数字 | `huiwen-mincho-LICENSE-README.md`，开源可商用 |
+| Ma Shan Zheng | Google Fonts / MaShanZheng 项目 | 中文书法大标题、题签与中文引文 | `ma-shan-zheng-OFL.txt`，SIL OFL 1.1 |
+| 霞鹜文楷 GB 1.522 | LXGW，基于 FONTWORKS Klee One，采用 G 源字形 | 手账正文、照片配文、手写备注与输入区 | `wenkai-gb-OFL.txt`，SIL OFL 1.1 |
 | Klee One | 日本 FONTWORKS | `lang="ja"` 的日语原文和出处 | `klee-one-OFL.txt`，SIL OFL 1.1 |
 
-英文精确下载地址与 SHA-256 记录在 `sources.json`，第二轮中日文字体记录在 `cjk-sources.json`。早期汇文明朝体文件保留作历史备份，当前样式已不再引用。
+英文精确下载地址与 SHA-256 记录在 `sources.json`，第二轮中日文字体记录在 `cjk-sources.json`。汇文明朝体、霞鹜文楷 GB、Ma Shan Zheng、Klee One 均已按 unicode-range 分片并接入 `typography.css` 与地图视图。
 
 字体仅转换为 WOFF2 并按 unicode-range 分片，未重绘字形。文楷 GB、Ma Shan Zheng、Klee One 的核心分片分别为 394,256、402,284、292,684 字节，其余字形按需加载。原始字体的作者、版权、名称和授权元数据保留在各分片中。
 

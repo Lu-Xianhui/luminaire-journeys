@@ -17,10 +17,18 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
+from app.services.routing_service import MAX_SEGMENT_WAYPOINTS, ROUTE_MODES
+from app.services.transit_plans import MAX_TRANSIT_PLANS
+
 logger = logging.getLogger(__name__)
 
 INDEX_FILENAME = ".travel_log_index.json"
 SCHEMA_VERSION = "1.0"
+MAX_ROUTE_SEGMENT_OVERRIDES = 2_000
+MAX_SEGMENT_NOTE_LENGTH = 120
+VALID_STRAIGHT_STYLES = ("direct", "flight", "ferry")
+VALID_TRANSIT_STYLES = ("auto", "bus_road")
+VALID_SEGMENT_STYLES = VALID_STRAIGHT_STYLES + VALID_TRANSIT_STYLES
 _index_lock = threading.RLock()
 
 INDEX_SCHEMA = {
@@ -99,6 +107,9 @@ def add_journey(
                     if origin == "upload"
                     else _merge_entries(existing.get("photos", []), journey["photos"])
                 )
+                journey["route_preferences"] = _normalise_route_preferences(
+                    existing.get("route_preferences")
+                )
                 journey["date_range"] = _date_range(journey["photos"])
                 data["journeys"][index] = journey
                 replaced = True
@@ -146,6 +157,9 @@ def upsert_journeys(source_dir: Path, groups: list[dict], *, origin: str = "scan
                 if not journey["description"]:
                     journey["description"] = existing.get("description", "")
                 journey["photos"] = _merge_entries(existing.get("photos", []), journey["photos"])
+                journey["route_preferences"] = _normalise_route_preferences(
+                    existing.get("route_preferences")
+                )
                 journey["date_range"] = _date_range(journey["photos"])
                 data["journeys"][existing_index] = journey
                 claimed_existing.add(existing_index)
@@ -176,6 +190,151 @@ def update_journey(source_dir: Path, journey_id: str, updates: dict) -> bool:
                 save_index(source_dir, data)
                 return True
     return False
+
+
+def update_journey_route_preferences(
+    source_dir: Path,
+    journey_id: str,
+    *,
+    default_mode: Optional[str] = None,
+    segment_updates: Optional[dict] = None,
+    waypoint_updates: Optional[dict] = None,
+    plan_updates: Optional[dict] = None,
+    note_updates: Optional[dict] = None,
+    style_updates: Optional[dict] = None,
+    reset_segments: bool = False,
+) -> Optional[dict]:
+    """原子更新默认方式、路段覆盖、道路途经点、公交方案、直线样式和手写备注。"""
+    if default_mode is not None:
+        if not isinstance(default_mode, str) or default_mode not in ROUTE_MODES:
+            raise ValueError("不支持的路线模式")
+    if segment_updates is not None:
+        if not isinstance(segment_updates, dict):
+            raise ValueError("路段偏好格式不正确")
+        if len(segment_updates) > MAX_ROUTE_SEGMENT_OVERRIDES:
+            raise ValueError("单次更新的路段偏好数量过多")
+        for seg_key, seg_mode in segment_updates.items():
+            if not _is_valid_segment_key(seg_key):
+                raise ValueError("路段标识格式不正确")
+            if seg_mode not in (None, "") and (
+                not isinstance(seg_mode, str) or seg_mode not in ROUTE_MODES
+            ):
+                raise ValueError("不支持的路线模式")
+    if waypoint_updates is not None:
+        if not isinstance(waypoint_updates, dict):
+            raise ValueError("途经点格式不正确")
+        if len(waypoint_updates) > MAX_ROUTE_SEGMENT_OVERRIDES:
+            raise ValueError("单次更新的途经点路段过多")
+        for seg_key, pts in waypoint_updates.items():
+            if not _is_valid_segment_key(seg_key):
+                raise ValueError("路段标识格式不正确")
+            if pts is None:
+                continue
+            if not isinstance(pts, list) or len(pts) > MAX_SEGMENT_WAYPOINTS:
+                raise ValueError(f"单段最多设置 {MAX_SEGMENT_WAYPOINTS} 个途经点")
+            for pair in pts:
+                if _normalise_waypoint_pair(pair) is None:
+                    raise ValueError("途经点坐标超出有效范围")
+    if plan_updates is not None:
+        if not isinstance(plan_updates, dict) or len(plan_updates) > MAX_ROUTE_SEGMENT_OVERRIDES:
+            raise ValueError("公交方案偏好格式不正确或数量过多")
+        for seg_key, index in plan_updates.items():
+            if not _is_valid_segment_key(seg_key):
+                raise ValueError("路段标识格式不正确")
+            if index is not None and (type(index) is not int or not 0 <= index < MAX_TRANSIT_PLANS):
+                raise ValueError("公交方案编号应为 0、1 或 2")
+    if note_updates is not None:
+        if not isinstance(note_updates, dict) or len(note_updates) > MAX_ROUTE_SEGMENT_OVERRIDES:
+            raise ValueError("路段备注格式不正确或数量过多")
+        for seg_key, text in note_updates.items():
+            if not _is_valid_segment_key(seg_key):
+                raise ValueError("路段标识格式不正确")
+            if text is not None:
+                if not isinstance(text, str):
+                    raise ValueError("路段备注应为文字内容")
+                if len(" ".join(text.split())) > MAX_SEGMENT_NOTE_LENGTH:
+                    raise ValueError(f"单段备注不能超过 {MAX_SEGMENT_NOTE_LENGTH} 字")
+    if style_updates is not None:
+        if not isinstance(style_updates, dict) or len(style_updates) > MAX_ROUTE_SEGMENT_OVERRIDES:
+            raise ValueError("路段样式格式不正确或数量过多")
+        for seg_key, style in style_updates.items():
+            if not _is_valid_segment_key(seg_key):
+                raise ValueError("路段标识格式不正确")
+            if style not in (None, "") and (
+                not isinstance(style, str) or style not in VALID_SEGMENT_STYLES
+            ):
+                raise ValueError("不支持的路段样式")
+
+    with _index_lock:
+        data = load_index(source_dir)
+        for journey in data["journeys"]:
+            if journey["id"] != journey_id:
+                continue
+            current = _normalise_route_preferences(journey.get("route_preferences"))
+            next_default = default_mode if default_mode is not None else current["default_mode"]
+            next_segments = {} if reset_segments else dict(current["segments"])
+            next_plans = {} if reset_segments else dict(current.get("segment_plans") or {})
+            next_styles = (
+                {}
+                if (reset_segments and next_default not in ("straight", "transit"))
+                else dict(current.get("segment_styles") or {})
+            )
+            next_notes = dict(current.get("segment_notes") or {})
+            next_waypoints = (
+                {}
+                if (reset_segments and next_default in ("straight", "transit"))
+                else dict(current.get("segment_waypoints") or {})
+            )
+            if segment_updates:
+                for seg_key, seg_mode in segment_updates.items():
+                    if seg_mode in (None, ""):
+                        next_segments.pop(seg_key, None)
+                    else:
+                        next_segments[seg_key] = seg_mode
+            for seg_key, index in (plan_updates or {}).items():
+                if index:
+                    next_plans[seg_key] = index
+                else:
+                    next_plans.pop(seg_key, None)
+            for seg_key, text in (note_updates or {}).items():
+                cleaned = " ".join(text.split()) if isinstance(text, str) else ""
+                if cleaned:
+                    next_notes[seg_key] = cleaned
+                else:
+                    next_notes.pop(seg_key, None)
+            for seg_key, style in (style_updates or {}).items():
+                if style in VALID_SEGMENT_STYLES and style != "auto":
+                    next_styles[seg_key] = style
+                else:
+                    next_styles.pop(seg_key, None)
+            if waypoint_updates:
+                for seg_key, pts in waypoint_updates.items():
+                    if not pts:
+                        next_waypoints.pop(seg_key, None)
+                    else:
+                        clean = [
+                            pair
+                            for raw_pair in pts
+                            if (pair := _normalise_waypoint_pair(raw_pair)) is not None
+                        ]
+                        if clean:
+                            next_waypoints[seg_key] = clean
+                        else:
+                            next_waypoints.pop(seg_key, None)
+            payload = {"default_mode": next_default, "segments": next_segments}
+            if next_waypoints:
+                payload["segment_waypoints"] = next_waypoints
+            if next_plans:
+                payload["segment_plans"] = next_plans
+            if next_styles:
+                payload["segment_styles"] = next_styles
+            if next_notes:
+                payload["segment_notes"] = next_notes
+            normalised = _normalise_route_preferences(payload)
+            journey["route_preferences"] = normalised
+            save_index(source_dir, data)
+            return normalised
+    return None
 
 
 def delete_journey(source_dir: Path, journey_id: str) -> bool:
@@ -251,6 +410,14 @@ def delete_entry(source_dir: Path, journey_id: str, entry_id: str) -> bool:
             journey["photos"] = [entry for entry in journey["photos"] if entry.get("id") != entry_id]
             if len(journey["photos"]) == before:
                 return False
+            prefs = _normalise_route_preferences(journey.get("route_preferences"))
+            for field in ("segments", "segment_waypoints", "segment_plans", "segment_styles", "segment_notes"):
+                if field in prefs:
+                    prefs[field] = {
+                        key: value for key, value in prefs[field].items()
+                        if entry_id not in key.split("-->", 1)
+                    }
+            journey["route_preferences"] = _normalise_route_preferences(prefs)
             journey["date_range"] = _date_range(journey["photos"])
             save_index(source_dir, data)
             return True
@@ -289,6 +456,7 @@ def _build_journey(name: str, photos: list[dict], description: str, *, origin: s
         "date_range": _date_range(clean_photos),
         "origin": origin,
         "photos": clean_photos,
+        "route_preferences": _normalise_route_preferences(None),
     }
 
 
@@ -416,6 +584,7 @@ def _repair_index(data: dict, source_dir: Path) -> dict:
             "description": str(raw_journey.get("description") or "")[:10_000],
             "origin": str(raw_journey.get("origin") or "legacy"),
             "photos": [_normalise_entry(item) for item in raw_photos if isinstance(item, dict)],
+            "route_preferences": _normalise_route_preferences(raw_journey.get("route_preferences")),
         }
         journey["date_range"] = _date_range(journey["photos"])
         journeys.append(journey)
@@ -477,6 +646,112 @@ def _stable_entry_id(entry: dict) -> str:
 def _stable_journey_id(journey: dict) -> str:
     seed = f"{journey.get('name', '')}|{journey.get('created_at', '')}"
     return hashlib.sha256(seed.encode("utf-8")).hexdigest()[:12]
+
+
+def _is_valid_segment_key(value: object) -> bool:
+    if not isinstance(value, str) or not (3 <= len(value) <= 128) or "-->" not in value:
+        return False
+    left, right = value.split("-->", 1)
+    return bool(left.strip() and right.strip() and "-->" not in right)
+
+
+def _normalise_waypoint_pair(value: object) -> Optional[list[float]]:
+    if not isinstance(value, (list, tuple)) or len(value) != 2:
+        return None
+    if isinstance(value[0], bool) or isinstance(value[1], bool):
+        return None
+    lat = _number_or_none(value[0])
+    lng = _number_or_none(value[1])
+    if lat is None or lng is None or not (-90.0 <= lat <= 90.0) or not (-180.0 <= lng <= 180.0):
+        return None
+    return [round(lat, 6), round(lng, 6)]
+
+
+def _normalise_route_preferences(raw: object) -> dict:
+    if not isinstance(raw, dict):
+        return {"default_mode": "straight", "segments": {}}
+    default_mode = raw.get("default_mode")
+    if not isinstance(default_mode, str) or default_mode not in ROUTE_MODES:
+        default_mode = "straight"
+    clean_segments: dict[str, str] = {}
+    raw_segments = raw.get("segments")
+    if isinstance(raw_segments, dict):
+        for seg_key, seg_mode in raw_segments.items():
+            if len(clean_segments) >= MAX_ROUTE_SEGMENT_OVERRIDES:
+                break
+            if not _is_valid_segment_key(seg_key):
+                continue
+            if not isinstance(seg_mode, str) or seg_mode not in ROUTE_MODES:
+                continue
+            if seg_mode == default_mode:
+                continue
+            clean_segments[seg_key] = seg_mode
+    raw_styles = raw.get("segment_styles")
+    clean_styles: dict[str, str] = {}
+    if isinstance(raw_styles, dict):
+        for key, style in raw_styles.items():
+            if len(clean_styles) >= MAX_ROUTE_SEGMENT_OVERRIDES:
+                break
+            if not _is_valid_segment_key(key) or not isinstance(style, str):
+                continue
+            eff_mode = clean_segments.get(key, default_mode)
+            if eff_mode == "straight" and style in VALID_STRAIGHT_STYLES:
+                clean_styles[key] = style
+            elif eff_mode == "transit" and style == "bus_road":
+                clean_styles[key] = style
+    clean_waypoints: dict[str, list[list[float]]] = {}
+    raw_waypoints = raw.get("segment_waypoints")
+    if isinstance(raw_waypoints, dict):
+        for seg_key, raw_list in raw_waypoints.items():
+            if len(clean_waypoints) >= MAX_ROUTE_SEGMENT_OVERRIDES:
+                break
+            if not _is_valid_segment_key(seg_key) or not isinstance(raw_list, list):
+                continue
+            effective_mode = clean_segments.get(seg_key, default_mode)
+            if effective_mode == "straight" or (
+                effective_mode == "transit" and clean_styles.get(seg_key) != "bus_road"
+            ):
+                continue
+            clean_list: list[list[float]] = []
+            for item in raw_list[:MAX_SEGMENT_WAYPOINTS]:
+                pair = _normalise_waypoint_pair(item)
+                if pair is not None:
+                    clean_list.append(pair)
+            if clean_list:
+                clean_waypoints[seg_key] = clean_list
+    result: dict = {"default_mode": default_mode, "segments": clean_segments}
+    if clean_waypoints:
+        result["segment_waypoints"] = clean_waypoints
+    raw_plans = raw.get("segment_plans")
+    if isinstance(raw_plans, dict):
+        clean_plans = {}
+        for key, index in raw_plans.items():
+            if len(clean_plans) >= MAX_ROUTE_SEGMENT_OVERRIDES:
+                break
+            if not _is_valid_segment_key(key) or clean_segments.get(key, default_mode) != "transit":
+                continue
+            if clean_styles.get(key) == "bus_road":
+                continue
+            if type(index) is int and 0 < index < MAX_TRANSIT_PLANS:
+                clean_plans[key] = index
+        if clean_plans:
+            result["segment_plans"] = clean_plans
+    if clean_styles:
+        result["segment_styles"] = clean_styles
+    raw_notes = raw.get("segment_notes")
+    if isinstance(raw_notes, dict):
+        clean_notes = {}
+        for key, text in raw_notes.items():
+            if len(clean_notes) >= MAX_ROUTE_SEGMENT_OVERRIDES:
+                break
+            if not _is_valid_segment_key(key) or not isinstance(text, str):
+                continue
+            cleaned = " ".join(text.split())[:MAX_SEGMENT_NOTE_LENGTH]
+            if cleaned:
+                clean_notes[key] = cleaned
+        if clean_notes:
+            result["segment_notes"] = clean_notes
+    return result
 
 
 def _validate_coordinates(lat, lng, *, allow_empty: bool = False) -> None:
